@@ -318,7 +318,8 @@ function App() {
                   !!(
                     data.meals.length ||
                     data.visits.length ||
-                    data.samples.length
+                    data.samples.length ||
+                    data.predictions.length
                   )
                 }
                 onChange={async (e) => {

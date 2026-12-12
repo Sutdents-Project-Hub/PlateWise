@@ -3,7 +3,8 @@ import { CircleAlert, CalendarCheck2 } from "lucide-react";
 import { day, key, totals } from "./core";
 import { forecast } from "./forecast";
 import { Empty, local, num, weight, type View } from "./ui";
-export function Plan({ t, data, add }: View) {
+export function Plan({ t, data, add, save }: View) {
+  const [failure, fail] = useState(false);
   const [people, n] = useState(data.meals[0]?.people ?? 0),
     [event, set] = useState(false),
     [date, pick] = useState(day(1));
@@ -95,6 +96,9 @@ export function Plan({ t, data, add }: View) {
                 n,
                 short,
               } = forecast(data.meals, k, { people, event, date });
+              const recorded = data.predictions.find(
+                (p) => p.date === date && key(p.dish) === k,
+              );
               return (
                 <section className="card" key={k}>
                   <div className="row">
@@ -139,6 +143,39 @@ export function Plan({ t, data, add }: View) {
                           )}
                         </p>
                       )}
+                      {recorded ? (
+                        <p className="mt-3">
+                          {t("已保存首次預測", "First estimate saved")} ·{" "}
+                          {weight(recorded.expected)}
+                        </p>
+                      ) : (
+                        !data.meals.some((m) => m.date === date) && (
+                          <button
+                            className="secondary mt-4"
+                            onClick={() =>
+                              fail(
+                                !save({
+                                  ...data,
+                                  predictions: [
+                                    {
+                                      date,
+                                      created: day(),
+                                      people,
+                                      event,
+                                      dish: label,
+                                      expected: Math.round(r.estimate),
+                                      model: r.useModel,
+                                    },
+                                    ...data.predictions,
+                                  ],
+                                }),
+                              )
+                            }
+                          >
+                            {t("保存首次預測", "Save first estimate")}
+                          </button>
+                        )
+                      )}
                       {r.unseen && (
                         <p className="error">
                           {t(
@@ -169,6 +206,53 @@ export function Plan({ t, data, add }: View) {
               );
             })}
         </div>
+      )}
+      {failure && <p className="error">{t("無法保存預測", "Save failed")}</p>}
+      {data.predictions.length > 0 && (
+        <section className="card">
+          <h2>{t("預測追蹤", "Estimate history")}</h2>
+          <p>
+            {t(
+              "每道菜每天只保存首次預測。記錄同日午餐後會比對實際領取量，缺餐時不計誤差。",
+              "First estimate per date and dish. Log lunch to compare with actual servings. Shortages are excluded.",
+            )}
+          </p>
+          {data.predictions.map((p) => {
+            const m = data.meals.find((m) => m.date === p.date);
+            const d = m?.dishes.find((d) => key(d.name) === key(p.dish));
+            const actual = d ? d.prepared - d.unserved : null;
+            return (
+              <div className="pair flex-wrap" key={p.date + p.dish}>
+                <div>
+                  <b>
+                    {p.date} · {local(p.dish, t)}
+                  </b>
+                  <p>
+                    {p.people} {t("人", "diners")} ·{" "}
+                    {p.event ? t("活動日", "Event") : t("一般日", "Regular")} ·{" "}
+                    {p.model ? t("嶺迴歸", "Ridge") : t("平均法", "Mean")} ·{" "}
+                    {weight(p.expected)}
+                  </p>
+                </div>
+                <div>
+                  {!m ? (
+                    t("等待午餐紀錄", "Awaiting lunch")
+                  ) : actual === null ? (
+                    t("菜單沒有這道菜", "Dish not served")
+                  ) : m.short ? (
+                    t("缺餐，不比較", "Shortage excluded")
+                  ) : (
+                    <>
+                      {t("實際", "Actual")} {weight(actual)} ·{" "}
+                      {t("誤差", "Error")}{" "}
+                      {weight(Math.abs(p.expected - actual))}
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </section>
       )}
       <section className="card">
         <h2>{t("這些數字怎麼來？", "How it works")}</h2>

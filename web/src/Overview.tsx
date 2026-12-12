@@ -1,3 +1,4 @@
+import { Trial } from "./Trial";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -271,6 +272,7 @@ export function Overview({
           </button>
         </section>
       </div>
+      <Trial meals={data.meals} t={t} />
     </>
   );
 }

@@ -19,8 +19,8 @@ export const weight = (g: number) => (g >= 1000 ? kg(g) : num(g) + " g");
 export const local = (s: string, t: T) =>
   t(
     s,
-    (
-      {
+    new Map(
+      Object.entries({
         白飯: "Rice",
         照燒雞腿: "Teriyaki chicken",
         番茄炒蛋: "Tomato & egg",
@@ -31,8 +31,8 @@ export const local = (s: string, t: T) =>
         牛肉麵: "Beef noodles",
         雞肉飯: "Chicken rice",
         下次一碗改小份: "Order one small bowl next time",
-      } as Record<string, string>
-    )[s] ?? s,
+      }),
+    ).get(s) ?? s,
   );
 export const why = (t: T) => ({
   portion: t("份量太多", "Portion too big"),

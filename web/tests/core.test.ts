@@ -1,3 +1,4 @@
+import { compare } from "../src/core";
 import { expect, test } from "vitest";
 import {
   csv,
@@ -100,4 +101,40 @@ test("照片限菜單比對，相近與未知食物須人工確認", () => {
   expect(classify(s, [1, 0], ["A", "B"]).clear).toBe(true);
   expect(classify(s, [0.5, 0.5], ["A", "B"]).clear).toBe(false);
   expect(classify(s, [1, 0], ["B"]).clear).toBe(false);
+});
+
+test("試行只用開始前的同菜單同活動對照，一餐只能配對一次", () => {
+  const lunch = { ...m, event: false };
+  const rows = [
+    lunch,
+    { ...lunch, date: day(-2) },
+    { ...lunch, action: "", date: day(-1) },
+    { ...lunch, action: "", date: day(-3), dishes: [...m.dishes].reverse() },
+    { ...lunch, action: "", date: day(-4), event: true },
+    { ...lunch, action: "", date: day(-5), dishes: [d] },
+  ];
+  const result = compare(rows, m.action);
+  expect(result.before.map((m) => m.date)).toEqual([day(-3)]);
+  expect(result.after).toEqual([lunch]);
+  expect(result.skipped).toBe(1);
+  expect(compare(rows, "").after).toEqual([]);
+});
+
+test("舊備份補上空白追蹤表，同餐同菜不可重複預測", () => {
+  const p = {
+    created: day(),
+    date: day(1),
+    dish: "Rice",
+    people: 30,
+    model: false,
+    expected: 2000,
+    event: false,
+  };
+  const old = { meals, visits, samples: [] };
+  expect(space.parse(old).predictions).toEqual([]);
+  expect(space.safeParse({ ...old, predictions: [p] }).success).toBe(true);
+  expect(
+    space.safeParse({ ...old, predictions: [p, { ...p, dish: " rice " }] })
+      .success,
+  ).toBe(false);
 });

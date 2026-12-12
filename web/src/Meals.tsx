@@ -502,7 +502,12 @@ export function Feedback({ t, data, save, add }: View) {
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 my-6">
           {reasons.map((r, i) => (
-            <button className="choice" aria-label={why(t)[r]} key={r} onClick={() => vote(r)}>
+            <button
+              className="choice"
+              aria-label={why(t)[r]}
+              key={r}
+              onClick={() => vote(r)}
+            >
               <span>{["🍚", "🥦", "⏰", "🍵", "💬", "✨"][i]}</span>
               {why(t)[r]}
             </button>

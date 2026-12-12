@@ -72,6 +72,22 @@ export const space = z
   .object({
     meals: z.array(meal.refine((m) => validMenu(m.dishes))).max(5000),
     visits: z.array(visit).max(5000),
+    predictions: z
+      .array(
+        z
+          .object({
+            date: z.iso.date(),
+            created: z.iso.date(),
+            people: count,
+            event: z.boolean(),
+            dish: text,
+            expected: z.int().min(0).max(Number.MAX_SAFE_INTEGER),
+            model: z.boolean(),
+          })
+          .refine((p) => p.created <= p.date),
+      )
+      .max(10000)
+      .default([]),
     samples: z
       .array(
         z.object({
@@ -84,11 +100,18 @@ export const space = z
   .refine(
     (s) =>
       new Set(s.meals.map((m) => m.date)).size === s.meals.length &&
+      new Set(s.predictions.map((p) => p.date + key(p.dish))).size ===
+        s.predictions.length &&
       new Set([...s.meals, ...s.visits].map((m) => m.id)).size ===
         s.meals.length + s.visits.length,
   );
 export type Space = z.infer<typeof space>;
-export const empty = (): Space => ({ meals: [], visits: [], samples: [] });
+export const empty = (): Space => ({
+  meals: [],
+  visits: [],
+  predictions: [],
+  samples: [],
+});
 export function ordered<T extends { date: string }>(rows: T[]) {
   return [...rows].sort((a, b) => b.date.localeCompare(a.date));
 }
@@ -210,6 +233,7 @@ export function demo(): Space {
   }
   return {
     meals,
+    predictions: [],
     samples: [],
     visits: [
       {
@@ -289,4 +313,27 @@ export function csv(data: Space, mode: string) {
       )
       .join("\r\n")
   );
+}
+
+// 僅配對相同菜單與活動條件，優先取最近且未重複使用的對照餐。
+export function compare(meals: Meal[], action: string) {
+  const available = ordered(meals.filter((m) => !m.action));
+  const trial = ordered(
+    meals.filter((m) => m.action && key(m.action) === key(action)),
+  );
+  const signature = (m: Meal) =>
+    JSON.stringify([m.event, m.dishes.map((d) => key(d.name)).sort()]);
+  const start = trial.at(-1)?.date ?? "";
+  const before: Meal[] = [],
+    after: Meal[] = [];
+  for (const m of trial) {
+    const i = available.findIndex(
+      (r) => r.date < start && signature(r) === signature(m),
+    );
+    if (i >= 0) {
+      before.push(...available.splice(i, 1));
+      after.push(m);
+    }
+  }
+  return { before, after, skipped: trial.length - after.length };
 }
