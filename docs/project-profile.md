@@ -8,7 +8,7 @@
 - Local Docker Compose project：`platewise`
 - Stage：`competition`
 - Product type：`web`
-- Bootstrap mode：`scaffold`
+- Bootstrap mode：`scaffold` 初始化後已完成可執行的 Web 原型
 - Deployment：`none`
 - Team collaboration：`true`
 - Technology policy：未指定時採公司技術基線
@@ -33,7 +33,7 @@
 
 ## 關注事項
 
-- 目前沒有額外 concern
+- 資料限本機，匿名意見無法排除重複填答。供餐量需人工確認。
 
 ## 假設
 

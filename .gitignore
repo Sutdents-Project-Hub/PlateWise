@@ -30,3 +30,8 @@ coverage/
 # IDE
 .idea/
 *.swp
+
+# 本機匯出的餐點紀錄與備份
+*-platewise.json
+*-lunch.csv
+recovery.json
