@@ -1,0 +1,133 @@
+import * as Dialog from "@radix-ui/react-dialog";
+import { X, Plus } from "lucide-react";
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+import type { ReactNode } from "react";
+import type { Space, Meal } from "./core";
+export const cn = (...v: ClassValue[]) => twMerge(clsx(v));
+export type T = (zh: string, en: string) => string;
+export type View = {
+  t: T;
+  data: Space;
+  save: (next: Space) => boolean;
+  add: (m?: Meal) => void;
+};
+export const num = (n: number, d = 1) =>
+  Number(n.toFixed(d)).toLocaleString("en-US", { maximumFractionDigits: d });
+export const kg = (g: number) => num(g / 1000, 3) + " kg";
+export const weight = (g: number) => (g >= 1000 ? kg(g) : num(g) + " g");
+export const local = (s: string, t: T) =>
+  t(
+    s,
+    (
+      {
+        白飯: "Rice",
+        照燒雞腿: "Teriyaki chicken",
+        番茄炒蛋: "Tomato & egg",
+        炒高麗菜: "Stir-fried cabbage",
+        試行大小份: "Portion options",
+        巷口麵館: "Corner Noodles",
+        日光食堂: "Sun Kitchen",
+        牛肉麵: "Beef noodles",
+        雞肉飯: "Chicken rice",
+        下次一碗改小份: "Order one small bowl next time",
+      } as Record<string, string>
+    )[s] ?? s,
+  );
+export const why = (t: T) => ({
+  portion: t("份量太多", "Portion too big"),
+  taste: t("口味不合", "Taste"),
+  time: t("時間不夠", "Too little time"),
+  appetite: t("不太餓", "Not hungry"),
+  other: t("其他", "Other"),
+  finished: t("全部吃完", "Finished it all"),
+});
+export const tips = (t: T) => ({
+  short: t(
+    "曾經缺餐，請先確認供應足夠，再考慮調整份量。",
+    "A shortage was recorded. Check supply before changing portions.",
+  ),
+  supply: t(
+    "未供應的食物較多，先比對預訂和實際到餐人數。",
+    "Unserved food dominates. Check reservations against attendance.",
+  ),
+  observe: t(
+    "繼續記錄午餐，確認剩食與缺餐狀況。",
+    "Keep logging meals to check waste and shortages.",
+  ),
+  portion: t(
+    "試試大小份選擇，保留續餐，再比較每人剩食。",
+    "Try two portion sizes with refills. Compare waste per diner.",
+  ),
+  taste: t(
+    "先問學生哪道菜需要調整口味，再試做新版本。",
+    "Ask which dish needs a recipe change, then test it.",
+  ),
+  time: t(
+    "先檢查排隊時間，看看能否延長實際用餐時間。",
+    "Check time in line and protect time to eat.",
+  ),
+  appetite: t(
+    "試試讓學生自選第一份份量，並開放續餐。",
+    "Let diners choose their first portion and allow refills.",
+  ),
+  ask: t(
+    "目前沒有明顯原因，先收集更多用餐回饋。",
+    "No clear pattern yet. Collect more feedback.",
+  ),
+  other: t(
+    "其他原因較多，請向用餐者了解情況。",
+    "Ask diners what else affected their meal.",
+  ),
+});
+export function Modal({
+  title,
+  close,
+  children,
+  t,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+  t: T;
+}) {
+  return (
+    <Dialog.Root
+      open
+      onOpenChange={(v) => {
+        if (!v) close();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 bg-black/35 z-20" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          onPointerDownOutside={(e) => e.preventDefault()}
+          className="modal"
+        >
+          <div className="row mb-5">
+            <Dialog.Title>{title}</Dialog.Title>
+            <Dialog.Close aria-label={t("關閉", "Close")} className="icon">
+              <X />
+            </Dialog.Close>
+          </div>
+          {children}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+export function Empty({ t, add }: Pick<View, "t" | "add">) {
+  return (
+    <section className="card text-center py-12">
+      <h2>{t("這裡還沒有午餐紀錄", "No lunches yet")}</h2>
+      <p className="my-3">
+        {t("從一道菜和一次秤重開始。", "Start with one dish and a scale.")}
+      </p>
+      <button className="primary" onClick={() => add()}>
+        <Plus />
+        {t("記錄午餐", "Log lunch")}
+      </button>
+    </section>
+  );
+}

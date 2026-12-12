@@ -1,0 +1,276 @@
+import { useState } from "react";
+import {
+  ArrowUpRight,
+  ArrowDownRight,
+  ArrowRight,
+  Scale,
+  UsersRound,
+  ChartPie,
+  Lightbulb,
+  CalendarDays,
+  Sprout,
+  ChevronRight,
+  Utensils,
+} from "lucide-react";
+import {
+  feedback,
+  rank,
+  reasons,
+  sum,
+  suggestion,
+  totals,
+  type Meal,
+} from "./core";
+import { Empty, local, num, tips, weight, why, type T, type View } from "./ui";
+
+function Trend({ list, t, edit }: { list: Meal[]; t: T; edit: View["add"] }) {
+  const series = list.map((m) => ({ ...totals([m]), m })).reverse();
+  const step = Math.max(
+    1,
+    Math.ceil(Math.max(...series.map((r) => r.per)) / 4),
+  );
+  return (
+    <section className="card">
+      <div className="row">
+        <h2>{t("每人剩食趨勢", "Waste per diner")}</h2>
+        <small>{t("公克 / 人", "g / diner")}</small>
+      </div>
+      <div className="legend">
+        <span>
+          <i />
+          {t("餐盤剩食", "Plate waste")}
+        </span>
+        <span>
+          <i />
+          {t("未供應", "Unserved")}
+        </span>
+      </div>
+      <div className="chart">
+        {[4, 3, 2, 1, 0].map((i) => (
+          <div className="tick" key={i} style={{ bottom: i * 25 + "%" }}>
+            {step * i}
+          </div>
+        ))}
+        <div className="bars">
+          {series.map(({ m, per, plate, people }, i) => {
+            const label = m.date + " · " + num(per) + " g";
+            return (
+              <button
+                key={m.id}
+                aria-label={label}
+                title={label}
+                onClick={() => edit(m)}
+              >
+                <b style={{ height: (per * 25) / step + "%" }}>
+                  <span
+                    style={{
+                      height: per ? (plate * 100) / (people * per) + "%" : 0,
+                    }}
+                  />
+                </b>
+                {i % Math.ceil(list.length / 7) === 0 && (
+                  <small>{m.date.slice(5).replace("-", "/")}</small>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+export function Overview({
+  t,
+  data,
+  add,
+  go,
+}: { go: (s: number) => void } & View) {
+  const [n, setN] = useState(7);
+  const list = data.meals.slice(0, n),
+    last = data.meals.slice(n, n * 2);
+  if (!list.length) return <Empty add={add} t={t} />;
+  const a = totals(list),
+    b = totals(last);
+  const change =
+    last.length === n && b.per ? ((a.per - b.per) / b.per) * 100 : null;
+  const sorted = rank(list),
+    v = feedback(list),
+    count = sum(Object.values(v)),
+    tip = suggestion(list);
+  return (
+    <>
+      <div className="row range">
+        <span className="inline-flex items-center gap-2">
+          <CalendarDays />
+          {list.at(-1)?.date.replaceAll("-", "/")} –{" "}
+          {list[0].date.slice(5).replace("-", "/")}
+        </span>
+        <select
+          aria-label={t("分析餐次", "Range")}
+          value={n}
+          onChange={(e) => setN(+e.target.value)}
+        >
+          {[7, 14, 28].map((x) => (
+            <option key={x} value={x}>
+              {t("最近 " + x + " 餐", "Last " + x + " meals")}
+            </option>
+          ))}
+        </select>
+      </div>
+      <section className="hero">
+        <img src="/fields.svg" alt="" />
+        <div className="relative">
+          <h2>{t("平均每人剩食", "Average waste per diner")}</h2>
+          <div className="amount">
+            {num(a.per)} <span>g</span>
+          </div>
+          {change != null ? (
+            <div className="flex gap-2 items-center text-sm">
+              <strong
+                aria-label={
+                  change > 0
+                    ? t("增加", "Increase")
+                    : change < 0
+                      ? t("減少", "Decrease")
+                      : t("持平", "Unchanged")
+                }
+                className={change > 0 ? "up" : "down"}
+              >
+                {change > 0 ? (
+                  <ArrowUpRight />
+                ) : change < 0 ? (
+                  <ArrowDownRight />
+                ) : null}
+                {num(Math.abs(change))}%
+              </strong>
+              {t("對比前 " + n + " 餐", "vs prior " + n)}
+            </div>
+          ) : (
+            <small>
+              {t(
+                "已記錄 " + list.length + " 餐",
+                "Based on " + list.length + " meals",
+              )}
+            </small>
+          )}
+          <div className="stats">
+            {[
+              [<Scale />, t("剩食總重", "Total waste"), weight(a.waste)],
+              [<UsersRound />, t("用餐人次", "Diners"), num(a.people)],
+              [<ChartPie />, t("剩食比例", "Waste rate"), num(a.rate) + "%"],
+            ].map(([icon, name, value]) => (
+              <div key={String(name)}>
+                <p>
+                  {icon}
+                  {name}
+                </p>
+                <b>{value}</b>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+      <div className="duo">
+        <Trend t={t} list={list} edit={add} />
+        <section className="card">
+          <div className="row">
+            <h2>{t("剩食最多的菜色", "Most wasted dishes")}</h2>
+            <button className="link" onClick={() => go(1)}>
+              {t("紀錄", "Logs")}
+              <ChevronRight />
+            </button>
+          </div>
+          <div className="rank">
+            {sorted.slice(0, 5).map((r, i) => (
+              <div key={r.name} className="flex gap-3 items-center">
+                <span className="rankIcon">
+                  {["白飯", "炒高麗菜", "照燒雞腿", "番茄炒蛋"].includes(
+                    r.name,
+                  ) ? (
+                    {
+                      白飯: "🍚",
+                      炒高麗菜: "🥬",
+                      照燒雞腿: "🍗",
+                      番茄炒蛋: "🍅",
+                    }[r.name]
+                  ) : (
+                    <Utensils />
+                  )}
+                </span>
+                <div className="grow min-w-0">
+                  <div className="row text-sm">
+                    <b className="truncate">{local(r.name, t)}</b>
+                    <span className="shrink-0">{weight(r.waste)}</span>
+                  </div>
+                  <div className="meter">
+                    <div
+                      style={{
+                        width:
+                          (sorted[0].waste ? r.waste / sorted[0].waste : 0) *
+                            100 +
+                          "%",
+                        opacity: 1 - i * 0.11,
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+      <div className="duo">
+        <section className="card">
+          <div className="row">
+            <h2>{t("用餐回饋", "Diner feedback")}</h2>
+            <button className="link" onClick={() => go(2)}>
+              {t("收集回饋", "Collect")}
+              <ArrowRight />
+            </button>
+          </div>
+          <p className="mt-2">
+            {count} {t("則回饋，含", "responses, including")} {v.finished}{" "}
+            {t("則全部吃完", "finished meals")}
+          </p>
+          <div className="flex flex-wrap gap-2 my-4">
+            {reasons.slice(0, -1).map((r) => (
+              <span key={r} className="tag">
+                {why(t)[r]} · {v[r]}
+              </span>
+            ))}
+          </div>
+          <div className="hint">
+            <Lightbulb />
+            {tips(t)[tip]}
+          </div>
+        </section>
+        <section className="card">
+          <div className="row">
+            <h2>{t("影響估算", "Estimated impact")}</h2>
+            <Sprout />
+          </div>
+          <div className="grid grid-cols-2 gap-3 my-4">
+            <div>
+              <p>{t("浪費食材金額", "Wasted food")}</p>
+              <h2>{a.price != null ? "NT$ " + num(a.price, 0) : "—"}</h2>
+            </div>
+            <div>
+              <p>{t("剩食碳足跡", "Waste footprint")}</p>
+              <h2>{a.carbon != null ? num(a.carbon) + " kg CO₂e" : "—"}</h2>
+            </div>
+          </div>
+          <p>
+            {t(
+              "依菜色係數估算，缺值不顯示。金額和碳排代表剩食負擔，尚未證明節省。",
+              "Uses per-dish factors. Missing factors hide estimates. These are waste impacts, not savings.",
+            )}
+          </p>
+          <button className="link mt-3" onClick={() => go(3)}>
+            {t("規劃下次供餐", "Plan a lunch")}
+            <ArrowRight />
+          </button>
+        </section>
+      </div>
+    </>
+  );
+}

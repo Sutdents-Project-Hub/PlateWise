@@ -1,0 +1,225 @@
+import { useState } from "react";
+import { BellRing, Check, Store } from "lucide-react";
+import { day, key, reminders, type Visit } from "./core";
+import { local, type View } from "./ui";
+const blank = () => ({
+  food: "",
+  people: 1,
+  orders: 1,
+  left: 0,
+  date: day(),
+  note: "",
+});
+export function Dining({ t, data, save }: View) {
+  const [shop, setShop] = useState(data.visits[0]?.shop ?? ""),
+    [form, setForm] = useState(blank),
+    [msg, say] = useState("");
+  const shops = [
+    ...new Map(data.visits.map((v) => [key(v.shop), v.shop])).values(),
+  ];
+  const history = data.visits.filter((v) => key(v.shop) === key(shop));
+  const change = (s: string) => {
+    setShop(s);
+    say("");
+    setForm(blank());
+  };
+  const counts = (v: Visit) =>
+    v.people + t(" 人 · ", " diners · ") + v.orders + t(" 份", " orders");
+  return (
+    <>
+      <section className="card">
+        <label>
+          {t("今天去哪裡吃？", "Where are you eating?")}
+          <input
+            placeholder={t("店名與分店", "Restaurant and branch")}
+            value={shop}
+            maxLength={60}
+            onChange={(e) => {
+              setShop(e.target.value);
+              say("");
+            }}
+          />
+        </label>
+        <div className="flex gap-2 flex-wrap my-3">
+          {shops.map((s) => (
+            <button
+              className="secondary"
+              key={s}
+              aria-pressed={key(s) === key(shop)}
+              onClick={() => change(s)}
+            >
+              <Store />
+              {local(s, t)}
+            </button>
+          ))}
+          <button className="link" onClick={() => change("")}>
+            {t("新店家", "New restaurant")}
+          </button>
+        </div>
+        {reminders(data.visits, shop).map((v) => (
+          <div className="hint mb-2" key={v.id}>
+            <BellRing />
+            <div>
+              <b>
+                {t("點餐前提醒", "Before you order")} · {local(v.food, t)}
+              </b>
+              <div>
+                {v.date} · {counts(v)} · {t("剩下 ", "Left ")}
+                {v.left}%
+              </div>
+              {v.note && <div>{local(v.note, t)}</div>}
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  setForm({
+                    ...blank(),
+                    food: v.food,
+                    people: v.people,
+                    orders: v.orders,
+                  });
+                  say("");
+                  document.getElementById("dish")?.focus();
+                }}
+              >
+                {t("再點這道", "Log this dish again")} →
+              </button>
+              <p>
+                {t(
+                  "人數相近時，可考慮先點小份或分食。",
+                  "For a similar group, consider sharing or ordering small.",
+                )}
+              </p>
+            </div>
+          </div>
+        ))}
+        {!reminders(data.visits, shop).length && history.length > 0 && (
+          <p>
+            <Check className="inline" />
+            {t(
+              "最近各道餐點都吃完了。",
+              "No leftovers on the latest order of each dish.",
+            )}
+          </p>
+        )}
+        <small>
+          {t(
+            "選同一分店時提醒，不追蹤位置。請在個人裝置使用。",
+            "Reminders appear when you select a branch. No location tracking. Use on a personal device.",
+          )}
+        </small>
+      </section>
+      <div className="duo">
+        <form
+          className="card space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!shop.trim() || !form.food.trim())
+              return say(t("請填店名和餐點", "Enter a restaurant and dish."));
+            if (
+              save({
+                ...data,
+                visits: [
+                  { ...form, shop, id: crypto.randomUUID() },
+                  ...data.visits,
+                ],
+              })
+            ) {
+              setForm(blank());
+              say(t("已儲存，提醒已更新。", "Saved. Reminders updated."));
+            } else say(t("儲存失敗", "Save failed"));
+          }}
+        >
+          <h2>{t("餐後紀錄", "After your meal")}</h2>
+          <label>
+            {t("餐點", "Dish")}
+            <input
+              required
+              id="dish"
+              list="past"
+              maxLength={60}
+              value={form.food}
+              onChange={(e) => setForm({ ...form, food: e.target.value })}
+            />
+          </label>
+          <datalist id="past">
+            {[...new Set(history.map((v) => v.food))].map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </datalist>
+          <div className="grid grid-cols-2 gap-3">
+            {(["people", "orders"] as const).map((k, i) => (
+              <label key={k}>
+                {i ? t("點了幾份", "Orders") : t("用餐人數", "Diners")}
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  max="50000"
+                  value={form[k] || ""}
+                  onChange={(e) => setForm({ ...form, [k]: +e.target.value })}
+                />
+              </label>
+            ))}
+          </div>
+          <label>
+            {t("剩食比例", "Left over")} · {form.left}%
+            <input
+              type="range"
+              min="0"
+              step="5"
+              max="100"
+              value={form.left}
+              onChange={(e) => setForm({ ...form, left: +e.target.value })}
+            />
+          </label>
+          <label>
+            {t("用餐日期", "Date")}
+            <input
+              type="date"
+              value={form.date}
+              max={day()}
+              required
+              onChange={(e) => setForm({ ...form, date: e.target.value })}
+            />
+          </label>
+          <label>
+            {t("下次提醒自己（選填）", "Note for next time (optional)")}
+            <input
+              maxLength={100}
+              value={form.note}
+              onChange={(e) => setForm({ ...form, note: e.target.value })}
+            />
+          </label>
+          <button className="primary">{t("儲存外食", "Save visit")}</button>
+          <p role="status">{msg}</p>
+        </form>
+        <section className="card">
+          <h2 className="mb-3">{t("本店紀錄", "At this restaurant")}</h2>
+          {!history.length && (
+            <p>
+              {t(
+                "先選店家或記錄第一餐。",
+                "Select a restaurant or log your first meal.",
+              )}
+            </p>
+          )}
+          {history.map((v) => (
+            <div className="pair" key={v.id}>
+              <div>
+                <b>{local(v.food, t)}</b>
+                <p>
+                  {v.date} · {counts(v)}
+                </p>
+              </div>
+              <span className="tag">
+                {t("剩下 ", "Left ")}
+                {v.left}%
+              </span>
+            </div>
+          ))}
+        </section>
+      </div>
+    </>
+  );
+}
