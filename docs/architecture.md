@@ -1,30 +1,7 @@
-# 系統架構與元件邊界
+# 運作原理
 
-## 架構原則
+PlateWise（platewise）以 web/ 為唯一框架根目錄，採 Vite、React、TypeScript，支援純靜態 PWA。無遠端 API、資料庫或 Compose 服務。
 
-- Repository 預設為單一 Git repository，只有根目錄可擁有 `.git/`。
-- `web/`、`app/`、`cms/`、`backend/`、`worker/` 等 component 本身就是 framework root；manifest 與 lockfile 直接位於該目錄。
-- 不建立 project-name 或 framework-name wrapper。跨 component 共用程式碼只有在至少兩個真實使用者存在時才放入 `packages/`。
-- 未指定技術時採公司基線：Node.js 24 LTS、TypeScript、pnpm、Next.js、React Native with Expo、Payload CMS、NestJS 與 PostgreSQL。
-- 學生因競賽、既有 starter、硬體、授權或團隊能力採不同技術時，以核准 Profile 記錄的選型為準。
-- 本機 Docker Compose project 固定為 `platewise`。
-- 主要 Compose 檔明確設定頂層 `name: platewise`，service 使用責任角色且原則上不設定 `container_name`。
-
-
-
-## 已核准元件
-
-- `web/`：Web 前端；framework=`Vite`；package_manager=`pnpm`；technology_source=`specified`。
-
-## 結構例外
-
-無；使用公司固定 component root。
-
-## 跨元件與信任邊界
-
-- UI 可見性不是授權；秘密、資料庫、重要外部 API 與高風險操作由可信任的 backend／platform 邊界持有。
-- 新增 component、改變 framework／runtime／package manager、移動責任或建立新的外部服務前，先更新本文件與 Profile 並取得批准。
-
-## 專案限制
-
-- 選用 Vite 支援純靜態離線 PWA，無伺服器與雲端帳號需求。
+- core.ts 驗證一日一餐、多道菜、正整數人次及公克。每道菜的未供應量與餐盤剩食之和不得大於備餐量。每人平均用總剩食除以總人次。缺少任一係數時不顯示該項估算。外食依店名、菜名分組，僅最近一次仍有剩食的菜觸發提醒。
+- forecast.ts 用日期早於預測日的最近 60 次同菜紀錄，排除缺餐日。目標是領取量（備餐減去未供應）除以用餐人數。使用者提供預期人數。至少三筆才估計，五筆後開始逐日回測，累積至少三次回測才比較平均與嶺迴歸。迴歸特徵為相對人數、星期與活動，正則化係數 1。缺少相同活動條件或平均絕對誤差未改善時採平均。誤差只描述歷史表現。用同一回測選模型，仍需獨立未來資料評估。
+- photo.ts 從中央裁切取得 64 維 RGB 直方圖，比較同裝置確認過的樣本。至少兩類候選、最高交集達 0.65 且領先 0.12 才提示。這是尚未校準的色彩相似度原型，無法估重或可靠區分相似菜色。原圖不存檔。
