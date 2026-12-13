@@ -1,10 +1,10 @@
 # PlateWise
 
-同樣剩下一公斤白飯，可能是備餐過量，也可能是學生第一次就盛太多。PlateWise 分開記錄未供應量與餐盤剩食，讓學生和供餐人員能用秤重、回饋與事前預測來檢查改善效果。
+A kilogram of rice left in the serving tray calls for a different decision than a kilogram scraped from plates. PlateWise helps students and cafeteria staff weigh both, ask diners what happened and check the next lunch against an earlier forecast.
 
-## 開始試用
+## Try it locally
 
-Mac 安裝 Node.js 24 與 pnpm 後，雙擊 [開啟展示.command](開啟展示.command)。首次安裝依賴需網路。終端機按 Ctrl+C 可停止。其他系統在專案根目錄執行以下命令。
+Install Node.js 24 and pnpm. On macOS, double-click [開啟展示.command](開啟展示.command). For a manual start, run these commands from the repository root.
 
 ```sh
 cd web
@@ -13,24 +13,27 @@ pnpm build
 pnpm preview --host 127.0.0.1 --port 4187 --strictPort
 ```
 
-開啟 [本機預覽](http://127.0.0.1:4187)。首次使用預設為示範模式，右上角可以切換英文和本機資料。請使用同一個瀏覽器與網址，變更連接埠會切換儲存空間。
+Open [PlateWise](http://127.0.0.1:4187). Stop the preview with Ctrl+C. Use the same address, port and browser profile to keep access to saved records. Close old tabs and reopen after a rebuild if the offline cache still shows the previous version.
 
-- **校園總覽** 可切換最近餐次，點選長條看午餐明細。下方試行比較使用全部紀錄。
-- **午餐紀錄** 每天一筆，輸入實際用餐人數、各菜備餐與兩類剩食的淨重。照片實驗室只做顏色比對。
-- **回饋站** 供學生在同一部裝置輪流選擇，匿名計數，無法辨認重複作答。
-- **供餐預測** 輸入預期人數、日期和活動，逐菜比較模型，保存首次預測。登錄後可看實際差距。
-- **外食** 點選分店查看提醒。下次同菜記為吃完後，該道提醒會解除。分店按名稱辨識，不用定位或推播。
+The first visit opens in English with simulated meals. The language button switches to Traditional Chinese and remembers your choice. Open **Lab** for results on external datasets. Public records never replace your own meals.
 
-## 資料與交接
+| View | Try this |
+| --- | --- |
+| Overview | Open a bar to inspect a lunch. Compare matched meals and check shortages below the chart. |
+| Lunch log | Record diners, prepared food, unserved food and plate waste in grams. Search the original Hsinchu dish names. |
+| Feedback | Collect anonymous votes on one device. Repeat votes are possible. |
+| Forecast | Save the first forecast before adding a lunch. Compare it with the amount served later. |
+| Dining out | Select a branch to see a reminder. Log 0% left for the same dish to clear it. No GPS or push notifications. |
+| Lab | Replay a Finnish school day, compare Swedish attendance forecasts, try two dish photos and search Taiwanese menus. |
 
-資料只存於本機瀏覽器。右上角匯出午餐 CSV 或完整 JSON。只在空白本機資料區還原同模式備份。學校共用裝置和個人外食請用不同裝置或不同瀏覽器設定檔，避免共用紀錄。請勿輸入姓名、聯絡資訊或可識別身分的照片。不要提交匯出資料。
+## Data and evidence
 
-| 文件 | 用途 |
-|---|---|
-| [展示指南](docs/competition.md) | 學生試講與參賽揭露 |
-| [實驗與驗收](docs/project-overview.md) | 學校試行方式、軟體驗證邊界 |
-| [運作原理](docs/architecture.md) | 資料、預測方法與限制 |
-| [開發指令](web/README.md) | 本機安裝與品質檢查 |
-| [專案資料](docs/project-profile.md) | 技術選擇及待確認事項 |
+Use the top-right data settings to switch between simulated and local records, export lunch CSV or back up to JSON. Restore a matching backup into an empty local workspace. Keep shared cafeteria records and personal dining on separate devices or browser profiles. Omit names, contact details and identifiable photos. Never commit exports.
 
-PlateWise 是本機競賽原型，未部署。專案代稱 platewise，只有 web/ 一個元件，無 Compose、登入、雲端或外部 API。示範數據為合成範例，現場效果與參賽資格尚待確認。
+PlateWise is a local competition prototype. No deployment, cloud account, API key or backend is required. The public benchmarks measure prediction errors. A local field trial and competition eligibility remain open.
+
+- [Research results, attribution, licenses and reproducible training](web/research/README.md) cover Kuusisto et al., Malefors, Sari et al. and Taiwan’s Ministry of Education. The Swedish source is restricted to noncommercial use.
+- [Three-minute demo and comparison with HLA Eco-OS](docs/competition.md)
+- [Campus pilot and acceptance checks](docs/project-overview.md)
+- [Architecture and model boundaries](docs/architecture.md)
+- [Development commands](web/README.md) and [project profile](docs/project-profile.md)

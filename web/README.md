@@ -1,9 +1,12 @@
-# PlateWise 網頁
+# PlateWise web
 
-Node.js 24、pnpm。從本目錄執行 `pnpm install --frozen-lockfile`。這是無後端的靜態 PWA，無須金鑰或環境變數。
+Use Node.js 24 and pnpm in this directory. No secrets, environment variables or Python installation are required to run the app.
 
-- 修改介面用 `pnpm dev`。離線測試請改用正式建置。
-- `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 分別檢查規則、型別、核心行為及靜態輸出。
-- `pnpm preview --host 127.0.0.1 --port 4187 --strictPort` 後開啟 http://127.0.0.1:4187 。首次載入完成後可離線使用。Ctrl+C 停止預覽。變更版本後關閉所有舊分頁再開啟，讓新快取生效。
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm dev
+```
 
-入口 main.tsx 處理頁面與本機持久化。Overview、Meals、Plan、Dining 各自管理畫面。src/core.ts 定義資料格式與計算，forecast.ts 和 photo.ts 提供模型。public/ 的校園與標誌是專案自製 SVG。
+Run `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` before delivery. Use `pnpm preview --host 127.0.0.1 --port 4187 --strictPort` for an offline test. Open [the preview](http://127.0.0.1:4187) online once to populate the cache, then reload offline. Stop with Ctrl+C. Reopen all tabs after rebuilding to activate updated service workers.
+
+The entry point in src/main.tsx owns navigation, language and storage. Core logic lives in src/core.ts, src/forecast.ts and src/photo.ts. The campus illustration and icons in public/ are original SVG artwork and derivatives. Research.tsx loads the public benchmarks separately. See [research](research/README.md) for optional Python training and Chromium validation. Keep the generated JSON files separate from raw data and hand-written formatting changes.

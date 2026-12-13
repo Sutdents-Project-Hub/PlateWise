@@ -1,21 +1,42 @@
-# 三分鐘展示指南
+# Three-minute demo
 
-請先使用「示範資料」並切換 EN。數值均為模擬，開頭即說明。下列步驟可在獨立的瀏覽器設定檔操作，避免拍到個人資料。
+Use a clean browser profile in English. Say up front that the campus lunches are simulated and that the Lab uses separate public datasets.
 
-| 秒數 | 畫面 | 學生要回答的問題 |
-|---|---|---|
-| 0–20 | 指出總覽圖的兩種綠色 | 白飯剩在供餐桶和學生碗裡，改善做法為何不同？ |
-| 20–55 | 點長條打開明細，再到回饋站選一項 | 秤重如何扣掉容器？哪一項資料是學生的意見？ |
-| 55–105 | 供餐預測調整人數和活動，保存明日白飯預測 | 哪一種模型過去預測較準？為何排除缺餐日？ |
-| 105–140 | 回總覽查看試行前後配對與缺餐次數 | 按人次計算有何好處？怎樣才能證明有效？ |
-| 140–165 | 選擇巷口麵館，再點同一道菜，剩食選 0% 並儲存 | 為何提醒消失？ |
-| 165–180 | 指出示範標籤和下一步實測 | 目前能證明哪些功能？還需要什麼場域資料？ |
+| Seconds | Screen | What to show |
+| --- | --- | --- |
+| 0–20 | Overview | A kilogram in a tray and a kilogram scraped off plates suggest different changes. Show both colors. |
+| 20–50 | Lunch log and Feedback | Open a bar, explain tare weight and add a vote. Distinguish measured grams from an opinion. |
+| 50–85 | Forecast | Change expected diners and event status. Save tomorrow's first rice forecast. Explain why shortages hide demand. |
+| 85–120 | Lab | Replay April 3, 2025. The model predicted 23.49 g per diner and the school observed 11.25 g. Explain why a lower average error still leaves large misses. |
+| 120–145 | Overview | Compare matched meals and shortages. Ask what a school would need to measure before changing portions. |
+| 145–165 | Dining out | Select Corner Noodles. Log the same dish with 0% left and show the reminder disappearing. Use a fresh demo profile for another take. |
+| 165–180 | Lab | Show the photo error count and explain why the pilot uses scales. End with the next school measurement. |
 
-如果沒有相片範例，請直接以秤重資料示範。切勿將色彩相似度當作辨識準確率。若想重演外食提醒，可再為同店同菜記錄一筆非零剩食。
+## Compare versions
 
-## 來源及揭露
+The HLA Eco-OS 3.0 handoff is a separate archive. Its ZIP comment contains `17ed776e1d9429bb62501571e83428fe0cad6223`. That identifier is outside this repository's history. The first column summarizes the original PRODUCT.md and is not an independent benchmark of the old app.
 
-- 研究動機源於既有 HLA Eco-OS 與團隊的校園提案。此版本另行開發，未匯入舊程式、權重、學生照片、對話、問卷或影片。
-- 此原型由 Codex 協助撰寫程式、介面、圖形、文件與測試。團隊應分開列出學生親自完成的研究、程式、測試與展示，保留實際紀錄。
-- 模擬資料來自 web/src/core.ts 的 demo()，係數僅為算例。原創圖形位於 web/public。主要開源工具包括 React、Vite、Tailwind、Radix Dialog、Lucide、Manrope、Zod、Vite PWA、Vitest 及 Playwright。使用前核對各套件授權與署名要求。
-- 送件前查閱 [官方規則](https://genhacks-open.devpost.com/rules) 與 [提交項目](https://genhacks-open.devpost.com/)。須如實說明舊作關係、開發時間、AI 工具與師生分工，衍生作品資格仍待主辦方確認。尚未公開或送件。
+| Area | HLA Eco-OS 3.0 | PlateWise before public data, `36f4250` | PlateWise with Lab, `845b577` |
+| --- | --- | --- | --- |
+| Decision | Household buying, cooking and ordering | School portions and unserved food, repeat restaurant visits | Same decisions plus public evidence for separate prediction tasks |
+| Inputs | Photo or manual food record, waste category | Weighed dish totals, attendance, votes, prior visits | Adds a searchable Taiwan menu index and optional paired photos in Lab |
+| Evidence | Household history and footprint | Rolling local forecasts and simulated lunches | Adds held-out errors, benchmark comparisons and failure cases |
+| Scope | Household shopping lists and food advice | Local offline school prototype | English first, Chinese switch, independent research view |
+
+Use the following from the PlateWise root to inspect change history without replacing your files.
+
+```sh
+git log --oneline --reverse 36f4250..HEAD
+git diff --stat 36f4250..HEAD
+git diff 36f4250..845b577 -- web/src
+```
+
+The [research report](../web/research/README.md) compares each model with a simple predictor on the same observations. These differences cannot establish accuracy gains over Eco-OS or the local serving forecast. Testing either requires a shared target, identical test cases and measured outcomes.
+
+## Submission checklist
+
+- Disclose the earlier HLA work, the development timeline and the actual contributions of students and mentors. PlateWise draws on that problem domain. It does not import the earlier code, weights, private images, conversations, surveys or videos.
+- Document Codex assistance with code, interface, artwork, documentation, training scripts and tests. Keep evidence of student research, implementation, tests and presentations separate.
+- Identify simulated examples and illustrative coefficients in web/src/core.ts. Confirm attribution for original art and all dependencies, including React, Vite, Tailwind, Radix Dialog, Lucide, Manrope, Zod, Vite PWA, Vitest, Playwright, Pillow and scikit-learn.
+- Retain [source credits and licensing terms](../web/research/README.md). Review the Swedish noncommercial restriction before external distribution. Keep raw data, personal records and identifiable photos out of the submission.
+- Check [GenHacks rules](https://genhacks-open.devpost.com/rules) and [submission requirements](https://genhacks-open.devpost.com/). Confirm eligibility for work related to the prior project with the organizer. No publication, submission or eligibility approval has occurred here.

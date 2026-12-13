@@ -1,10 +1,16 @@
-# 運作原理
+# Architecture
 
-PlateWise（platewise）以 web/ 為唯一框架根目錄，採 Vite、React、TypeScript，支援純靜態 PWA。無遠端 API、資料庫或 Compose 服務。
+PlateWise runs as a Vite, React and TypeScript offline PWA under `web/`. It has no server, remote database, runtime prediction API or Compose service.
 
-- core.ts 驗證一日一餐、多道菜、正整數人次及公克。每道菜的未供應量與餐盤剩食之和不得大於備餐量。每人平均用總剩食除以總人次。缺少任一係數時不顯示該項估算。外食依店名、菜名分組，僅最近一次仍有剩食的菜觸發提醒。
-- forecast.ts 用日期早於預測日的最近 60 次同菜紀錄，排除缺餐日。目標是領取量（備餐減去未供應）除以用餐人數。使用者提供預期人數。至少三筆才估計，五筆後開始逐日回測，累積至少三次回測才比較平均與嶺迴歸。迴歸特徵為相對人數、星期與活動，正則化係數 1。缺少相同活動條件或平均絕對誤差未改善時採平均。誤差只描述歷史表現。用同一回測選模型，仍需獨立未來資料評估。
-- photo.ts 從中央裁切取得 64 維 RGB 直方圖，比較同裝置確認過的樣本。至少兩類候選、最高交集達 0.65 且領先 0.12 才提示。這是尚未校準的色彩相似度原型，無法估重或可靠區分相似菜色。原圖不存檔。
-- Trial.tsx 對應總覽最下方。按措施名稱分組，在首次試行前找出未標示其他措施的同菜單、同活動狀態紀錄，由近到遠配對，每餐最多用一次。比較各組總克數除以總人次，並呈現缺餐次數，不推論因果。
-- Plan.tsx 允許在登錄實際餐次前保存當天或未來日期的首次預測。新增餐次後顯示預測與實際領取量的絕對差。缺餐日無法觀察完整需求，另行標示。匿名計數和本機備份不具防竄改能力。
-- localStorage 按來源與 demo、live 分區，沒有雲端同步。JSON 還原需要同模式空白資料區。既有備份若缺預測清單會補上空陣列。CSV 依菜色分列，人數和回饋只在每餐第一列提供，避免加總時重複。
+## Local records
+
+- **core.ts** validates one lunch per date, positive diner counts and integer grams. Unserved food plus plate waste cannot exceed preparation. Per-diner metrics divide total waste by total attendance. Missing factors suppress affected cost or carbon estimates. Dining reminders use the latest record per normalized restaurant and dish name.
+- **main.tsx** separates demo and live records by origin and localStorage key. An empty workspace can restore a matching JSON backup. Legacy backups default to an empty forecast list. CSV exports repeat neither attendance nor votes after the first dish of each meal. Storage and votes are editable on the device.
+- **Trial.tsx** groups meals by intervention. Match each to the nearest unused untreated lunch before the intervention began with identical menu and event status. Compare grams per diner and shortages. Selection and attendance changes limit causal interpretation.
+
+## Forecasts and photos
+
+- **forecast.ts** uses up to 60 earlier records for the same dish, excluding shortages after selecting the window. It predicts grams served per diner from prepared minus unserved mass. At least three usable records are required. After five records, rolling tests compare the historical mean with ridge regression using relative attendance, weekday and event status. The penalty is 1 with an unpenalized intercept. Use ridge only when at least three tests show lower mean absolute error and the event condition has been observed. These tests select a method. Independent future meals are needed to estimate performance.
+- **Plan.tsx** stores a first prediction for today or later before the corresponding lunch. Enter expected diners and inspect the absolute difference from observed servings after logging. Shortages obscure unmet demand. Staff make the final supply decision.
+- **photo.ts** compares a central 64-bin RGB histogram with locally confirmed menu examples. A suggestion requires at least two sampled candidate classes, intersection of at least 0.65 and lead of at least 0.12. This uncalibrated similarity cannot measure weight. Raw photos are discarded.
+- **Research.tsx** loads a separate, read-only [public study](../web/research/README.md). Finnish coefficients replay published days. Sweden contributes aggregate counts and scores only. Independent photo regression estimates leftover share from two images processed locally. A measured starting weight is required for grams. No result enters the lunch log or alters supply decisions. Lunch autocomplete and Lab search share 500 original dish names from Taiwan. External source links require network access.

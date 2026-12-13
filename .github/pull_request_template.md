@@ -1,20 +1,20 @@
-<!-- PR title：<type>(<scope>): <繁體中文描述>；type／scope 維持英文，描述使用繁體中文。 -->
+<!-- Use a Conventional Commit title with an English description. -->
 
-## 目的
+## Purpose
 
-說明這次變更要解決的問題與可觀察結果。
+Explain the problem and the observable result.
 
-## 變更範圍
+## Changes
 
-- 
+Describe the scope and any user-facing differences.
 
-## 驗證
+## Verification
 
-- [ ] 已列出實際執行的 lint、typecheck、test、build 或人工驗收
-- [ ] README、元件 README、`docs/` 與環境變數範例已同步或不需更新
-- [ ] 未包含秘密、`.env`、憑證、個資、內部／合約／商業文件
+- [ ] List checks actually run and their outcomes.
+- [ ] Update affected READMEs, docs and environment examples.
+- [ ] Exclude secrets, credentials, personal records, raw data and private documents.
 
-## 風險與部署
+## Risks and release
 
-- 資料、權限、相容性、遷移、部署與回滾影響：
-- 尚未驗證或需要人工確認：
+Describe data, access, compatibility, migration, deployment and rollback implications.
+Identify remaining manual checks and unverified assumptions.

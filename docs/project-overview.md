@@ -1,17 +1,17 @@
-# 校園試行與驗收
+# Campus pilot and acceptance checks
 
-## 試行方式
+## Pilot design
 
-1. 先和校方確認菜單、可調整的供餐方式與測量許可。若只有固定餐盒，不能把無法觀察的供餐桶剩餘當成零。無法分流時不要用這批資料預測。
-2. 每餐記下日期、實際用餐人次、活動日、缺餐狀況。按菜色分開秤備餐量、未供應量與餐盤剩食，全部扣除容器並使用一致的熟重公克。混合廚餘不能任意拆成單菜重量。
-3. 在基準餐將試行措施留空。後續一次試一項，例如首份可選大小份並開放續餐。名稱保持一致。同步觀察學生回饋、續餐與缺餐，供餐變更由現場人員決定。
-4. 盡可能在供餐前保存預測，使用相同菜名登錄結果。檢查配對數、未配對數、人均剩食與缺餐，保留零剩食及效果變差的日期。活動、出席與菜色差異都可能影響結果。
-5. 成本與碳排需由使用者提供相同重量基準的單價與係數，另存來源。畫面呈現浪費負擔估算。只有具備實際採購紀錄與可比較資料時才討論節省金額。
+1. Agree on the menu, measurement permission and feasible portion changes with staff. Mark unobservable quantities as missing outside the log. Skip meals when the two waste streams cannot be separated.
+2. Record date, actual diners, events and shortages. Tare containers and weigh each prepared dish, unserved food and plate leftovers in cooked grams. Never allocate mixed waste to dishes by guesswork.
+3. Leave the intervention blank during baseline. Try one change at a time, such as offering two first portions with refills. Keep its name consistent. Track feedback, refills and shortages alongside waste. Staff remain in control.
+4. Save forecasts before service. Use matching dish names afterward. Report matched and unmatched counts, per-diner waste and shortages. Keep zero-waste days and unfavorable results. Attendance, menu and event differences can affect comparisons.
+5. Document the source and weight basis for prices and carbon factors. Estimated waste burden cannot establish savings without comparable procurement records.
 
-## 本機驗收
+## Verification
 
-- 在 web/ 執行 pnpm lint、pnpm typecheck、pnpm test、pnpm build。測試案例在 tests/core.test.ts。
-- 在空白本機模式登錄 50 人、備餐 5000 g、未供應 500 g、餐盤剩食 1000 g。總剩食應為 1.5 kg，比例 30%，平均 30 g。改為餐盤剩食 4900 g 時應拒絕儲存。
-- 示範模式保存下一餐預測。到該日登錄同菜，檢查領取量與誤差。切換資料區及重新整理後，兩區應互相獨立。
-- 以 Chromium 模擬下一日驗證預測比對，實測新增午餐、回饋、圖片特徵保存、外食提醒與解除、CSV 匯出、空白設定檔 JSON 還原、離線重載與寫入。檢查中英文及 320 至 1360 像素多種視窗寬度。
-- 未測手機真機、Safari、多人同步、電子秤自動串接或真實校園效果。照片測試使用測試圖檔，沒有菜色準確率結論。
+Run the [web checks](../web/README.md). In a fresh local workspace enter 50 diners, 5,000 g prepared, 500 g unserved and 1,000 g plate waste. Expect 1.5 kg total waste, 30% and 30 g per diner. Changing plate waste to 4,900 g must block saving. Save a demo forecast, log the same dish on its target day and inspect the error. Check that demo and live records remain separate after reload.
+
+Earlier Chromium checks exercised lunch entry, feedback, menu samples, reminders and clearing them, CSV export, JSON restoration, offline writes and a simulated next-day comparison. The public-data version adds tests of forecast replay, weighted error summaries, photo features, exported trees and menu suggestions. Chromium checks covered English defaults, remembered Chinese, offline Lab reload, input validation, dish search, a real image pair and Lab layout at widths from 320 to 1,360 pixels. See [model validation](../web/research/README.md) for the separate held-out experiments.
+
+No physical phone, Safari, concurrent multi-user workflow, scale integration or local school impact has been verified. The paired-image experiment does not measure the accuracy of the lunch log's color matching.

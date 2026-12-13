@@ -12,10 +12,13 @@
 - 未指定技術時採公司基線：Node.js 24 LTS、TypeScript、pnpm；Web 使用 Next.js、APP 使用 React Native with Expo、CMS 使用 Payload CMS、Backend 使用 NestJS、Database 使用 PostgreSQL。
 - 結構例外：無；使用公司固定 component root。
 
+- Use English for project documentation, default UI, tests and Git messages. Preserve the Traditional Chinese UI option and original dataset labels.
+
 ### 已確認功能領域
 
 - 供餐分析與回饋
 - 外食紀錄
+- Public dataset experiments and reproducible evaluation under web/research/
 
 ### 專案限制
 
@@ -101,8 +104,8 @@
 - 「合併進 `main` 並 push」可授權必要 commit、merge 與遠端同步，但**不代表已授權部署**或 release；仍須依 remote 模式使用既有安全流程。
 - 合併成功、`main` 驗證通過，且任務 branch 已完整合併、沒有獨有 commit 或待續工作時，才使用 `git branch -d <branch>`；**不得使用 `git branch -D`**。Conflict、驗證失敗、dirty worktree 或任務未完成時保留 branch。
 - 成功關閉後回到 `main`；**下一個獨立任務**從最新 `main` 建立新 branch，不混入已完成任務。
-- commit 採 Conventional Commits：`<type>(<scope>): <繁體中文描述>`；`type`／`scope` 維持英文，Commit subject 描述與 Commit body 預設使用繁體中文，一次提交只包含一個可理解、可回滾的目的。
-- Pull Request title 使用 `<type>(<scope>): <繁體中文描述>`，Pull Request 內文使用繁體中文並記錄目的、範圍、驗證、文件同步、風險、資料／環境、部署與 rollback 影響。
+- commit 採 Conventional Commits：`<type>(<scope>): <English description>`；`type`／`scope` 維持英文，Commit subject 描述與 Commit body 預設使用英文，一次提交只包含一個可理解、可回滾的目的。
+- Pull Request title 使用 `<type>(<scope>): <English description>`，Pull Request 內文使用英文並記錄目的、範圍、驗證、文件同步、風險、資料／環境、部署與 rollback 影響。
 - 建議類型：`feat`、`fix`、`docs`、`chore`、`refactor`、`test`、`build`、`ci`、`style`、`perf`、`revert`。
 - 提交前必須檢查 staged、unstaged、untracked 與 diff，排除秘密、`.env`、憑證、個資、內部文件、合約、報價與其他不應提交內容。
 - 發現敏感內容時不得 commit 或 push：先 unstage、更新 `.gitignore`、改用 `.env.example`／placeholder；疑似外洩的憑證需提醒輪替。不確定檔案性質時先詢問。
