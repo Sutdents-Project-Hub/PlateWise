@@ -49,3 +49,13 @@ Use mean absolute error (MAE). A lower value is better. Publish all outcomes inc
 - Hsinchu County has 140,007 raw rows in 2018 and 131,163 distinct dish entries across 24,620 school-days at 131 schools after filtering. The app includes 500 of 15,201 distinct names in the original language.
 
 The scripts generate three JSON files under `web/src/research/`. Repeat both commands and compare with `git diff -- ../src/research` from here. Two runs on the development machine produced identical SHA-256 digests. Raw downloads and the Python environment can be removed after reproduction. The app runs from the committed files.
+
+### Optional check in Chromium
+
+With Node 24, web dependencies and Playwright with Chromium available to Node, run in this directory after ingesting. If Playwright is external, point NODE_PATH at its node_modules directory.
+
+```sh
+OPENBLAS_NUM_THREADS=1 .venv/bin/python browser_inputs.py | node browser_check.mjs
+```
+
+This refits the five training folds and sends their trees and held-out photos over a local pipe. Chromium executes the same TypeScript functions as the Lab. No images are uploaded. The check updates [browser results](../src/research/browser.json). In Chromium 159.0.8154.6, the 514 held-out predictions averaged **19.42 percentage points** absolute error and **18.08 g** given measured starting weights. The browser and Python predictions differed by 2.11 points on average. **123 of 514** browser estimates missed by more than 30 points. This is a prototype for exploring uncertainty. Keep scale measurements as ground truth.

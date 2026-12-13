@@ -1,0 +1,8 @@
+{
+  "chromium": "159.0.8154.6",
+  "pairs": 514,
+  "shareMAE": 19.420893657927245,
+  "gramsMAE": 18.083744711743947,
+  "meanGapToPython": 2.1083251134935757,
+  "errorsOver30pp": 123
+}
