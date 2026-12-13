@@ -10,6 +10,7 @@ Run in this directory with Python 3.11, curl and an internet connection on the f
 python3.11 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python ingest.py
+OPENBLAS_NUM_THREADS=1 .venv/bin/python train.py
 ```
 
 The importer verifies 26 files against SHA-256 in sources.json, reads workbooks and images without executing file content and writes .raw/normalized.json. Do not commit downloaded records, images, identifiers, the environment or raw model objects. A changed checksum requires source review, including when publishers repackage archives.
@@ -29,3 +30,22 @@ The importer verifies 26 files against SHA-256 in sources.json, reads workbooks 
 4. Taiwan. Index dish names, without imputing weights. These records contain no labels for a waste predictor.
 
 Use mean absolute error (MAE). A lower value is better. Publish all outcomes including failures.
+
+## Results
+
+[Generated scores](../src/research/report.json) include the manifest digest, sample counts, per-year Swedish scores, Finnish daily predictions and Indonesian folds. All values below are mean absolute errors, so smaller is better.
+
+| Prediction | Held out | Reference | Fitted model |
+| --- | --- | ---: | ---: |
+| Plate waste, g per diner | Finland, 18 consistent days | 7.50 | 4.82 |
+| Plate waste, g per diner | Finland, all 20 days | 7.34 | 4.49 |
+| Attendance, plates per service day | Sweden, 10,156 site-days | 18.96 (20 days), 14.43 (5 days) | 13.18 |
+| Leftover share, percentage points | Indonesia, 514 pairs | 35.70 | 19.09 |
+| Leftover mass given starting mass, g | Same 514 pairs | 26.36 | 17.84 |
+
+- Finland covers one secondary school. Train through March 14, 2025. Evaluate March 17 to April 11. The menu and weekday ridge (penalty 5) still misses April 3 by over 12 g per diner. The model cannot identify the effect of an intervention.
+- Sweden has 64,270 positive rows. Exclude 3,202 ambiguous records, then reserve each site's first 20 observations for history. Train on 50,232 site-days through 2018. Test from January 2019 to June 2020. The ridge (penalty 20) predicts a ratio to the previous 20-day mean using counts, variability, gaps and calendar features. It beats that mean at 29 of 34 sites. Error rises from 12.55 in 2019 to 14.37 in 2020. Closed days and unknown sites are outside this test.
+- LeFood-Set has 678 spreadsheet records. Exclude 154 incomplete image pairs and 10 impossible weights. Use 45 color, texture and change features on paired 64 × 64 images. Across five folds grouped by 34 food labels, model error ranges from 12.75 to 26.39 points. The bundled 64-tree Extra Trees estimator is refit on all 514 after evaluation. The scores describe held-out folds with Pillow preprocessing. Browser decoding and resizing can differ. Lighting, backgrounds and food types may change accuracy. Always weigh food for the lunch log.
+- Hsinchu County has 140,007 raw rows in 2018 and 131,163 distinct dish entries across 24,620 school-days at 131 schools after filtering. The app includes 500 of 15,201 distinct names in the original language.
+
+The scripts generate three JSON files under `web/src/research/`. Repeat both commands and compare with `git diff -- ../src/research` from here. Two runs on the development machine produced identical SHA-256 digests. Raw downloads and the Python environment can be removed after reproduction. The app runs from the committed files.
