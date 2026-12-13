@@ -1,0 +1,106 @@
+{
+  "fin.xlsx": {
+    "url": "https://zenodo.org/records/20825233/files/Food%20waste%20data%20school%20Finland%202024-2025.xlsx?download=1",
+    "sha256": "2ffad746b7ed5d536a0c99c37d8e249230d95d5fb2d041d85d01b69499f99624"
+  },
+  "se.zip": {
+    "url": "https://data.mendeley.com/public-api/zip/4zr5dwnbbv/download/2",
+    "sha256": "59dcc19ec8077a350a74063b1e833fc46af56b2f87eb525febf11c195620c6ed"
+  },
+  "id.zip": {
+    "url": "https://data.mendeley.com/public-api/zip/cchsk79jkt/download/1",
+    "sha256": "19c43ca54caf006f91b22bbdbf45455de47e7e18d9dd98a071f3416697526859"
+  },
+  "tw00.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B41%E6%9C%88%E5%9C%8B%E4%B8%AD%E5%B0%8F%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "35edf2bb65176378dd41385ea094cf54fe689c4e41a19319212b9f2ce7f21303"
+  },
+  "tw01.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B41%E6%9C%88%E9%AB%98%E4%B8%AD%E8%81%B7%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "68ddbb9ae2428488be3ea806b59626443d3e03ae57fc73f34ee780723c7fadcf"
+  },
+  "tw02.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B42%E6%9C%88%E5%9C%8B%E4%B8%AD%E5%B0%8F%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "a9e17eef6d0634fe4d3bcdcfb451c44fda5bed58a51df45e4a8cfeca27f4290c"
+  },
+  "tw03.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B42%E6%9C%88%E9%AB%98%E4%B8%AD%E8%81%B7%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "e7b376653761a16d32cb62ce42508b9847750b718ea9b3b77f2e09d5ad54cd2b"
+  },
+  "tw04.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B43%E6%9C%88%E5%9C%8B%E4%B8%AD%E5%B0%8F%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "81cd8b193f3782295c2882a6ca097a438aaa1a96dc80c890705f9492657a50f5"
+  },
+  "tw05.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B43%E6%9C%88%E9%AB%98%E4%B8%AD%E8%81%B7%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "fcadbc41d47b4d52058fcd5eed3f3f6a0b84d26e25bc575ec9289f19de0fc2af"
+  },
+  "tw06.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B44%E6%9C%88%E5%9C%8B%E4%B8%AD%E5%B0%8F%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "4320b97bcea060ded4ccc6e0be59030674b3fd988806c9a545811970e020d0b2"
+  },
+  "tw07.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B44%E6%9C%88%E9%AB%98%E4%B8%AD%E8%81%B7%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "3095a7fe3b62455f6d5ad502fe036b8039d68fa7196a01f4b354d51f0a830c43"
+  },
+  "tw08.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B45%E6%9C%88%E5%9C%8B%E4%B8%AD%E5%B0%8F%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "8a3cfd04f107af715593750572c7a5140f2fb9b3d2a6a700538d6f9159aa92be"
+  },
+  "tw09.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B45%E6%9C%88%E9%AB%98%E4%B8%AD%E8%81%B7%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "4c6c44b8266733dfccc6870b323f7103ddd57efba1936e27251fd272cbb4aa54"
+  },
+  "tw10.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B46%E6%9C%88%E5%9C%8B%E4%B8%AD%E5%B0%8F%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "d841cadc763cf35079b9e5d2f35a083790ea4a698652bc5ed943111404a1a481"
+  },
+  "tw11.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B46%E6%9C%88%E9%AB%98%E4%B8%AD%E8%81%B7%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "35e40a9b6a6e5bb6c00a1c6dcf4ebd3a8f9cfd3424be35b7abfe114c6299213d"
+  },
+  "tw12.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B47%E6%9C%88%E5%9C%8B%E4%B8%AD%E5%B0%8F%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99%E9%9B%86_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "044e35bf4dee179aaa19fad166b356a4def29181303ca75f4f51ba7f8856d0c2"
+  },
+  "tw13.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B48%E6%9C%88%E5%9C%8B%E4%B8%AD%E5%B0%8F%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "f504ac1cc39157520dca05200dd5e965ae0bb33f1b4ba874ce72bb75fba2e146"
+  },
+  "tw14.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B48%E6%9C%88%E9%AB%98%E4%B8%AD%E8%81%B7%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "8d8242f14493efd4353450bd33ac4b882557ea5091bda415e0f31be02d007575"
+  },
+  "tw15.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B49%E6%9C%88%E5%9C%8B%E4%B8%AD%E5%B0%8F%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "93d5e50c84bb5a5ed0bd34ec31b54ddf45840b5138cad91748f2dbc06bb14c97"
+  },
+  "tw16.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B49%E6%9C%88%E9%AB%98%E4%B8%AD%E8%81%B7%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99%E9%9B%86_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "765c1babd7fae189a17bfb0b2d2ee311c7de9db5ebfcb63cd99c479c98839a3b"
+  },
+  "tw17.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B410%E6%9C%88%E5%9C%8B%E4%B8%AD%E5%B0%8F%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "9d18ae3bc00ed5509745ccf2adeb27d682cb44b1eabdfb586631068a21dc82a8"
+  },
+  "tw18.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B410%E6%9C%88%E9%AB%98%E4%B8%AD%E8%81%B7%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "524697d205e5b477c436eeae1952ffcbe3e3cec197c034de818de2655db19326"
+  },
+  "tw19.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B411%E6%9C%88%E5%9C%8B%E4%B8%AD%E5%B0%8F%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "708fbada2768c233b55514030c95936d0275d34ddf57ea0833d6a7445387e7b3"
+  },
+  "tw20.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B411%E6%9C%88%E9%AB%98%E4%B8%AD%E8%81%B7%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "a00a26d5f9d50fb75c225904b4429979001c5d56110e4fa27f20b47cd35ea12a"
+  },
+  "tw21.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B412%E6%9C%88%E5%9C%8B%E4%B8%AD%E5%B0%8F%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "b4c80b5c74cc240224ae2db9fd9a91c410844626d4b8ee3ff1d5826dacc374af"
+  },
+  "tw22.csv": {
+    "url": "https://www.k12ea.gov.tw//files/common_unit/da86af8c-12de-419d-92c7-0cfd1fee0db6/doc/107%E5%B9%B412%E6%9C%88%E9%AB%98%E4%B8%AD%E8%81%B7%E5%8D%88%E9%A4%90%E8%8F%9C%E8%89%B2%E8%B3%87%E6%96%99_%E6%96%B0%E7%AB%B9%E7%B8%A3.csv",
+    "sha256": "dfcb7ed0cfd7b35e6b155b1851ccb06033fc61057ab53790a638c202d7d03ae1"
+  }
+}

@@ -35,3 +35,8 @@ coverage/
 *-platewise.json
 *-lunch.csv
 recovery.json
+
+# Local public-data cache and training environment
+web/research/.raw/
+web/research/.venv/
+__pycache__/
