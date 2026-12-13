@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  FlaskConical,
   LayoutDashboard,
   ClipboardList,
   MessageSquareHeart,
@@ -28,6 +29,7 @@ import { Plan } from "./Plan";
 import { Dining } from "./Dining";
 import "@fontsource-variable/manrope";
 import "./style.css";
+const Research = lazy(() => import("./Research"));
 const key = (mode: string) => "platewise.v1." + mode;
 function get(k: string) {
   try {
@@ -69,7 +71,7 @@ function download(name: string, value: string) {
 }
 function App() {
   const [mode, switchMode] = useState(get("mode") === "live" ? "live" : "demo");
-  const [en, english] = useState(get("lang") === "en");
+  const [en, english] = useState(get("lang") !== "zh");
   const t: T = (zh, english) => (en ? english : zh);
   const [page, go] = useState(0),
     [settings, open] = useState(false);
@@ -123,6 +125,7 @@ function App() {
     t("回饋站", "Feedback"),
     t("供餐預測", "Forecast"),
     t("外食", "Dining out"),
+    t("研究", "Lab"),
   ];
   const icons = [
     LayoutDashboard,
@@ -130,6 +133,7 @@ function App() {
     MessageSquareHeart,
     ChartNoAxesCombined,
     UtensilsCrossed,
+    FlaskConical,
   ];
   const add = (m?: Meal) => edit(m);
   const props = { t, data, save, add };
@@ -139,6 +143,7 @@ function App() {
     t("用餐回饋站", "Feedback station"),
     t("供餐預測", "Meal forecast"),
     t("外食日誌", "Dining journal"),
+    t("公開資料實驗室", "Public data lab"),
   ];
   return (
     <>
@@ -152,12 +157,18 @@ function App() {
             {icons.map((Icon, i) => (
               <button
                 key={i}
+                aria-label={nav[i]}
                 aria-current={i === page ? "page" : undefined}
                 className={cn("navLink", i === page && "active")}
                 onClick={() => navigate(i)}
               >
                 <Icon />
-                {nav[i]}
+                <span className="max-[380px]:hidden">{nav[i]}</span>
+                <span className="min-[380px]:hidden">
+                  {en
+                    ? ["Home", "Log", "Vote", "Plan", "Dining", "Lab"][i]
+                    : nav[i]}
+                </span>
               </button>
             ))}
           </nav>
@@ -178,9 +189,11 @@ function App() {
               onClick={() => open(true)}
             >
               <Database />
-              {simulated
-                ? t("示範資料", "Demo data")
-                : t("本機資料", "Local data")}
+              {page === 5
+                ? t("資料設定", "Data settings")
+                : simulated
+                  ? t("示範資料", "Demo data")
+                  : t("本機資料", "Local data")}
             </button>
           </div>
         </div>
@@ -188,15 +201,12 @@ function App() {
       <main className="shell" key={mode}>
         <div className="row heading">
           <h1>{title[page]}</h1>
-          {page !== 4 &&
-            page !== 2 &&
-            data.meals.length > 0 &&
-            !store.broken && (
-              <button className="primary" onClick={() => add()}>
-                <Plus />
-                {t("記錄午餐", "Log lunch")}
-              </button>
-            )}
+          {page < 4 && page !== 2 && data.meals.length > 0 && !store.broken && (
+            <button className="primary" onClick={() => add()}>
+              <Plus />
+              {t("記錄午餐", "Log lunch")}
+            </button>
+          )}
         </div>
         {issue && (
           <p role="alert" className="error">
@@ -225,18 +235,26 @@ function App() {
             <Feedback {...props} />,
             <Plan {...props} />,
             <Dining {...props} />,
+            <Suspense fallback={<p>{t("載入中", "Loading…")}</p>}>
+              <Research t={t} />
+            </Suspense>,
           ][page]
         )}
         <footer>
-          {simulated
+          {page === 5
             ? t(
-                "示範模式 · 數值皆為模擬，僅存於此瀏覽器",
-                "Demo mode · Simulated data on this browser only",
+                "公開資料 · 獨立評估",
+                "Public datasets · Independent of your lunch log",
               )
-            : t(
-                "本機模式 · 資料僅存於此瀏覽器，請定期匯出",
-                "Local mode · Saved in this browser only. Export regularly.",
-              )}
+            : simulated
+              ? t(
+                  "示範模式 · 數值皆為模擬，僅存於此瀏覽器",
+                  "Demo mode · Simulated data on this browser only",
+                )
+              : t(
+                  "本機模式 · 資料僅存於此瀏覽器，請定期匯出",
+                  "Local mode · Saved in this browser only. Export regularly.",
+                )}
         </footer>
       </main>
       {form !== null && (

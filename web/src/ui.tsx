@@ -16,24 +16,26 @@ export const num = (n: number, d = 1) =>
   Number(n.toFixed(d)).toLocaleString("en-US", { maximumFractionDigits: d });
 export const kg = (g: number) => num(g / 1000, 3) + " kg";
 export const weight = (g: number) => (g >= 1000 ? kg(g) : num(g) + " g");
-export const local = (s: string, t: T) =>
-  t(
-    s,
-    new Map(
-      Object.entries({
-        白飯: "Rice",
-        照燒雞腿: "Teriyaki chicken",
-        番茄炒蛋: "Tomato & egg",
-        炒高麗菜: "Stir-fried cabbage",
-        試行大小份: "Portion options",
-        巷口麵館: "Corner Noodles",
-        日光食堂: "Sun Kitchen",
-        牛肉麵: "Beef noodles",
-        雞肉飯: "Chicken rice",
-        下次一碗改小份: "Order one small bowl next time",
-      }),
-    ).get(s) ?? s,
-  );
+const labels = new Map<string, [string, string]>();
+for (const pair of Object.entries({
+  白飯: "Rice",
+  照燒雞腿: "Teriyaki chicken",
+  番茄炒蛋: "Tomato & egg",
+  炒高麗菜: "Stir-fried cabbage",
+  試行大小份: "Portion options",
+  巷口麵館: "Corner Noodles",
+  日光食堂: "Sun Kitchen",
+  牛肉麵: "Beef noodles",
+  雞肉飯: "Chicken rice",
+  下次一碗改小份: "Order one small bowl next time",
+})) {
+  labels.set(pair[0], pair);
+  labels.set(pair[1], pair);
+}
+export const local = (s: string, t: T) => {
+  const pair = labels.get(s);
+  return pair ? t(...pair) : s;
+};
 export const why = (t: T) => ({
   portion: t("份量太多", "Portion too big"),
   taste: t("口味不合", "Taste"),

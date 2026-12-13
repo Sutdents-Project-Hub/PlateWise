@@ -9,7 +9,7 @@ const features = (m: Context, avg: number) => [
     Number(new Date(m.date + "T12:00").getDay() === i),
   ),
 ];
-// 對每人領取克數做 L2 正則化，截距不懲罰。所有尺度只從當時可取得的資料計算。
+// Fit grams served per diner with L2 regularization and an unpenalized intercept. Only past data informs scaling.
 function fit(rows: Row[], target: Context) {
   const avg = mean(rows.map((r) => r.people));
   const x = rows.map((r) => features(r, avg)),

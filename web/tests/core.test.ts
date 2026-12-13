@@ -17,7 +17,7 @@ const m = meals[0],
   d = m.dishes[0],
   v = visits[0],
   target = { ...m, date: day(1) };
-test("示範資料符合格式，拒收不合理秤重和日期", () => {
+test("Validate demo records and reject impossible weights or dates", () => {
   expect(space.parse(demo()).meals).toHaveLength(24);
   for (const bad of [
     { ...m, people: 0 },
@@ -29,7 +29,7 @@ test("示範資料符合格式，拒收不合理秤重和日期", () => {
       false,
     );
 });
-test("以總人次加權並區分零值和缺少係數", () => {
+test("Weight by attendance and distinguish missing factors from zeros", () => {
   const a = {
     ...m,
     people: 5,
@@ -49,14 +49,14 @@ test("以總人次加權並區分零值和缺少係數", () => {
   expect(feedback([a, a]).portion).toBe(2 * a.votes.portion);
   expect(suggestion([{ ...a, short: true }])).toBe("short");
 });
-test("只提醒同店同菜最近一次，有吃完就解除", () => {
+test("Clear a reminder after finishing the same dish at the same restaurant", () => {
   expect(reminders(visits, " " + v.shop)).toEqual([v]);
   expect(
     reminders([{ ...v, date: day(), left: 0 }, ...visits], v.shop),
   ).toEqual([]);
-  expect(reminders(visits, "別家")).toEqual([]);
+  expect(reminders(visits, "Another shop")).toEqual([]);
 });
-test("回測依日期預測，不使用當天、未來或缺餐樣本", () => {
+test("Exclude target, future and shortage days from rolling forecasts", () => {
   expect(forecast(meals.slice(0, 2), d.name, target).result).toBeNull();
   const f = forecast(meals, d.name, m);
   expect(f.n).toBe(23);
@@ -68,7 +68,7 @@ test("回測依日期預測，不使用當天、未來或缺餐樣本", () => {
   ).toBe(23);
   expect(f.result?.trials).toBe(18);
 });
-test("有活動訊號時可學習，不從餐盤丟棄量直接扣除需求", () => {
+test("Learn event patterns without subtracting plate waste from demand", () => {
   const rows = meals.map((r, i) => ({
     ...r,
     event: i % 2 === 1,
@@ -88,12 +88,12 @@ test("有活動訊號時可學習，不從餐盤丟棄量直接扣除需求", ()
     forecast(flat, d.name, { ...target, people: 100 }).result,
   ).toMatchObject({ estimate: 10000, useModel: false });
 });
-test("匯出防止試算表公式並維持正確人次", () => {
+test("Protect CSV cells and count each attendance figure once", () => {
   const text = csv({ ...demo(), meals: [{ ...m, action: "=1+1" }] }, "demo");
   expect(text).toContain("'=1+1");
   expect(text.split("\n")[2]).toContain(',"",');
 });
-test("照片限菜單比對，相近與未知食物須人工確認", () => {
+test("Limit photo matching to the menu and require confirmation for ambiguity", () => {
   const s = [
     { name: "A", features: [1, 0] },
     { name: "B", features: [0, 1] },
@@ -103,7 +103,7 @@ test("照片限菜單比對，相近與未知食物須人工確認", () => {
   expect(classify(s, [1, 0], ["B"]).clear).toBe(false);
 });
 
-test("試行只用開始前的同菜單同活動對照，一餐只能配對一次", () => {
+test("Match prior controls once with the same menu and event status", () => {
   const lunch = { ...m, event: false };
   const rows = [
     lunch,
@@ -120,7 +120,7 @@ test("試行只用開始前的同菜單同活動對照，一餐只能配對一�
   expect(compare(rows, "").after).toEqual([]);
 });
 
-test("舊備份補上空白追蹤表，同餐同菜不可重複預測", () => {
+test("Restore legacy backups and reject duplicate dish forecasts", () => {
   const p = {
     created: day(),
     date: day(1),

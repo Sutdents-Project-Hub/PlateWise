@@ -537,7 +537,22 @@ summary {
 .choice span {
   font-size: 32px;
 }
-@media (max-width: 1080px) {
+.research a {
+  display: inline-block;
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--forest);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.research h2 {
+  margin: 4px 0 8px;
+}
+.research input[type=file] {
+  min-width: 0;
+  font-size: 13px;
+}
+@media (max-width: 1200px) {
   .navLink {
     padding: 10px;
   }
@@ -554,7 +569,7 @@ summary {
     gap: 5px;
   }
 }
-@media (max-width: 960px) {
+@media (max-width: 1100px) {
   nav {
     position: fixed;
     bottom: 0;

@@ -1,5 +1,5 @@
 import { key, sum, type Space } from "./core";
-// 使用照片中央區塊的 4×4×4 色彩直方圖，只保留比例。
+// Store normalized 4 × 4 × 4 RGB histogram bins from a central crop.
 export async function fingerprint(file: File) {
   if (
     file.size > 12000000 ||

@@ -190,36 +190,38 @@ export function demo(): Space {
     const date = day(-i),
       people = 90 + ((i * 13) % 29),
       event = i % 5 === 2;
-    const dishes = ["白飯", "炒高麗菜", "照燒雞腿", "番茄炒蛋"].map(
-      (name, j) => {
-        const prepared = people * [190, 105, 140, 85][j];
-        const unserved = Math.round(
-          prepared *
-            (0.035 + ((i * 13 + j * 7) % 17) / 300 + (event ? 0.09 : 0)),
-        );
-        const plate = Math.round(
-          prepared *
-            ([0.1, 0.145, 0.04, 0.066][j] +
-              Math.sin(i + j) * 0.024 +
-              (i >= 7 ? 0.036 : 0)),
-        );
-        return {
-          name,
-          prepared,
-          unserved,
-          plate,
-          price: [40, 65, 160, 110][j],
-          carbon: [2.3, 0.5, 5, 3][j],
-        };
-      },
-    );
+    const dishes = [
+      "Rice",
+      "Stir-fried cabbage",
+      "Teriyaki chicken",
+      "Tomato & egg",
+    ].map((name, j) => {
+      const prepared = people * [190, 105, 140, 85][j];
+      const unserved = Math.round(
+        prepared * (0.035 + ((i * 13 + j * 7) % 17) / 300 + (event ? 0.09 : 0)),
+      );
+      const plate = Math.round(
+        prepared *
+          ([0.1, 0.145, 0.04, 0.066][j] +
+            Math.sin(i + j) * 0.024 +
+            (i >= 7 ? 0.036 : 0)),
+      );
+      return {
+        name,
+        prepared,
+        unserved,
+        plate,
+        price: [40, 65, 160, 110][j],
+        carbon: [2.3, 0.5, 5, 3][j],
+      };
+    });
     meals.push({
       id: "m" + i,
       date,
       people,
       event,
       short: false,
-      action: i < 7 ? "試行大小份" : "",
+      action: i < 7 ? "Portion options" : "",
       votes: {
         portion: 8 + (i % 6),
         taste: 4,
@@ -238,18 +240,18 @@ export function demo(): Space {
     visits: [
       {
         id: "a",
-        shop: "巷口麵館",
-        food: "牛肉麵",
+        shop: "Corner Noodles",
+        food: "Beef noodles",
         orders: 2,
         people: 2,
         date: day(-2),
         left: 25,
-        note: "下次一碗改小份",
+        note: "Order one small bowl next time",
       },
       {
         id: "b",
-        shop: "日光食堂",
-        food: "雞肉飯",
+        shop: "Sun Kitchen",
+        food: "Chicken rice",
         orders: 1,
         people: 1,
         date: day(-5),
@@ -315,7 +317,7 @@ export function csv(data: Space, mode: string) {
   );
 }
 
-// 僅配對相同菜單與活動條件，優先取最近且未重複使用的對照餐。
+// Match the nearest unused control with the same menu and event status.
 export function compare(meals: Meal[], action: string) {
   const available = ordered(meals.filter((m) => !m.action));
   const trial = ordered(

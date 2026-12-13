@@ -12,7 +12,7 @@ export default defineConfig({
       manifest: {
         name: "PlateWise",
         short_name: "PlateWise",
-        description: "校園供餐與外食惜食日誌",
+        description: "Track campus food waste and remember portions when dining out.",
         theme_color: "#15543f",
         background_color: "#f7f8f4",
         display: "standalone",

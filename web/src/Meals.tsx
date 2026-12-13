@@ -1,3 +1,4 @@
+import dishes from "./research/dishes.json";
 import { useState } from "react";
 import { Camera, Check, ChevronRight, Plus, Scale, Trash2 } from "lucide-react";
 import {
@@ -258,7 +259,10 @@ export function MealForm({
         ))}
         <datalist id="foods">
           {[
-            ...new Set(data.meals.flatMap((m) => m.dishes.map((d) => d.name))),
+            ...new Set([
+              ...data.meals.flatMap((m) => m.dishes.map((d) => d.name)),
+              ...dishes.map(([name]) => String(name)),
+            ]),
           ].map((n) => (
             <option key={n} value={n} />
           ))}

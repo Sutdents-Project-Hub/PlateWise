@@ -80,6 +80,12 @@ function Trend({ list, t, edit }: { list: Meal[]; t: T; edit: View["add"] }) {
     </section>
   );
 }
+const dishIcons = new Map([
+  ["Rice", "🍚"],
+  ["Stir-fried cabbage", "🥬"],
+  ["Teriyaki chicken", "🍗"],
+  ["Tomato & egg", "🍅"],
+]);
 export function Overview({
   t,
   data,
@@ -185,18 +191,7 @@ export function Overview({
             {sorted.slice(0, 5).map((r, i) => (
               <div key={r.name} className="flex gap-3 items-center">
                 <span className="rankIcon">
-                  {["白飯", "炒高麗菜", "照燒雞腿", "番茄炒蛋"].includes(
-                    r.name,
-                  ) ? (
-                    {
-                      白飯: "🍚",
-                      炒高麗菜: "🥬",
-                      照燒雞腿: "🍗",
-                      番茄炒蛋: "🍅",
-                    }[r.name]
-                  ) : (
-                    <Utensils />
-                  )}
+                  {dishIcons.get(local(r.name, (_, en) => en)) ?? <Utensils />}
                 </span>
                 <div className="grow min-w-0">
                   <div className="row text-sm">
