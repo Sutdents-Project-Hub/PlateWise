@@ -1,0 +1,72 @@
+{
+  "finland": {
+    "n": 20,
+    "start": "2025-03-17",
+    "end": "2025-04-11",
+    "scores": {
+      "mean": {
+        "mae": 36.467,
+        "pinball": 13.37,
+        "coverage": 70.0,
+        "waste": 26.45,
+        "short": 10.1
+      },
+      "meanBuffered": {
+        "mae": 36.467,
+        "pinball": 12.28,
+        "coverage": 70.0,
+        "waste": 50.4,
+        "short": 2.75
+      },
+      "weekday": {
+        "mae": 39.038,
+        "pinball": 14.05,
+        "coverage": 80.0,
+        "waste": 28.85,
+        "short": 10.35
+      },
+      "weekdayBuffered": {
+        "mae": 39.038,
+        "pinball": 13.71,
+        "coverage": 80.0,
+        "waste": 60.35,
+        "short": 2.05
+      }
+    }
+  },
+  "sweden": {
+    "n": 10136,
+    "start": "2019-01-02",
+    "end": "2020-06-30",
+    "scores": {
+      "mean": {
+        "mae": 18.926,
+        "pinball": 9.226,
+        "coverage": 79.982,
+        "waste": 9.748,
+        "short": 9.096
+      },
+      "meanBuffered": {
+        "mae": 18.926,
+        "pinball": 6.353,
+        "coverage": 79.982,
+        "waste": 21.411,
+        "short": 2.589
+      },
+      "weekday": {
+        "mae": 20.305,
+        "pinball": 9.922,
+        "coverage": 79.864,
+        "waste": 10.465,
+        "short": 9.786
+      },
+      "weekdayBuffered": {
+        "mae": 20.305,
+        "pinball": 7.193,
+        "coverage": 79.864,
+        "waste": 23.31,
+        "short": 3.163
+      }
+    }
+  }
+}
