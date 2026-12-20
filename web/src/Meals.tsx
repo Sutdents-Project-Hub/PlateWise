@@ -45,6 +45,9 @@ export function MealForm({
   );
   const plan = data.trials.find((p) => key(p.action) === key(m.action));
   const plans = data.trials.filter((p) => !p.closed || p === plan);
+  const [extra] = useState(
+    () => !!(initial?.weather || (initial?.action && !plan)),
+  );
   const [error, err] = useState("");
   // Saved dish name behind each row, so that weighings follow a rename.
   const [origin, track] = useState<(string | null)[]>(
@@ -159,6 +162,7 @@ export function MealForm({
             <input
               required
               type="number"
+              inputMode="numeric"
               min="1"
               max="50000"
               value={m.people || ""}
@@ -204,23 +208,6 @@ export function MealForm({
             "Waste will be weighed later. Leave this lunch out of results until then.",
           )}
         </label>
-        <div className="grid grid-cols-2 gap-3 my-4">
-          {(["high", "rain"] as const).map((k, i) => (
-            <label key={k}>
-              {i
-                ? t("雨量 mm（選填）", "Rain mm (optional)")
-                : t("最高溫 °C（選填）", "High °C (optional)")}
-              <input
-                type="number"
-                step="any"
-                min={i ? 0 : -60}
-                max={i ? 2000 : 60}
-                value={sky[k]}
-                onChange={(e) => setSky({ ...sky, [k]: e.target.value })}
-              />
-            </label>
-          ))}
-        </div>
         {plans.length > 0 && (
           <label>
             {t("已登記的試行", "Registered trial")}
@@ -243,17 +230,42 @@ export function MealForm({
             </select>
           </label>
         )}
-        {!plan && (
-          <label>
-            {t("其他措施（選填）", "Other intervention (optional)")}
-            <input
-              maxLength={100}
-              value={m.action}
-              placeholder={t("例：可選大小份", "e.g. Choice of portions")}
-              onChange={(e) => set({ ...m, action: e.target.value })}
-            />
-          </label>
-        )}
+        <details className="my-3" open={extra || undefined}>
+          <summary>
+            {t(
+              "天氣與其他措施（選填）",
+              "Weather and other changes (optional)",
+            )}
+          </summary>
+          <div className="grid grid-cols-2 gap-3 my-4">
+            {(["high", "rain"] as const).map((k, i) => (
+              <label key={k}>
+                {i
+                  ? t("雨量 mm（選填）", "Rain mm (optional)")
+                  : t("最高溫 °C（選填）", "High °C (optional)")}
+                <input
+                  type="number"
+                  step="any"
+                  min={i ? 0 : -60}
+                  max={i ? 2000 : 60}
+                  value={sky[k]}
+                  onChange={(e) => setSky({ ...sky, [k]: e.target.value })}
+                />
+              </label>
+            ))}
+          </div>
+          {!plan && (
+            <label>
+              {t("其他措施（選填）", "Other intervention (optional)")}
+              <input
+                maxLength={100}
+                value={m.action}
+                placeholder={t("例：可選大小份", "e.g. Choice of portions")}
+                onChange={(e) => set({ ...m, action: e.target.value })}
+              />
+            </label>
+          )}
+        </details>
         <div className="row my-3">
           <h3>{t("菜單與淨重（g）", "Menu & net grams")}</h3>
           <button type="button" className="link" onClick={() => show(!scale)}>
@@ -268,6 +280,7 @@ export function MealForm({
                 {t("秤面讀值 g", "Gross g")}
                 <input
                   type="number"
+                  inputMode="numeric"
                   min="0"
                   value={gross || ""}
                   onChange={(e) => setGross(+e.target.value)}
@@ -277,6 +290,7 @@ export function MealForm({
                 {t("空容器 g", "Tare g")}
                 <input
                   type="number"
+                  inputMode="numeric"
                   min="0"
                   value={tare || ""}
                   onChange={(e) => setTare(+e.target.value)}
@@ -336,6 +350,7 @@ export function MealForm({
                   <input
                     required
                     type="number"
+                    inputMode="numeric"
                     min={j ? 0 : 1}
                     max={100000000}
                     value={d[k] || (j && Number.isFinite(d[k]) ? 0 : "")}
@@ -411,6 +426,7 @@ export function MealForm({
   );
 }
 export function Logs({ t, data, add }: View) {
+  const [shown, show] = useState(10);
   if (!data.meals.length) return <Empty t={t} add={add} />;
   return (
     <>
@@ -426,7 +442,7 @@ export function Logs({ t, data, add }: View) {
             "One lunch per day. Select a row to edit the menu and weights.",
           )}
         </p>
-        {data.meals.map((m) => {
+        {data.meals.slice(0, shown).map((m) => {
           const s = totals([m]);
           return (
             <button key={m.id} className="entry" onClick={() => add(m)}>
@@ -470,6 +486,15 @@ export function Logs({ t, data, add }: View) {
             </button>
           );
         })}
+        {shown < data.meals.length && (
+          <button
+            className="secondary w-full mt-3"
+            onClick={() => show(shown + 20)}
+          >
+            {t("顯示較早的紀錄", "Show earlier lunches")} ·{" "}
+            {data.meals.length - shown}
+          </button>
+        )}
       </section>
     </>
   );

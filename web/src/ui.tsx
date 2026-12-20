@@ -2,7 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { X, Plus } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Space, Meal } from "./core";
 export const cn = (...v: ClassValue[]) => twMerge(clsx(v));
 export type T = (zh: string, en: string) => string;
@@ -109,6 +109,28 @@ export function Modal({
   children: ReactNode;
   t: T;
 }) {
+  const id = useId();
+  const [opener] = useState(() => document.activeElement);
+  const dismiss = useRef(close);
+  useEffect(() => {
+    dismiss.current = close;
+  });
+  // The phone's back button closes an open sheet before leaving the page.
+  useEffect(() => {
+    const own = () => history.state?.sheet === id;
+    if (!own()) history.pushState({ sheet: id }, "");
+    const back = () => {
+      if (!own()) dismiss.current();
+    };
+    window.addEventListener("popstate", back);
+    return () => {
+      window.removeEventListener("popstate", back);
+      // Another page or sheet may have taken over this history entry.
+      setTimeout(() => {
+        if (own()) history.back();
+      });
+    };
+  }, [id]);
   return (
     <Dialog.Root
       open
@@ -121,9 +143,14 @@ export function Modal({
         <Dialog.Content
           aria-describedby={undefined}
           onPointerDownOutside={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => {
+            if (!(opener instanceof HTMLElement) || !opener.isConnected) return;
+            e.preventDefault();
+            opener.focus();
+          }}
           className="modal"
         >
-          <div className="row mb-5">
+          <div className="row modalHead">
             <Dialog.Title>{title}</Dialog.Title>
             <Dialog.Close aria-label={t("關閉", "Close")} className="icon">
               <X />

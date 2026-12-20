@@ -12,7 +12,10 @@ export default defineConfig({
       manifest: {
         name: "PlateWise",
         short_name: "PlateWise",
-        description: "Track campus food waste and remember portions when dining out.",
+        description:
+          "Weigh lunch waste, plan portions and pass on surplus food.",
+        id: "/",
+        start_url: "/",
         theme_color: "#15543f",
         background_color: "#f7f8f4",
         display: "standalone",
@@ -23,6 +26,22 @@ export default defineConfig({
             sizes: n + "x" + n,
             type: "image/png",
           })),
+          {
+            src: "/icon-maskable-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
+        shortcuts: [
+          { name: "Weigh lunch waste", short_name: "Weigh", url: "/#station" },
+          { name: "Plan a lunch", short_name: "Plan", url: "/#forecast" },
+          { name: "Pass on surplus", short_name: "Rescue", url: "/#rescue" },
+          {
+            name: "Household and dining out",
+            short_name: "Home",
+            url: "/#home",
+          },
         ],
       },
     }),

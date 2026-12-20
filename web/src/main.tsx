@@ -31,6 +31,7 @@ import {
   type Space,
 } from "./core";
 import { cn, Modal, type Page, type T } from "./ui";
+import { Install, Update, usePage } from "./shell";
 import { Overview } from "./Overview";
 import { Feedback, Logs, MealForm } from "./Meals";
 import { recognise } from "./vision/client";
@@ -131,8 +132,8 @@ function App() {
   const [mode, switchMode] = useState(get("mode") === "live" ? "live" : "demo");
   const [en, english] = useState(get("lang") !== "zh");
   const t: T = (zh, english) => (en ? english : zh);
-  const [page, go] = useState<Page>("overview"),
-    [settings, open] = useState(false);
+  const [page, go] = usePage();
+  const [settings, open] = useState(false);
   const [form, edit] = useState<Meal | undefined | null>(null);
   const [store, setStore] = useState(() => load(mode));
   const [issue, report] = useState("");
@@ -157,7 +158,6 @@ function App() {
   const navigate = (i: Page) => {
     go(i);
     report("");
-    window.scrollTo(0, 0);
   };
   const data = store.parsed;
   const simulated = mode === "demo";
@@ -183,6 +183,8 @@ function App() {
     const raw = JSON.stringify(parsed);
     if (!put(mode, raw)) return false;
     setStore({ parsed, raw, broken: false });
+    // Ask the browser not to evict real records when space runs low.
+    if (!simulated) void navigator.storage?.persist?.().catch(() => {});
     return true;
   };
   const nav = [
@@ -228,6 +230,7 @@ function App() {
                   key={id}
                   aria-label={label}
                   aria-current={active ? "page" : undefined}
+                  data-page={id}
                   className={cn("navLink", active && "active")}
                   onClick={() => navigate(id)}
                 >
@@ -240,6 +243,14 @@ function App() {
           </nav>
           <div className="tools">
             {!online && <CloudOff aria-label={t("離線", "Offline")} />}
+            <button
+              className={cn("lang labButton", page === "lab" && "active")}
+              aria-label={t("公開資料實驗室", "Public data lab")}
+              aria-current={page === "lab" ? "page" : undefined}
+              onClick={() => navigate("lab")}
+            >
+              <FlaskConical />
+            </button>
             <button
               className="lang"
               onClick={() => {
@@ -276,21 +287,28 @@ function App() {
               </button>
             )}
         </div>
+        <Update t={t} />
         {issue && (
           <p role="alert" className="error">
             {issue}
           </p>
         )}
         {["log", "station", "feedback"].includes(page) && (
-          <div className="flex gap-2">
+          <div className="segments">
             {(["log", "station", "feedback"] as const).map((id) => (
               <button
                 key={id}
-                className="secondary"
+                aria-label={title[id]}
                 aria-pressed={page === id}
                 onClick={() => navigate(id)}
               >
-                {title[id]}
+                {
+                  {
+                    log: t("紀錄", "Log"),
+                    station: t("秤重", "Weigh"),
+                    feedback: t("回饋", "Feedback"),
+                  }[id]
+                }
               </button>
             ))}
           </div>
@@ -354,6 +372,7 @@ function App() {
           title={t("資料管理", "Data settings")}
           close={() => open(false)}
         >
+          <Install t={t} />
           <p>
             {t(
               "兩種模式各自儲存，不會互相混用。請勿輸入個資。清除瀏覽器資料會一併移除紀錄。",
