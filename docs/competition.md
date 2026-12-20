@@ -7,7 +7,7 @@ Reset the demo data before each take (Data settings → Reset demo data).
 | Seconds | Screen | What to show |
 | --- | --- | --- |
 | 0–15 | Overview | One lunch, two bins. Food left in the tray and food left on plates need different fixes. Weigh both to know which. |
-| 15–45 | Weighing station | Choose Simulated, tare, add 120 g and 50 g. Two readings appear without typing. Apply them to the lunch. Press **Finish weighing** first. An unexpected drop would stop recording until staff review it. Say that a USB scale uses the same path and has not been tested on hardware. |
+| 15–45 | Weighing station | Choose Simulated, tare, add 120 g and 50 g. Two readings appear without typing. Press **Finish weighing**, then apply them to the lunch. Say that a USB scale uses the same path and has not been tested on hardware. |
 | 45–75 | Overview | Read the weekly finding. Open **Plan a 10-lunch trial**. The demo has too few event lunches to estimate the chance of detecting a change, and the app says so instead of guessing. Then open the finished simulated trial and its interval. |
 | 75–110 | Forecast | Show the estimated attendance and its range. Tick School event and watch it change. Untick it, then change the cost of running short from 4× to 9× and watch the suggestion and risk move. With School event ticked the app shows how many similar lunches it has instead of a percentage. Explain why a shortage hides demand. |
 | 110–135 | Rescue | Read the suggested partner for sweet potato rice. Open **Other partners and reasons** to show why one was ruled out, then reserve. |
