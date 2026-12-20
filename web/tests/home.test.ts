@@ -3,6 +3,7 @@ import {
   day,
   empty,
   space,
+  sum,
   type Cause,
   type Pantry,
   type Visit,
@@ -10,6 +11,12 @@ import {
 } from "../src/core";
 import {
   addHouseholdWaste,
+  addStockWaste,
+  deleteWaste,
+  discardedGrams,
+  editPantry,
+  noteStock,
+  restorePantry,
   homeDemo,
   recentDining,
   remainingGrams,
@@ -377,4 +384,248 @@ describe("review regressions", () => {
       }
     },
   );
+});
+
+describe("household stock conservation", () => {
+  const batch = (over: Partial<Pantry> = {}): Pantry => ({
+    ...buy(today, 600, null),
+    id: "b1",
+    ...over,
+  });
+  const base = (pantry: Pantry[], rows: Waste[] = []) => ({
+    ...empty(),
+    pantry,
+    waste: rows,
+  });
+
+  it("offers a general waste entry to take stock out, oldest use-by first", () => {
+    const early = batch({ id: "early", useBy: "2026-02-05" });
+    const late = batch({ id: "late", useBy: "2026-02-20", grams: 300 });
+    const data = base([late, early]);
+    const result = addStockWaste(data, {
+      ...waste(today, "unused", 700),
+      id: "w",
+      food: "cabbage",
+    })!;
+    expect(result.pantry.find((b) => b.id === "early")).toMatchObject({
+      left: 0,
+      done: today,
+    });
+    expect(result.pantry.find((b) => b.id === "late")).toMatchObject({
+      left: 200,
+      done: null,
+    });
+    expect(
+      result.waste.map((r) => [noteStock(r.note), r.grams]).sort(),
+    ).toEqual([
+      ["early", 600],
+      ["late", 100],
+    ]);
+    expect(space.safeParse(result).success).toBe(true);
+  });
+
+  it("keeps the part beyond stock as an unlinked entry", () => {
+    const result = addStockWaste(base([batch()]), {
+      ...waste(today, "cooked", 800),
+      food: "Cabbage",
+    })!;
+    expect(sum(result.waste.map((r) => r.grams))).toBe(800);
+    expect(result.waste.filter((r) => noteStock(r.note) === null)).toHaveLength(
+      1,
+    );
+    expect(result.pantry[0]).toMatchObject({ left: 0, done: today });
+  });
+
+  it("ignores stock bought after the waste date", () => {
+    const result = addStockWaste(base([batch()]), {
+      ...waste("2026-02-03", "unused", 100),
+      food: "Cabbage",
+    })!;
+    expect(result.pantry[0].left).toBeNull();
+    expect(result.waste.every((r) => noteStock(r.note) === null)).toBe(true);
+  });
+
+  it("caps a return to stock at what was not discarded", () => {
+    let data = base([batch()]);
+    data = addHouseholdWaste(
+      data,
+      { ...waste(today, "unused", 400), id: "a" },
+      "b1",
+    )!;
+    data = addHouseholdWaste(
+      data,
+      { ...waste(today, "cooked", 200), id: "b" },
+      "b1",
+    )!;
+    const closed = data.pantry[0];
+    expect(closed).toMatchObject({ left: 0, done: today });
+    expect(discardedGrams(data.waste, "b1")).toBe(600);
+    expect(restorePantry(closed, 1, data.waste)).toBeNull();
+  });
+
+  it("allows returning only the part that was used", () => {
+    let data = base([batch()]);
+    data = addHouseholdWaste(
+      data,
+      { ...waste(today, "unused", 250), id: "a" },
+      "b1",
+    )!;
+    const used = removePantryGrams(data.pantry[0], 350, today)!;
+    expect(restorePantry(used, 351, data.waste)).toBeNull();
+    expect(restorePantry(used, 350, data.waste)).toMatchObject({
+      left: 350,
+      done: null,
+    });
+  });
+
+  it("returns stock when a linked waste entry is deleted on request", () => {
+    let data = base([batch()]);
+    data = addHouseholdWaste(
+      data,
+      { ...waste(today, "unused", 400), id: "a" },
+      "b1",
+    )!;
+    const kept = deleteWaste(data, "a", false)!;
+    expect(kept.waste).toEqual([]);
+    expect(kept.pantry[0].left).toBe(200);
+    const back = deleteWaste(data, "a", true)!;
+    expect(back.waste).toEqual([]);
+    expect(back.pantry[0]).toMatchObject({ left: 600, done: null });
+    expect(space.safeParse(back).success).toBe(true);
+    expect(deleteWaste(data, "missing", true)).toBeNull();
+  });
+
+  it("deletes an unlinked entry without touching stock", () => {
+    const data = base([batch()], [waste(today, "unused", 50)]);
+    const next = deleteWaste(data, data.waste[0].id, true)!;
+    expect(next.waste).toEqual([]);
+    expect(next.pantry).toEqual(data.pantry);
+  });
+
+  it("rejects purchase corrections that break the balance", () => {
+    let data = base([batch()]);
+    data = addHouseholdWaste(
+      data,
+      { ...waste(today, "unused", 400), id: "a" },
+      "b1",
+    )!;
+    const [row] = data.pantry;
+    expect(editPantry(row, { grams: 500 }, data.waste)).toBeNull();
+    expect(editPantry(row, { left: 201 }, data.waste)).toBeNull();
+    expect(editPantry(row, { grams: 700 }, data.waste)).toMatchObject({
+      grams: 700,
+    });
+    expect(editPantry(row, { left: 150 }, data.waste)).toMatchObject({
+      left: 150,
+    });
+  });
+
+  it("keeps purchased = left + used + discarded across random operations", () => {
+    const seeds = 150;
+    for (let seed = 1; seed <= seeds; seed++) {
+      let state = seed * 2654435761;
+      const random = (max: number) => {
+        state =
+          (Math.imul(state ^ (state >>> 15), 2246822507) + 1013904223) >>> 0;
+        return state % max;
+      };
+      let data = base([]);
+      const ledger = new Map<string, { used: number }>();
+      let n = 0;
+      const check = (label: string) => {
+        for (const item of data.pantry) {
+          const left = remainingGrams(item);
+          const discarded = discardedGrams(data.waste, item.id);
+          const used = ledger.get(item.id)!.used;
+          expect(used, `${label} seed ${seed} used`).toBeGreaterThanOrEqual(0);
+          expect(
+            left + used + discarded,
+            `${label} seed ${seed} ${item.id}`,
+          ).toBe(item.grams);
+        }
+        expect(space.safeParse(data).success).toBe(true);
+      };
+      for (let step = 0; step < 60; step++) {
+        const ids = data.pantry.map((p) => p.id);
+        const id = ids[random(ids.length || 1)];
+        const item = data.pantry.find((p) => p.id === id);
+        const grams = 1 + random(300);
+        const op = random(7);
+        if (op === 0 || !item) {
+          const row = { ...buy(today, 100 + random(500), null), id: "p" + n++ };
+          data = { ...data, pantry: [...data.pantry, row] };
+          ledger.set(row.id, { used: 0 });
+        } else if (op === 1) {
+          const next = removePantryGrams(item, grams, today);
+          if (next) {
+            ledger.get(id)!.used += grams;
+            data = {
+              ...data,
+              pantry: data.pantry.map((p) => (p.id === id ? next : p)),
+            };
+          } else expect(grams).toBeGreaterThan(remainingGrams(item));
+        } else if (op === 2) {
+          const next = addHouseholdWaste(
+            data,
+            { ...waste(today, "unused", grams), id: "w" + n++ },
+            id,
+          );
+          if (next) data = next;
+        } else if (op === 3) {
+          const before = sum(data.waste.map((r) => r.grams));
+          const next = addStockWaste(data, {
+            ...waste(today, "cooked", grams),
+            id: "g" + n++,
+            food: "Cabbage",
+          })!;
+          for (const p of next.pantry) {
+            const was = data.pantry.find((q) => q.id === p.id)!;
+            // Taking stock out is a discard, not a use.
+            expect(remainingGrams(was) - remainingGrams(p)).toBe(
+              discardedGrams(next.waste, p.id) -
+                discardedGrams(data.waste, p.id),
+            );
+          }
+          expect(sum(next.waste.map((r) => r.grams))).toBe(before + grams);
+          data = next;
+        } else if (op === 4) {
+          const next = restorePantry(item, grams, data.waste);
+          if (next) {
+            ledger.get(id)!.used -= grams;
+            data = {
+              ...data,
+              pantry: data.pantry.map((p) => (p.id === id ? next : p)),
+            };
+          } else if (remainingGrams(item) === 0)
+            expect(grams).toBeGreaterThan(ledger.get(id)!.used);
+        } else if (op === 5 && data.waste.length) {
+          const row = data.waste[random(data.waste.length)];
+          const returning = random(2) === 0;
+          const owner = data.pantry.find((p) => p.id === noteStock(row.note));
+          const next = deleteWaste(data, row.id, returning)!;
+          if (owner) {
+            const nowLeft = remainingGrams(
+              next.pantry.find((p) => p.id === owner.id)!,
+            );
+            const returned = nowLeft - remainingGrams(owner);
+            // Anything not returned counts as used so the balance holds.
+            ledger.get(owner.id)!.used += row.grams - returned;
+          }
+          data = next;
+        } else if (op === 6) {
+          const left = random(item.grams + 100);
+          const next = editPantry(item, { left }, data.waste);
+          if (next) {
+            const gap = remainingGrams(next) - remainingGrams(item);
+            ledger.get(id)!.used -= gap;
+            data = {
+              ...data,
+              pantry: data.pantry.map((p) => (p.id === id ? next : p)),
+            };
+          }
+        }
+        check("op " + op);
+      }
+    }
+  });
 });
