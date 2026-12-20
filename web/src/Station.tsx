@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { day, key, ordered, sum, type Reading, type Meal } from "./core";
+import { day, ordered, sum, type Reading, type Meal } from "./core";
 import { Empty, local, weight, type View } from "./ui";
 import {
   apply,
@@ -20,62 +20,61 @@ import {
 import { ModelPanel } from "./vision/ModelPanel";
 import { Camera, type Recognise } from "./station/Camera";
 
+import {
+  noteId,
+  readNotes,
+  receiptKey,
+  removeNote,
+  subscribe,
+  writeNote,
+  type Note,
+  type Target,
+} from "./station/notes";
 type Props = View & { recognise?: Recognise };
-type Target = { meal: string; dish: string; kind: Reading["kind"] };
-type Question = Target & {
-  id: string;
-  run: string;
-  grams: number;
-  source: Reading["source"];
+type Desk = { receipts: Record<string, Receipt> };
+type Shared = {
+  notes: Note[];
+  desk: Desk;
+  update: (change: (desk: Desk) => Desk) => void;
 };
-type Stop = Target & {
-  reason: "check" | "moved" | "removed" | "lines" | "save" | "link" | "unsaved";
-};
-type Desk = {
-  questions: Question[];
-  stop: Stop | null;
-  receipts: Record<string, Receipt>;
-};
-type Shared = { desk: Desk; update: (change: (desk: Desk) => Desk) => void };
-
-// Open questions, stops and undo values survive page changes and reloads in
-// this tab. They are working notes, not lunch records.
-function useDesk(name: string): Shared {
+function useDesk(demo: boolean): Shared {
+  const name = receiptKey(demo);
+  const [notes, setNotes] = useState(() => readNotes(demo));
   const [desk, show] = useState<Desk>(() => {
-    const empty = { questions: [], stop: null, receipts: {} };
     try {
-      const saved: Desk = {
-        ...empty,
-        ...JSON.parse(sessionStorage.getItem(name) ?? "{}"),
+      return {
+        receipts:
+          JSON.parse(sessionStorage.getItem(name) ?? "{}").receipts ?? {},
       };
-      // The scale was not followed in between, so nobody can confirm the bin.
-      return saved.stop?.reason === "check"
-        ? { ...saved, stop: { ...saved.stop, reason: "moved" } }
-        : saved;
     } catch {
-      return empty;
+      return { receipts: {} };
     }
   });
-  const latest = useRef(desk);
-  const [update] = useState(() => (change: (desk: Desk) => Desk) => {
-    latest.current = change(latest.current);
+  useLayoutEffect(
+    () =>
+      subscribe(demo, (reset) => {
+        setNotes(readNotes(demo));
+        if (reset) show({ receipts: {} });
+      }),
+    [demo],
+  );
+  function update(change: (desk: Desk) => Desk) {
+    const next = change(desk);
     try {
-      sessionStorage.setItem(name, JSON.stringify(latest.current));
+      sessionStorage.setItem(name, JSON.stringify(next));
     } catch {
-      /* The notes stay on screen until the page closes. */
+      /* Keep in memory. */
     }
-    show(latest.current);
-  });
-  return { desk, update };
+    show(next);
+  }
+  return { notes, desk, update };
 }
 
 export function Station(props: Props) {
   return <StationDesk key={String(props.simulated)} {...props} />;
 }
 function StationDesk(props: Props) {
-  const shared = useDesk(
-    "platewise-station-" + (props.simulated ? "demo" : "live"),
-  );
+  const shared = useDesk(props.simulated);
   const meals = ordered(props.data.meals);
   const [id, select] = useState("");
   const [confirmed, confirmDate] = useState("");
@@ -158,8 +157,7 @@ function Session({
   simulated,
   meal,
   recognise,
-  desk,
-  update,
+  notes,
 }: Props & Shared & { meal: Meal }) {
   const [kind, change] = useState<Reading["kind"]>("plate");
   const [dish, pick] = useState(meal.dishes[0].name);
@@ -169,14 +167,15 @@ function Session({
     line: string;
     needsUnit: boolean;
   } | null>(null);
-  const run = useRef("");
+  const [division, setDivision] = useState(1);
+  const pending = useRef<Note | null>(null);
   const [skipped, skip] = useState(0);
   const [booked, book] = useState(0);
   const waitingSince = useRef<number | null>(null);
   const [overdue, markOverdue] = useState(false);
   const [stale, markStale] = useState(false);
   const [sessionIds, track] = useState(new Set<string>());
-  const [out, takeOut] = useState(0);
+
   const [baud, rate] = useState("9600");
   const [connection, connect] = useState<"off" | "pending" | "on">("off");
   const port = useRef<AbortController | null>(null);
@@ -193,7 +192,7 @@ function Session({
     receive: (sample: Input, now: number) => void;
     unreadable: (line: string, needsUnit: boolean) => void;
     lost: () => void;
-    leave: () => void;
+    tick: (now: number) => void;
   }>(null!);
   const lastSample = useRef(-Infinity);
   const [stable, settled] = useState(false);
@@ -206,6 +205,7 @@ function Session({
     if (connection !== "on") return;
     const timer = window.setInterval(() => {
       const now = performance.now();
+      handler.current.tick(now);
       markStale(now - lastSample.current > 4500);
       markOverdue(
         waitingSince.current !== null && now - waitingSince.current > 4500,
@@ -224,7 +224,7 @@ function Session({
     markOverdue(false);
     track(new Set());
     book(0);
-    takeOut(0);
+    pending.current = null;
     skip(0);
     reject(null);
     markStale(false);
@@ -235,32 +235,33 @@ function Session({
     type("");
     say("");
   }
-  // Only a new tare clears this warning.
-  const warn = (reason: Stop["reason"]) =>
-    update((d) => ({ ...d, stop: { meal: meal.id, dish, kind, reason } }));
-  function halt(reason: Stop["reason"]) {
-    reset();
-    warn(reason);
+  const target = { meal: meal.id, dish, kind };
+  // A review or new tare in another tab ends this pending capture too.
+  useLayoutEffect(() => {
+    if (!detect.current) return;
+    const note = notes.find((n) => noteId(n) === noteId(target));
+    if (
+      note?.at !== pending.current?.at ||
+      note?.reason !== pending.current?.reason
+    )
+      reset();
+  }, [notes]);
+  function warn(reason: Note["reason"]) {
+    const note = { ...target, reason, at: Date.now() };
+    writeNote(simulated, note);
+    return note;
   }
-  // Leaving must not hide weight that is on the scale but not yet saved.
-  function leave() {
-    if (detect.current?.view().checking) warn("moved");
-    else if (waitingSince.current !== null) warn("unsaved");
-    detect.current = null;
+  function halt(reason: Note["reason"]) {
+    warn(reason);
+    reset();
   }
   function choose(name: string) {
     if (name !== dish) {
-      leave();
       reset();
       pick(name);
     }
   }
-  function record(
-    list: number[],
-    from: Reading["source"],
-    target: Target = { meal: meal.id, dish, kind },
-    live = true,
-  ) {
+  function record(list: number[], from: Reading["source"]) {
     if (
       !list.every((g) => Number.isInteger(g) && g >= 1 && g <= 1e8) ||
       (from === "simulated" && !simulated)
@@ -279,10 +280,8 @@ function Session({
       say(error);
       return false;
     }
-    if (live) {
-      track((ids) => new Set([...ids, ...added.map((r) => r.id)]));
-      book((g) => g + sum(list));
-    }
+    track((ids) => new Set([...ids, ...added.map((r) => r.id)]));
+    book((g) => g + sum(list));
     const count =
       readings(data, target.meal, target.dish, target.kind).length +
       added.length;
@@ -296,72 +295,13 @@ function Session({
     type("");
     return true;
   }
-  // Mirror the questions of the running detector into the shared notes.
-  function sync() {
-    const bin = detect.current?.view();
-    if (!bin) return;
-    takeOut(bin.out);
-    const mine = desk.questions.filter((q) => q.run === run.current);
-    if (
-      mine.length === bin.asks.length &&
-      mine.every((q, i) => q.id === bin.asks[i].id)
-    )
-      return;
-    update((d) => ({
-      ...d,
-      questions: [
-        ...d.questions.filter((q) => q.run !== run.current),
-        ...bin.asks.map((a) => ({
-          ...a,
-          ...(d.questions.find((q) => q.id === a.id) ?? {
-            meal: meal.id,
-            dish,
-            kind,
-            source,
-            run: run.current,
-          }),
-        })),
-      ],
-    }));
-  }
   function follow(step: Step) {
-    if (step.add.length && !record(step.add, source)) return;
-    sync();
-    if (step.event === "check") warn("check");
-    else if (step.event) halt(step.event);
+    if (step.event) halt(step.event);
+    else if (step.add.length && !record(step.add, source) && detect.current)
+      halt("save");
   }
-  function answer(question: Question, back: boolean) {
-    const live = question.run === run.current ? detect.current : null;
-    const add = live
-      ? live.answer(question.id, back)
-      : back
-        ? []
-        : [question.grams];
-    // A dish renamed since then goes to the dish selected now.
-    const target = {
-      meal: question.meal,
-      dish: menu.some((name) => key(name) === key(question.dish))
-        ? question.dish
-        : dish,
-      kind: question.kind,
-    };
-    if (add.length && !record(add, question.source, target, !!live)) return;
-    if (live) sync();
-    else
-      update((d) => ({
-        ...d,
-        questions: d.questions.filter((q) => q.id !== question.id),
-      }));
-  }
-  function discard() {
-    const add = detect.current?.discard() ?? [];
-    if (!add.length || record(add, source)) sync();
-  }
-  function sameBin() {
-    const add = detect.current?.sameBin() ?? [];
-    if (add.length && !record(add, source)) return;
-    update((d) => ({ ...d, stop: null }));
-    sync();
+  function tick(now: number) {
+    if (detect.current) follow(detect.current.tick(now));
   }
   function receive(input: Input, now: number) {
     if (input.source !== source) return;
@@ -378,9 +318,13 @@ function Session({
     if (!bin) return;
     follow(bin.push(input, now));
     const view = detect.current?.view();
-    if (view && !view.checking && view.unrecorded(input.grams))
+    if (!view) return;
+    if (view.unrecorded(input.grams)) {
       waitingSince.current ??= now;
-    else {
+      pending.current ??= warn("unsaved");
+    } else if (pending.current) {
+      removeNote(simulated, target, pending.current);
+      pending.current = null;
       waitingSince.current = null;
       markOverdue(false);
     }
@@ -406,12 +350,11 @@ function Session({
     );
   }
   useLayoutEffect(() => {
-    handler.current = { receive, unreadable, lost, leave };
+    handler.current = { receive, unreadable, lost, tick };
   });
   useLayoutEffect(
     () => () => {
       port.current?.abort();
-      handler.current.leave();
     },
     [],
   );
@@ -461,15 +404,21 @@ function Session({
       return;
     }
     zero(raw);
-    takeOut(0);
+    pending.current = null;
     skip(0);
     track(new Set());
     book(0);
     waitingSince.current = null;
     markOverdue(false);
-    run.current = crypto.randomUUID();
-    detect.current = source === "manual" ? null : detector(raw);
-    update((d) => ({ ...d, stop: null }));
+    detect.current =
+      source === "manual"
+        ? null
+        : detector(
+            raw,
+            source === "scale" ? division : 1,
+            source === "scale" ? lastSample.current : clock.current,
+          );
+    removeNote(simulated, target);
     arm(true);
     type("");
     say(t("已歸零", "Tared"));
@@ -479,21 +428,21 @@ function Session({
     scale: t("電子秤", "USB scale"),
     simulated: t("模擬秤", "Simulated"),
   };
-  const { stop } = desk;
-  const checking = stop?.reason === "check";
-  const questions = desk.questions.filter((q) => q.meal === meal.id);
   const kinds = {
     plate: t("餐盤剩食", "Plate waste"),
     unserved: t("供餐剩餘", "Unserved"),
   };
   const reasons = {
-    check: "",
+    dropped: t("重量減少", "Weight dropped"),
     moved: t("桶子可能被移動過", "The bin may have moved"),
     removed: t("容器已移除", "Bin removed"),
     lines: t("連續多行無法辨識", "Several unreadable lines"),
     save: t("無法儲存", "Could not save"),
     link: t("電子秤已斷線", "Scale disconnected"),
-    unsaved: t("有重量還沒記錄", "A weight was not recorded"),
+    unsaved: t(
+      "有重量還沒記錄，請等秤穩定或檢查刻度。",
+      "Weight not recorded. Let the scale settle or check the division.",
+    ),
   };
   const name = (x: Target) => local(x.dish, t) + " · " + kinds[x.kind];
   return (
@@ -506,7 +455,6 @@ function Session({
             key={k}
             onClick={() => {
               if (k !== kind) {
-                leave();
                 reset();
                 change(k);
               }
@@ -537,7 +485,6 @@ function Session({
               aria-pressed={source === s}
               onClick={() => {
                 if (source !== s) {
-                  leave();
                   disconnect();
                   switchTo(s);
                 }
@@ -565,6 +512,22 @@ function Session({
             </p>
           ) : (
             <>
+              <label>
+                {t("秤的最小刻度", "Smallest scale division")}
+                <select
+                  value={division}
+                  onChange={(e) => {
+                    reset();
+                    setDivision(+e.target.value);
+                  }}
+                >
+                  {[1, 2, 5, 10, 20, 50].map((g) => (
+                    <option key={g} value={g}>
+                      {g} g
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label>
                 {t("無單位讀值的單位", "Unit for bare numbers")}
                 <select
@@ -619,7 +582,6 @@ function Session({
                 onClick={() => {
                   if (connection === "off") void start();
                   else {
-                    leave();
                     disconnect();
                   }
                 }}
@@ -634,81 +596,52 @@ function Session({
           )}
         </>
       )}
-      {stop && (
-        <div
-          role="alert"
-          className="space-y-2 rounded-2xl border border-red-300 bg-red-50 p-3"
-        >
-          {checking ? (
-            <>
+      {notes
+        .filter((n) => n.meal === meal.id)
+        .map((n) => {
+          const current = noteId(n) === noteId(target);
+          if (
+            current &&
+            n.reason === "unsaved" &&
+            pending.current?.at === n.at &&
+            !overdue
+          )
+            return null;
+          return (
+            <div
+              key={noteId(n)}
+              role="alert"
+              className="space-y-2 rounded-2xl border border-red-300 bg-red-50 p-3"
+            >
               <p className="error">
-                <strong>{t("還是同一個桶嗎？", "Same bin?")}</strong>{" "}
-                {t(
-                  "桶子可能被移動過，重量先不記錄。",
-                  "The bin may have moved. Weights are on hold.",
-                )}
+                <strong>
+                  {name(n)} · {reasons[n.reason]}
+                </strong>
+                <br />
+                {n.reason !== "unsaved" &&
+                  t("已停止記錄。", "Recording stopped. ")}
+                {n.reason === "dropped"
+                  ? t(
+                      "若手壓到秤，先撤銷上次秤重。若拿走食物，請更正紀錄。再重新歸零。",
+                      "If you pressed the scale, undo the last weighing. If you removed food, correct the record. Then tare again.",
+                    )
+                  : t(
+                      "請核對並手動補記，再重新歸零。",
+                      "Check the record, enter missing weights manually, then tare again.",
+                    )}
               </p>
-              <div className="flex flex-wrap gap-2">
-                <button className="secondary flex-1" onClick={sameBin}>
-                  {t("同一個桶", "Same bin")}
-                </button>
-                <button
-                  className="secondary flex-1"
-                  onClick={() => halt("moved")}
-                >
-                  {t("已換桶", "Bin changed")}
-                </button>
-              </div>
-            </>
-          ) : (
-            <p className="error">
-              <strong>
-                {t("已停止記錄", "Recording stopped")} · {reasons[stop.reason]}
-              </strong>
-              <br />
-              {name(stop)}
-              <br />
-              {t(
-                "請手動補記漏掉的重量，再重新歸零。",
-                "Enter any missed weight manually, then tare again.",
-              )}
-            </p>
-          )}
-        </div>
-      )}
-      {questions.map((q) => (
-        <div
-          key={q.id}
-          role="alert"
-          className="space-y-2 rounded-2xl border border-red-300 bg-red-50 p-3"
-        >
-          <p className="error">
-            <strong>
-              {t("放回還是新增？", "Put back or new?")} +{weight(q.grams)}
-            </strong>
-            <br />
-            {name(q)}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {[true, false].map((back) => {
-              const label = back
-                ? t("放回", "Put back")
-                : t("新增", "New food");
-              return (
-                <button
-                  key={label}
-                  className="secondary flex-1"
-                  aria-label={label + " " + weight(q.grams)}
-                  disabled={checking}
-                  onClick={() => answer(q, back)}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
+              <button
+                className="secondary"
+                onClick={() => {
+                  if (current) reset();
+                  removeNote(simulated, n, n);
+                }}
+              >
+                {t("已核對", "Reviewed")}
+              </button>
+            </div>
+          );
+        })}
       <div className="rounded-2xl bg-green-50 p-4 space-y-3">
         {source === "manual" ? (
           <form
@@ -774,14 +707,6 @@ function Session({
                 <strong className="text-2xl">{weight(recorded)}</strong>
               </div>
             </div>
-            {overdue && (
-              <p role="alert" className="error">
-                {t(
-                  "這次加重尚未記錄，請讓秤穩定或改用手動輸入。",
-                  "This addition is still unrecorded. Let the scale settle or use manual entry.",
-                )}
-              </p>
-            )}
             {armed && booked !== recorded && (
               <p role="status">
                 {t(
@@ -789,30 +714,6 @@ function Session({
                   "A weighing was undone, so the weights differ.",
                 )}
               </p>
-            )}
-            {out > 0 && (
-              <div
-                role="alert"
-                className="space-y-2 rounded-2xl border border-red-300 bg-red-50 p-3"
-              >
-                <p className="error">
-                  <strong>
-                    {t("重量減少", "Weight dropped")} {weight(out)}
-                  </strong>
-                  <br />
-                  {t(
-                    "若是手壓到秤，請撤銷上次秤重。",
-                    "If a hand pressed the scale, undo the last weighing.",
-                  )}
-                </p>
-                <button
-                  className="secondary"
-                  disabled={checking}
-                  onClick={discard}
-                >
-                  {t("不會放回", "Not coming back")}
-                </button>
-              </div>
             )}
             {skipped > 0 && (
               <p className="text-sm">
@@ -825,7 +726,7 @@ function Session({
             <div>
               <button
                 className="secondary"
-                disabled={!valid || stale || checking}
+                disabled={!valid || stale}
                 onClick={tare}
               >
                 {t("歸零並開始", "Tare & start")}
@@ -885,8 +786,8 @@ function Session({
       {source !== "manual" && (
         <p className="text-sm">
           {t(
-            "每次至少加 10 克（粗刻度秤要超過一格），並穩定 1.2 秒。快速連倒可能合併，慢倒可能分段或漏記。1 秒內換成等重食物會看不出來。換桶後請重新歸零。",
-            "Add at least 10 g at a time, or more than one division on a coarse scale, and let it settle for 1.2 s. Fast additions can merge. Slow pours may split or be missed. Food swapped for equal weight within a second goes unnoticed. Tare again after changing bins.",
+            "每次至少加 10 克且超過一格，穩定 1.2 秒才記錄。重量持續下降或斷訊超過 3 秒後重量改變會停記。換桶要重新歸零。3 秒內換成幾乎等重的食物且沒有較低讀值，秤看不出來。",
+            "Add at least 10 g and more than one division. Hold steady for 1.2 s. A sustained drop or a change after a gap over 3 s stops recording. Tare after switching bins. A nearly equal swap within 3 s can go unnoticed without a lower reading.",
           )}
         </p>
       )}
@@ -922,14 +823,14 @@ function Totals({
   t,
   simulated,
   desk,
+  notes,
   update,
 }: View & Shared & { meal: Meal }) {
   const [message, say] = useState("");
   const language = t("中", "en");
   useLayoutEffect(() => say(""), [language]);
-  const blocked =
-    desk.questions.some((q) => q.meal === meal.id) ||
-    (desk.stop?.reason === "check" && desk.stop.meal === meal.id);
+  const blocked = notes.some((n) => n.meal === meal.id);
+  const blockedNow = () => readNotes(simulated).some((n) => n.meal === meal.id);
   const labels = {
     plate: t("餐盤剩食", "Plate waste"),
     unserved: t("供餐剩餘", "Unserved"),
@@ -982,8 +883,8 @@ function Totals({
       {blocked && (
         <p className="error">
           {t(
-            "請先回答秤重區的問題，才能套用。",
-            "Answer the open weighing question before applying.",
+            "請等秤穩定或核對警示後再套用。",
+            "Wait for a steady weight or review warnings before applying.",
           )}
         </p>
       )}
@@ -1013,6 +914,7 @@ function Totals({
             className="primary min-h-12!"
             disabled={blocked || !!missing.length || !!orphans.length}
             onClick={() => {
+              if (blockedNow()) return;
               const next = {
                 ...data,
                 meals: data.meals.map((m) =>
@@ -1041,6 +943,7 @@ function Totals({
           title,
         }) => {
           const action = (undo: boolean) => {
+            if (!undo && blockedNow()) return;
             const amount = undo && receipt ? receipt.before : total;
             const next =
               !undo && rows.length
@@ -1074,7 +977,7 @@ function Totals({
               return;
             }
             if (
-              d[kind] !== amount &&
+              (!undo || d[kind] !== amount) &&
               !window.confirm(
                 meal.date +
                   " · " +
@@ -1088,6 +991,7 @@ function Totals({
               )
             )
               return;
+            if (!undo && blockedNow()) return;
             if (!save(next)) {
               say(failed);
               return;

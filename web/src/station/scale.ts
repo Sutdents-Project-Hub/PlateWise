@@ -22,19 +22,17 @@ export function parseLine(line: string, fallback: Unit = ""): Sample | null {
 }
 
 // Discard an entire corrupt or oversized record, including its numeric suffix.
-export function decoder(
-  fallback: Unit = "",
-  reject?: (line: string, needsUnit: boolean) => void,
-) {
+type Line = Sample | { line: string; needsUnit: boolean };
+export function decoder(fallback: Unit = "") {
   let line = "";
   return (chunk: string) => {
-    const out: Sample[] = [];
+    const out: Line[] = [];
     for (const char of chunk) {
       if (char === "\r" || char === "\n") {
         const sample = line.length <= 96 && parseLine(line, fallback);
         if (sample) out.push(sample);
         else if (line.trim())
-          reject?.(line, !fallback && !!parseLine(line, "g"));
+          out.push({ line, needsUnit: !fallback && !!parseLine(line, "g") });
         line = "";
       } else if (line.length <= 96) line += char;
     }
@@ -42,227 +40,86 @@ export function decoder(
   };
 }
 
-export type Ask = { id: string; grams: number };
-export type Step = { add: number[]; event?: "check" | "removed" | "lines" };
+export type Step = {
+  add: number[];
+  event?: "dropped" | "moved" | "removed" | "lines";
+};
 export const BAD_LINES = 5;
 
-// Follows one tared container. Anything the trace cannot settle is kept as a
-// question for staff: food that may have been put back, or a bin that may have
-// been changed. An unobserved swap still looks like food, so staff must tare
-// after every swap.
-export function detector(tare = 0) {
+export function detector(tare = 0, division = 1, started = 0) {
+  const tolerance = Math.max(5, division),
+    threshold = Math.max(10, division + 1);
   let level = tare,
-    reference = tare,
-    referenceAt = 0,
-    rising = false;
-  let heard = NaN,
-    low = tare,
-    lowSince: number | null = null,
-    dipSince: number | null = null,
-    doubtSince = NaN,
-    dipped = false,
-    fresh = true;
-  let suspect = false,
-    held: number[] | null = null,
-    heldAsks: Ask[] = [];
-  let asks: Ask[] = [],
-    out = 0,
+    last = started,
     bad = 0,
     stopped = false;
-  let tick = 0,
-    gap = Infinity;
-  const seen = new Set<number>(),
-    intervals: number[] = [];
-  let recent: { g: number; at: number }[] = [];
-
-  const margin = () => Math.max(5, tick);
-  // Until finer readings appear, a small drop may be a single division.
-  const slack = () => Math.max(margin(), Math.min(gap, 20));
-  const enough = () => Math.max(10, tick + 1);
-  const deep = (drop: number) => drop >= enough() && drop > slack();
-  const still: Step = { add: [] };
-
-  // The smallest difference seen so far bounds the scale division.
-  function learn(g: number) {
-    if (gap <= 1 || seen.has(g)) return;
-    for (const v of seen) gap = Math.min(gap, Math.abs(v - g));
-    seen.add(g);
-    tick = Math.min(tick, gap + 1);
+  let suspect: number | null = null,
+    below: number | null = null;
+  let samples: { grams: number; at: number }[] = [];
+  function stop(event: NonNullable<Step["event"]>): Step {
+    stopped = true;
+    return { add: [], event };
   }
-  // A plateau spans at most 2 g, or one division of a coarse scale. Use the
-  // lower value, so toggling never adds a step. A lone low sample can be a
-  // touch or the end of a pour, so it does not decide the weight.
-  function plateau() {
-    if (recent.length < 3 || recent.at(-1)!.at - recent[0].at < 1200)
-      return null;
-    const values = recent.map((r) => r.g);
-    const min = Math.min(...values),
-      span = Math.max(...values) - min;
-    if (span > 2 && (new Set(values).size > 2 || span > Math.min(50, gap + 1)))
-      return null;
-    // Only a return to an earlier value proves the size of a division.
-    const turns = values.filter((v, i) => i && v !== values[i - 1]).length;
-    if (span > 2 && turns > 1) tick = tick ? Math.min(tick, span) : span;
-    if (span && values.indexOf(min) === values.lastIndexOf(min)) {
-      if (level - min > slack()) return min + span;
-      if (values[0] === min) return null;
+  function tick(now: number): Step {
+    if (stopped) return { add: [] };
+    if (now - last > 3000) {
+      suspect ??= last + 3000;
+      samples = [];
+      below = null;
     }
-    return min;
+    if (suspect !== null && now - suspect >= 10000) return stop("moved");
+    return { add: [] };
   }
-  function doubt(now: number) {
-    if (!suspect) doubtSince = now;
-    suspect = true;
-  }
-  // A bin that moved and never settles still needs an answer.
-  function unsure(now: number): Step {
-    if (!suspect || held || now - doubtSince < 10000) return still;
-    held = [];
-    return { add: [], event: "check" };
-  }
-  function settle(g: number): Step {
-    const change = g - level;
-    const touched = deep(level - low);
-    if (
-      !dipped &&
-      change >= -slack() &&
-      (change < enough() || (touched && change <= slack()))
-    ) {
-      // Nothing is recorded against a fresh level yet, so refine it freely.
-      // Later, follow slow losses but not a toggle between two divisions.
-      const fall = level - g;
-      if (
-        fall > Math.max(2, tick, Math.min(gap + 1, 20)) ||
-        (fresh && fall > 0 && fall <= margin())
-      )
-        level = g;
-      low = level;
-      suspect = false;
-      return still;
+  function push({ grams, stable }: Sample, now: number): Step {
+    const step = tick(now);
+    if (stopped) return step;
+    last = now;
+    bad = 0;
+    if (grams < tare - tolerance) {
+      below ??= now;
+      if (now - below >= 1200) return stop("removed");
+    } else below = null;
+    if (level - grams >= threshold) suspect ??= now;
+    if (!stable) {
+      samples = [];
+      return step;
     }
-    // Lifting the whole bin is not the same as taking food out of it.
-    const dip = !suspect && deep(Math.min(level, g) - low);
-    if (change > 0 && !suspect && !dip && !rising) return still;
-    const check = suspect && !held;
-    if (check) held = [];
-    const base = dip ? low : level;
-    const removed = level - Math.min(base, g);
-    if (removed >= enough()) out += removed;
-    level = low = reference = g;
-    fresh = g <= base;
-    rising = suspect = dipped = false;
-    let rise = g - base;
-    const add: number[] = [];
-    if (rise >= enough()) {
-      if (out >= enough()) {
-        // An excess within three divisions is only rounding.
-        const sure = Math.max(enough(), 3 * Math.min(gap, 20) + 1);
-        const back = rise - out >= sure ? out : rise;
-        (held ? heldAsks : asks).push({
-          id: crypto.randomUUID(),
-          grams: back,
-        });
-        rise -= back;
-      }
-      if (rise) (held ?? add).push(rise);
-    }
-    return check ? { add, event: "check" } : { add };
-  }
-  function cleared() {
-    if (out >= enough()) return [];
-    out = 0;
-    const rest = asks.map((a) => a.grams);
-    asks = [];
-    return rest;
-  }
-
-  return {
-    push(sample: Sample, now: number): Step {
-      if (stopped) return still;
-      bad = 0;
-      const g = sample.grams;
-      learn(g);
-      const elapsed = now - heard;
-      heard = now;
-      if (g < tare - Math.max(9, slack())) {
-        dipSince = null;
-        lowSince ??= now;
-        doubt(now);
-        recent = [];
-        if (now - lowSince < 1200) return unsure(now);
-        stopped = true;
-        return { add: [], event: "removed" };
-      }
-      lowSince = null;
-      const sorted = [...intervals].sort((a, b) => a - b);
-      const typical = sorted[Math.floor(sorted.length / 2)] ?? 1000;
-      if (
-        !(elapsed >= 0) ||
-        elapsed > Math.min(3000, Math.max(600, 3 * typical))
-      ) {
-        recent = [];
-        reference = level;
-        referenceAt = now;
-        rising = false;
-      }
-      // Nobody saw the bin during a long silence.
-      if (elapsed > 3000) doubt(now);
-      if (elapsed > 0 && elapsed <= 3000) {
-        intervals.push(elapsed);
-        if (intervals.length > 7) intervals.shift();
-      }
-      if (g <= level + 5) rising = false;
-      if (g - reference >= 4 && g > level + 5) rising = true;
-      if (now - referenceAt >= 500 || g < reference) {
-        reference = Math.max(level, g);
-        referenceAt = now;
+    // Keep a contiguous stable suffix. Retain enough points for slow scales.
+    samples.push({ grams, at: now });
+    while (samples.length > 3 && now - samples[1].at >= 1200) samples.shift();
+    let low = grams,
+      high = grams;
+    for (let i = samples.length - 2; i >= 0; i--) {
+      const g = samples[i].grams;
+      if (Math.max(high, g) - Math.min(low, g) > Math.max(2, division)) {
+        samples = samples.slice(i + 1);
+        break;
       }
       low = Math.min(low, g);
-      // A touch is brief. A longer dip can hide food swapped for new food.
-      if (!deep(level - g)) dipSince = null;
-      else if (now - (dipSince ??= now) >= 1000) dipped = true;
-      if (!sample.stable) {
-        recent = [];
-        return unsure(now);
-      }
-      recent.push({ g, at: now });
-      while (recent.length > 3 && now - recent[1].at >= 1200) recent.shift();
-      const flat = plateau();
-      return flat === null ? unsure(now) : settle(flat);
-    },
-    // One unreadable line is noise. Several in a row hide the bin.
+      high = Math.max(high, g);
+    }
+    if (samples.length < 3 || now - samples[0].at < 1200) return step;
+    const delta = low - level;
+    if (delta < -tolerance) return stop("dropped");
+    if (suspect !== null && delta > tolerance) return stop("moved");
+    suspect = null;
+    if (delta < threshold) return step;
+    level = low;
+    return { add: [delta] };
+  }
+  return {
+    push,
+    tick,
     skip(now: number): Step {
-      heard = now;
-      if (stopped || ++bad < BAD_LINES) return still;
-      stopped = true;
-      return { add: [], event: "lines" };
-    },
-    sameBin() {
-      const add = held ?? [];
-      asks.push(...heldAsks);
-      held = null;
-      heldAsks = [];
-      return add;
-    },
-    // Answers return the weights that are now certain to be new food.
-    answer(id: string, back: boolean) {
-      const ask = asks.find((a) => a.id === id);
-      if (!ask) return [];
-      asks = asks.filter((a) => a !== ask);
-      if (!back) return [ask.grams];
-      out -= ask.grams;
-      return cleared();
-    },
-    discard() {
-      out = 0;
-      return cleared();
+      const step = tick(now);
+      if (stopped) return step;
+      samples = [];
+      return ++bad >= BAD_LINES ? stop("lines") : step;
     },
     view: () => ({
-      asks,
-      out,
-      tick,
-      checking: !!held,
+      level,
       stopped,
-      unrecorded: (g: number) => g > level + margin(),
+      unrecorded: (grams: number) => Math.abs(grams - level) > tolerance,
     }),
   };
 }
@@ -303,13 +160,15 @@ export async function listen(
     signal.addEventListener("abort", stop);
     try {
       connected();
-      const decode = decoder(fallback, reject),
+      const decode = decoder(fallback),
         text = new TextDecoder();
       while (!signal.aborted) {
         const { value, done } = await reader.read();
         if (done || signal.aborted) break;
-        for (const sample of decode(text.decode(value, { stream: true })))
-          onSample({ ...sample, source: "scale" });
+        for (const item of decode(text.decode(value, { stream: true }))) {
+          if ("line" in item) reject(item.line, item.needsUnit);
+          else onSample({ ...item, source: "scale" });
+        }
       }
     } finally {
       signal.removeEventListener("abort", stop);
