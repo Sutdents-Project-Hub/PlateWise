@@ -11,6 +11,7 @@ import {
   Database,
   Languages,
   Download,
+  RotateCcw,
   CloudOff,
 } from "lucide-react";
 import {
@@ -27,7 +28,7 @@ import { Overview } from "./Overview";
 import { Feedback, Logs, MealForm } from "./Meals";
 import { Plan } from "./Plan";
 import { Rescue } from "./Rescue";
-import { rescueDemo } from "./rescue-core";
+import { rescueDemo, validListingTotals } from "./rescue-core";
 import { Home } from "./Home";
 import { homeDemo } from "./home-core";
 import "@fontsource-variable/manrope";
@@ -81,6 +82,7 @@ function App() {
   const [form, edit] = useState<Meal | undefined | null>(null);
   const [store, setStore] = useState(() => load(mode));
   const [issue, report] = useState("");
+  const [epoch, restart] = useState(0);
   const [online, network] = useState(navigator.onLine);
   useEffect(() => {
     document.documentElement.lang = en ? "en" : "zh-Hant";
@@ -112,6 +114,8 @@ function App() {
     }
     const clean = space.safeParse(next);
     if (!clean.success) return false;
+    // Lunch edits and restored backups must still cover food already listed.
+    if (!validListingTotals(clean.data)) return false;
     const parsed = {
       ...clean.data,
       meals: ordered(clean.data.meals),
@@ -199,7 +203,7 @@ function App() {
           </div>
         </div>
       </header>
-      <main className="shell" key={mode}>
+      <main className="shell" key={mode + epoch}>
         <div className="row heading">
           <h1>{title[page]}</h1>
           {["overview", "log", "forecast"].includes(page) &&
@@ -313,6 +317,29 @@ function App() {
               </button>
             ))}
           </div>
+          {simulated && (
+            <button
+              className="secondary mb-5"
+              onClick={() => {
+                const fresh = {
+                  ...demo(),
+                  ...rescueDemo(),
+                  ...homeDemo(),
+                };
+                const raw = JSON.stringify(space.parse(fresh));
+                if (!put("demo", raw))
+                  return report(t("儲存失敗", "Save failed"));
+                setStore(load("demo"));
+                restart(epoch + 1);
+                report("");
+                navigate("overview");
+                open(false);
+              }}
+            >
+              <RotateCcw />
+              {t("重設示範資料", "Reset demo data")}
+            </button>
+          )}
           <h3>{t("匯出目前模式", "Export this mode")}</h3>
           <p className="mb-4">
             {t(

@@ -14,6 +14,7 @@ import {
   type Reason,
 } from "./core";
 import { classify, fingerprint } from "./photo";
+import { validListingTotals } from "./rescue-core";
 import { Modal, Empty, num, weight, local, why, type View } from "./ui";
 
 export function MealForm({
@@ -84,16 +85,18 @@ export function MealForm({
             );
           const weather =
             sky.high === "" ? null : { high: +sky.high, rain: +sky.rain };
-          if (
-            save({
-              ...data,
-              meals: [
-                { ...m, weather },
-                ...data.meals.filter((a) => a.id !== m.id),
-              ],
-            })
-          )
-            close();
+          const meals = [
+            { ...m, weather },
+            ...data.meals.filter((a) => a.id !== m.id),
+          ];
+          if (!validListingTotals({ meals, surplus: data.surplus }))
+            return err(
+              t(
+                "這餐已有登記媒合的餘食，菜名與未供應重量須涵蓋該數量。",
+                "Surplus from this lunch is already listed in Rescue. Keep the dish and enough unserved grams to cover it.",
+              ),
+            );
+          if (save({ ...data, meals })) close();
           else
             err(
               t(
