@@ -91,7 +91,7 @@ export function Plan({ t, data, add, save, simulated }: View) {
           <h2>{t("安排下一餐", "Plan a lunch")}</h2>
           <CalendarCheck2 />
         </div>
-        <div className="grid sm:grid-cols-3 gap-4 items-end">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 sm:gap-x-4 items-end">
           <label>
             {t("供餐日期", "Service date")}
             <input
@@ -114,7 +114,7 @@ export function Plan({ t, data, add, save, simulated }: View) {
               onChange={(e) => setManual(+e.target.value)}
             />
           </label>
-          <label className="check py-3">
+          <label className="check py-3 max-sm:col-span-2">
             <input
               type="checkbox"
               checked={event}
@@ -174,9 +174,9 @@ export function Plan({ t, data, add, save, simulated }: View) {
             </button>
           ))}
         </div>
-        <div className="grid sm:grid-cols-2 gap-4 mt-4 items-end">
+        <div className="grid grid-cols-2 gap-x-3 sm:gap-x-4 mt-4 items-end">
           <label>
-            {t("缺餐與剩餘的相對成本", "Cost of running short")}
+            {t("缺餐代價", "Cost of running short")}
             <select value={ratio} onChange={(e) => setRatio(+e.target.value)}>
               {[1, 2, 4, 9].map((r) => (
                 <option key={r} value={r}>
@@ -249,8 +249,16 @@ export function Plan({ t, data, add, save, simulated }: View) {
               );
               return (
                 <section className="card" key={k}>
-                  <div className="row">
+                  <div className="row items-start!">
                     <h2>{local(label, t)}</h2>
+                    {q && (
+                      <div className="text-right shrink-0">
+                        <small>{t("建議備餐", "Suggested preparation")}</small>
+                        <div className="text-3xl font-extrabold">
+                          {weight(q.prepare)}
+                        </div>
+                      </div>
+                    )}
                   </div>
                   {support?.outside && (
                     <p className="error">
@@ -273,12 +281,6 @@ export function Plan({ t, data, add, save, simulated }: View) {
                     <>
                       {q && (
                         <>
-                          <p className="mt-4">
-                            {t("建議備餐", "Suggested preparation")}
-                          </p>
-                          <div className="text-3xl font-extrabold mb-3">
-                            {weight(q.prepare)}
-                          </div>
                           <div className="pair">
                             {t(
                               "過往平均（依人數調整）",
@@ -299,22 +301,20 @@ export function Plan({ t, data, add, save, simulated }: View) {
                                   : num(100 * q.risk) + "%"}
                             </b>
                           </div>
-                          <p className="mt-3">
-                            {q.raised
-                              ? t(
-                                  `因 ${r.floorDate} 缺餐而提高備餐量。`,
-                                  `Raised after a shortage on ${r.floorDate}.`,
-                                )
-                              : r.selected
+                          {(q.raised || r.selected) && (
+                            <p className="mt-3">
+                              {q.raised
                                 ? t(
+                                    `因 ${r.floorDate} 缺餐而提高備餐量。`,
+                                    `Raised after a shortage on ${r.floorDate}.`,
+                                  )
+                                : r.selected &&
+                                  t(
                                     `依過往誤差暫採「${labels[r.selected]}」估算。`,
                                     `Using ${labels[r.selected]} reduced past errors.`,
-                                  )
-                                : t(
-                                    "依過往每人平均領取量和預計人數估算。",
-                                    "Based on average take per diner and expected attendance.",
                                   )}
-                          </p>
+                            </p>
+                          )}
                           {r.capped && (
                             <p className="error">
                               {t(

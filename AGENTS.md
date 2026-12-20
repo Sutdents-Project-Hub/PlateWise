@@ -12,6 +12,7 @@
 - 未指定技術時採公司基線：Node.js 24 LTS、TypeScript、pnpm；Web 使用 Next.js、APP 使用 React Native with Expo、CMS 使用 Payload CMS、Backend 使用 NestJS、Database 使用 PostgreSQL。
 - 結構例外：無；使用公司固定 component root。
 
+- 產品以手機 App 體驗為主（可安裝的 PWA），平板與桌面以 RWD 支援；新畫面先以 390×844 設計與驗收，再檢查 360 與 1280。
 - Use English for project documentation, default UI, tests and Git messages. Preserve the Traditional Chinese UI option and original dataset labels.
 
 ### 已確認功能領域

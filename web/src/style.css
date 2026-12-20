@@ -939,6 +939,9 @@ summary {
   .link {
     min-height: 44px;
   }
+  input[type="date"] {
+    padding-inline: 9px;
+  }
   .range select,
   select.w-auto {
     min-height: 44px;

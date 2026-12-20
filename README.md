@@ -15,7 +15,7 @@ pnpm preview --host 127.0.0.1 --port 4187 --strictPort
 
 Open [PlateWise](http://127.0.0.1:4187). Stop the preview with Ctrl+C. Use the same address, port and browser profile to keep access to saved records. Close old tabs and reopen after a rebuild if the offline cache still shows the previous version.
 
-The first visit opens in English with simulated meals. The language button switches to Traditional Chinese and remembers your choice. Open **Lab** for results on external datasets. Public records never replace your own meals.
+The first visit opens in English with simulated meals. The language button switches to Traditional Chinese and remembers your choice. Open **Lab** for results on external datasets. On a phone it is the flask icon at the top. Public records never replace your own meals.
 
 | View | Try this |
 | --- | --- |
@@ -27,6 +27,8 @@ The first visit opens in English with simulated meals. The language button switc
 | Rescue | Match unserved food with nearby partners by time, storage, allergens and daily capacity. Reserve, hand over and correct the collected weight. Nothing is sent automatically. |
 | Household | Log waste at home, use up a purchase in parts and get a shopping amount based on recent weeks. Dining out shows the last leftovers for a chosen restaurant branch. No location tracking. |
 | Lab | Compare two photos of one dish, replay a Finnish school day, inspect the Swedish preparation simulation and search Taiwanese menus. |
+
+PlateWise is designed for phones first and widens for tablets and desktops. Open Data settings to install it. Installation needs HTTPS or localhost, so a phone on the same Wi-Fi cannot install from the local preview. The USB scale works only in desktop browsers with Web Serial.
 
 ## Data and evidence
 
