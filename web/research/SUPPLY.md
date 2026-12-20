@@ -6,9 +6,9 @@ For each dish learn from the last 60 earlier usable servings. Predict grams take
 
 Start with the mean after three usable lunches. Compare separate unit-penalty ridge slopes for event, attendance, weekday match, normalized menu match, high and rain. Center and scale using earlier observations only. Skip missing, constant and out-of-range inputs. After five lunches track each candidate’s absolute error reduction in grams versus the mean over the last 60 servings. Require at least ten eligible trials, wins on at least 65% and more than 15% total error reduction. Select the largest qualifying gain. These conservative thresholds reduce selection on noise and can delay useful signals. Attendance always scales the per-diner estimate. Warn outside the observed usable diner range or after 60 days without usable history. Withhold estimates below half the minimum, above twice the maximum or after 180 days. These are operational limits, not fitted thresholds.
 
-Predict each date before updating scores. Each past estimate is replayed from the lunches available then, which needs at most three windows of 60. Keep the last 60 errors as pairs: diners missed and grams per diner missed. Apply the pair to the new lunch as (expected diners + diners missed) × (expected grams per diner + grams missed), clipped at zero. Headcount errors therefore stay in diners and appetite errors grow with the crowd. From five pairs onward, use absolute error rank ceil(0.8 × (n + 1)) for a symmetric approximate 80% range, rounded outward. Use rank min(n, ceil((n + 1) × r/(1+r))) for shortage cost r, default 4. Floor at forecast and bounded shortage evidence, then round up to a batch. Report average positive excess and estimate risk as (exceedances + 1)/(n + 1). Hide percentages below 20 errors or when the floor raises the batch count. With a typed headcount, ranges and risks assume it is right and diners missed is zero. They describe past errors on average. Rare conditions such as events can be riskier than the percentage shown. Observed weather and changing menus also limit calibration.
+Predict each date before updating scores. Each past estimate is replayed from the lunches available then, which needs at most three windows of 60. Keep the last 60 errors as pairs: diners missed and grams per diner missed. Apply the pair to the new lunch as (expected diners + diners missed) × (expected grams per diner + grams missed), clipped at zero. Headcount errors therefore stay in diners and appetite errors grow with the crowd. Event and regular lunches vary by different amounts, so once 20 of the last 60 pairs share the target's event status, use only those. Days when the app would have withheld its estimate add no pair. From five pairs onward, use absolute error rank ceil(0.8 × (n + 1)) for a symmetric approximate 80% range, rounded outward. Use rank min(n, ceil((n + 1) × r/(1+r))) for shortage cost r, default 4. Floor at forecast and bounded shortage evidence, then round up to a batch, ignoring excess below one millionth of a batch so that rounding dust never opens another one. Report average positive excess and estimate risk as (exceedances + 1)/(n + 1). Hide percentages below 20 pairs with the same event status or when the floor raises the batch count. With a typed headcount, ranges and risks assume it is right and diners missed is zero. They describe past errors on average. Conditions other than events are not separated, so an unusual day can be riskier than the percentage shown. Observed weather and changing menus also limit calibration.
 
-Replay uses recorded attendance for the rule and the logged lunch, fixing menu and event without target weather. The demo's original preparation also used actual diners. Live records cannot establish what staff knew in advance. Among the latest 30 weighed servings exclude shortages and unsupported or uncalibrated dates. Use logged take as fixed demand. Total weighted loss equals surplus plus r times shortfall. **Simulated demo** at 4:1 with 500 g batches, 114 eligible dish-days: logged 1,453.300 kg prepared and 102.089 kg unserved, replay 1,423.000 kg prepared, 71.874 kg left and 0.085 kg short. Weighted loss fell from 102.089 to 72.214 kg-equivalent, with 30 worse dish-days out of 114. Portion changes and substitution could change take.
+Replay uses recorded attendance for the rule and the logged lunch, fixing menu and event without target weather. The demo's original preparation also used actual diners. Live records cannot establish what staff knew in advance. Among the latest 30 weighed servings exclude shortages and unsupported or uncalibrated dates. Use logged take as fixed demand. Total weighted loss equals surplus plus r times shortfall. **Simulated demo** at 4:1 with 500 g batches, 114 eligible dish-days: logged 1,453.300 kg prepared and 102.089 kg unserved, replay 1,423.500 kg prepared, 72.374 kg left and 0.085 kg short. Weighted loss fell from 102.089 to 72.714 kg-equivalent, with 30 worse dish-days out of 114. Portion changes and substitution could change take.
 
 Manual weather works offline. A tap sends only coarse city coordinates and date as location and time inputs to [Open-Meteo](https://open-meteo.com/en/docs), requesting daily maximum temperature (°C) and rain (mm) in local time. The provider sees network metadata. [Free API terms](https://open-meteo.com/en/terms) restrict use to noncommercial projects. Weather data by Open-Meteo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
@@ -81,19 +81,23 @@ Run `python3 supply_noise.py` from this directory with web dependencies and Node
 | 8 | 0 (0%) | 16.67% | 242 (16.13%) | 83.60% | 220 (14.67%) | 84.60% |
 | 12 | 0 (0%) | 19.98% | 286 (19.07%) | 82.80% | 286 (19.07%) | 82.93% |
 | 20 | 91 (6.07%) | 16.66% | 226 (15.07%) | 84.07% | 213 (14.20%) | 85.73% |
-| 30 | 18 (1.20%) | 17.85% | 241 (16.07%) | 83.40% | 266 (17.73%) | 85.27% |
-| 60 | 0 (0%) | 18.96% | 297 (19.80%) | 83.20% | 269 (17.93%) | 82.07% |
+| 30 | 18 (1.20%) | 17.92% | 242 (16.13%) | 83.13% | 268 (17.87%) | 85.40% |
+| 60 | 0 (0%) | 18.81% | 290 (19.33%) | 84.13% | 272 (18.13%) | 82.33% |
 
 At 8 and 12 lunches the trial gate precludes selection. Tests with strong event, rain, temperature and co-served dish signals still selected the corresponding feature. These controlled checks do not cover correlated inputs, distribution shifts or censored demand.
 
-Crowds of very different size are a separate check. Regular lunches of 60 and event lunches of 180 alternate for 120 days, 500 histories, automatic attendance, 4:1. An independent review found that an earlier version, which pooled whole-lunch gram errors, showed about 16.5% for both but ran short on 4.5% of regular and 26.6% of event lunches. With paired errors:
+Crowds of very different size are a separate check. Regular lunches of 60 and event lunches of 180 alternate for 120 days, 500 histories, automatic attendance, 4:1. An independent review found that an earlier version, which pooled whole-lunch gram errors, showed about 16.5% for both but ran short on 4.5% of regular and 26.6% of event lunches. Pairing the errors fixed a constant diner SD. A second review then found that when the SD grows with the crowd, one shared pool still ran short on 4.4% of regular and 25% of event lunches. Each kind of day now uses its own errors:
 
 | Diner SD | Lunch | Shown risk | Actual shortage | Range coverage |
 |---:|---|---:|---:|---:|
-| 0 | Regular, 60 | 19.7% | 20.4% | 80.2% |
-| 0 | Event, 180 | 19.7% | 20.8% | 77.8% |
-| 6 | Regular, 60 | 19.7% | 19.4% | 81.0% |
-| 6 | Event, 180 | 19.7% | 22.6% | 79.6% |
+| 0 | Regular, 60 | 19.3% | 19.8% | 81.8% |
+| 0 | Event, 180 | 19.4% | 20.6% | 76.6% |
+| 6 | Regular, 60 | 19.4% | 17.2% | 80.8% |
+| 6 | Event, 180 | 19.3% | 21.4% | 80.6% |
+| 10% of crowd | Regular, 60 | 19.3% | 20.0% | 80.8% |
+| 10% of crowd | Event, 180 | 19.4% | 18.4% | 82.8% |
+
+With 500 histories, sampling alone moves an actual shortage rate by about 3.5 points either way. Events here fill half the calendar. A school with few events sees no percentage until 20 fall within the last 60 usable servings.
 
 ## Local attendance protocol locked before scoring this selector
 
@@ -107,12 +111,12 @@ This is a **post hoc** study. Previous experiments repeatedly examined the 2019�
 
 The adoption rule passed. Over 10,136 site-days (101 diners on average) the selector cut attendance MAE from 18.93 to 10.68 diners and 4:1 pinball loss from 6.418 to 4.444 versus the buffered last-20 mean. It also beat the frozen lag ridge without moving any Swedish parameter.
 
-The selector and previous-count rows run the app’s own automatic rule with a constant 100 g per diner and 100 g batches. All 10,136 headcounts and 4:1 preparations matched the TypeScript app exactly. Their buffers start from the fourth lunch. The other rows keep the study’s original start at 20 lunches.
+The selector and previous-count rows run the app’s own automatic rule with a constant 100 g per diner and 100 g batches. All 10,136 headcounts and 4:1 preparations matched the TypeScript app exactly. Their buffers start from the fourth lunch and skip days when the app would have withheld its estimate. The other rows keep the study’s original start at 20 lunches.
 
 | 4:1 policy | MAE | Pinball | Surplus | Shortage |
 |---|---:|---:|---:|---:|
-| **Local selector + buffer (app)** | 10.685 | 4.444 | 10.603 | 2.904 |
-| Previous count + same buffer | 11.412 | 4.850 | 11.566 | 3.171 |
+| **Local selector + buffer (app)** | 10.685 | 4.444 | 10.605 | 2.904 |
+| Previous count + same buffer | 11.412 | 4.851 | 11.567 | 3.171 |
 | Previous count + daily percentage | 11.412 | 5.035 | 10.058 | 3.780 |
 | Lag ridge + buffer | 13.080 | 5.138 | 15.232 | 2.614 |
 | Last 20 + buffer | 18.926 | 6.418 | 22.538 | 2.388 |
@@ -122,13 +126,13 @@ The selector and previous-count rows run the app’s own automatic rule with a c
 
 | Surplus difference at equal mean shortfall | Estimate | 95% site bootstrap |
 |---|---:|---:|
-| App versus previous count + daily percentage, at 2.904 short | **−4.844** | −8.813 to −2.132 |
+| App versus previous count + daily percentage, at 2.904 short | **−4.844** | −8.813 to −2.131 |
 | App versus previous count + same buffer, at 2.904 short | **−2.248** | −5.012 to −0.549 |
-| First comparison before March 2020 (7,836 site-days) | −5.228 | −10.015 to −2.108 |
-| First comparison from March 2020 (2,300 site-days) | −3.695 | −5.870 to −2.048 |
-| Second comparison before March 2020 | −2.462 | −5.780 to −0.595 |
-| Second comparison from March 2020 | −1.506 | −3.118 to −0.299 |
-| App versus last 20 + daily percentage, at 2.904 short | −10.846 | −16.919 to −6.104 |
+| First comparison before March 2020 (7,836 site-days) | −5.227 | −10.011 to −2.106 |
+| First comparison from March 2020 (2,300 site-days) | −3.698 | −5.870 to −2.048 |
+| Second comparison before March 2020 | −2.461 | −5.779 to −0.595 |
+| Second comparison from March 2020 | −1.508 | −3.118 to −0.306 |
+| App versus last 20 + daily percentage, at 2.904 short | −10.845 | −16.918 to −6.102 |
 
 Quote both bold rows together. The first is the whole method against a simple kitchen habit. The second isolates the attendance estimate, so about half of the first comes from the buffer.
 
@@ -141,4 +145,4 @@ Limits of this result:
 - Swedish counts carry no event labels, so the event option is untested here. Finland has one site and 20 days and was not used.
 - Matched differences describe the test period. They cannot show measured waste reduction, and plates are not grams.
 
-The form of the buffer was chosen on 2017–2018 only (13,567 site-days). Keeping headcount errors in diners gave a 4:1 pinball loss of 4.423, against 4.536 when scaled by the square root of the crowd and 4.671 when scaled fully. The same order held at 2:1 and 9:1.
+The form of the buffer was chosen on 2017–2018 only (13,567 site-days). Keeping headcount errors in diners gave a 4:1 pinball loss of 4.423, against 4.536 when scaled by the square root of the crowd and 4.671 when scaled fully. The same order held at 2:1 and 9:1. This choice predates the rule that skips withheld days, which moved the 2019–2020 surplus by 0.001 portions.

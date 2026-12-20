@@ -24,7 +24,7 @@ export function attendance(meals: Lunch[], target: Target) {
     .filter((m) => !m.pending && m.date < target.date)
     .sort((a, b) => a.date.localeCompare(b.date));
   const predicted = new Map<string, number>();
-  const errors: number[] = [];
+  const errors: { event: boolean; miss: number }[] = [];
   const losses: number[][] = [];
   const totals = methods.map(() => 0);
   function step(i: number, next: Target) {
@@ -63,7 +63,7 @@ export function attendance(meals: Lunch[], target: Target) {
         losses.push(loss);
         const removed = losses.length > 60 ? losses.shift() : undefined;
         totals.forEach((_, j) => (totals[j] += loss[j] - (removed?.[j] ?? 0)));
-        errors.push(Math.abs(actual - people));
+        errors.push({ event: next.event, miss: Math.abs(actual - people) });
       }
     }
     return { people, method };
@@ -71,7 +71,12 @@ export function attendance(meals: Lunch[], target: Target) {
   for (let i = 1; i < rows.length; i++)
     predicted.set(rows[i].date, step(i, rows[i]).people);
   const result = step(rows.length, target);
-  const sorted = errors.slice(-60).sort((a, b) => a - b);
+  // Like the forecast, prefer errors from the same kind of day.
+  const recent = errors.slice(-60);
+  const alike = recent.filter((e) => e.event === target.event);
+  const sorted = (alike.length >= 20 ? alike : recent)
+    .map((e) => e.miss)
+    .sort((a, b) => a - b);
   const radius =
     sorted.length >= 5
       ? sorted[Math.ceil(0.8 * (sorted.length + 1)) - 1]

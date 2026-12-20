@@ -4,6 +4,11 @@ import { sum } from "../core";
 // Headcount error stays in diners and appetite error grows with the crowd.
 export type Miss = { people: number; taken: number };
 
+// Averages leave rounding dust. Never open another batch for it.
+const DUST = 1e-6;
+const up = (grams: number, size: number) =>
+  Math.ceil(grams / size - DUST) * size;
+
 // The shortage floor is per diner.
 export function decide(
   expected: number,
@@ -34,17 +39,17 @@ export function decide(
     .sort((a, b) => a - b);
   const quantile =
     samples[Math.min(n, Math.ceil(((n + 1) * ratio) / (ratio + 1))) - 1];
-  const prepare =
-    Math.ceil(Math.max(expected, quantile, floor * people) / batch) * batch;
+  const need = Math.max(expected, quantile);
+  const prepare = up(Math.max(need, floor * people), batch);
   const radius = samples
     .map((x) => Math.abs(x - expected))
     .sort((a, b) => a - b)[Math.ceil(0.8 * (n + 1)) - 1];
   return {
     prepare,
-    raised: prepare > Math.ceil(Math.max(expected, quantile) / batch) * batch,
-    lower: Math.max(0, Math.floor(expected - radius)),
-    upper: Math.ceil(expected + radius),
+    raised: prepare > up(need, batch),
+    lower: Math.max(0, -up(radius - expected, 1)),
+    upper: up(expected + radius, 1),
     surplus: sum(samples.map((x) => Math.max(0, prepare - x))) / n,
-    risk: (1 + samples.filter((x) => x > prepare).length) / (n + 1),
+    risk: (1 + samples.filter((x) => x > prepare + DUST).length) / (n + 1),
   };
 }

@@ -380,3 +380,53 @@ test("Name the attendance method actually used and drop ranges for old history",
     latest: day(-1),
   });
 });
+
+test("Event days are calibrated on event errors once there are twenty", () => {
+  // Same menu and appetite. Regular lunches swing by 6 diners, events by 18.
+  const rows = Array.from({ length: 120 }, (_, i) => {
+    const event = i % 2 === 1;
+    const people = (event ? 180 : 60) + (i % 4 < 2 ? 1 : -1) * (event ? 18 : 6);
+    return lunch(i - 120, people, people * 100, event);
+  });
+  const ask = (event: boolean, history = rows) => {
+    const target = { date: day(), event, batch: 1 };
+    const { people, predicted } = attendance(history, target);
+    return forecast(history, dish, { ...target, people, predicted }).result!;
+  };
+  const regular = ask(false),
+    event = ask(true);
+  expect(regular).toMatchObject({ alike: 30, enough: true });
+  expect(event).toMatchObject({ alike: 30, enough: true });
+  const spread = (r: typeof event) => r.decision!.upper - r.decision!.lower;
+  expect(spread(event)).toBeGreaterThan(spread(regular) * 2);
+  // Few events so far: say so and fall back to every error.
+  const few = rows.filter((m, i) => !m.event || i > 100);
+  expect(ask(true, few)).toMatchObject({ alike: 10, enough: false });
+});
+test("Rounding dust never opens another batch or lifts the shortage floor", () => {
+  const eight = Array.from({ length: 8 }, (_, i) => lunch(i - 8, 11, 1000));
+  const target = { date: day(), event: false, batch: 1000 };
+  expect(
+    forecast(eight, dish, { ...target, people: 11 }).result?.decision,
+  ).toMatchObject({ prepare: 1000, raised: false, risk: 1 / 6 });
+  const short = [
+    ...Array.from({ length: 8 }, (_, i) => lunch(i - 9, 7, 800)),
+    { ...lunch(-1, 7, 900), short: true },
+  ];
+  expect(
+    forecast(short, dish, { ...target, people: 7, batch: 900 }).result?.decision
+      ?.prepare,
+  ).toBe(900);
+  // One real gram over still needs the next batch.
+  const none = Array.from({ length: 5 }, () => ({ people: 0, taken: 0 }));
+  expect(decide(1001, 11, none, 0, 4, 1000)?.prepare).toBe(2000);
+});
+test("A day without an estimate adds no calibration error", () => {
+  const rows = Array.from({ length: 30 }, (_, i) => lunch(i - 30, 100, 10000));
+  const target = { date: day(), event: false, people: 100, batch: 1 };
+  // 250 diners is more than twice anything seen, so no estimate was shown.
+  const odd = [...rows.slice(0, 20), lunch(-10, 250, 90000), ...rows.slice(21)];
+  const usual = forecast(rows, dish, target).result!;
+  const after = forecast(odd, dish, target).result!;
+  expect(after.alike).toBe(usual.alike - 1);
+});

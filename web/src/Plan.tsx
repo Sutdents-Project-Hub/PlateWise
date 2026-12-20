@@ -299,8 +299,11 @@ export function Plan({ t, data, add, save, simulated }: View) {
                               "Shortage risk, from past errors",
                             )}
                             <b>
-                              {r.errorCount < 20
-                                ? t("樣本不足", "Too few samples")
+                              {!r.enough
+                                ? t(
+                                    `同類紀錄 ${r.alike}／20 餐`,
+                                    `${r.alike} of 20 similar lunches`,
+                                  )
                                 : q.raised
                                   ? t(
                                       "缺餐紀錄影響，需確認",
@@ -560,8 +563,8 @@ export function Plan({ t, data, add, save, simulated }: View) {
         </p>
         <p className="mt-2">
           {t(
-            "用每人領取量乘人數，再按缺餐代價加緩衝並整批進位。缺餐日的菜量只當下限，人數仍會採計。風險百分比至少需要 20 筆誤差，活動日等少見情況可能偏低。",
-            "Multiply take per diner by attendance, add a buffer based on shortage cost and round up to a batch. Food taken on shortage days only sets a floor, while their headcounts still count. Risk percentages need 20 errors and can be too low for rare cases such as events.",
+            "用每人領取量乘人數，再按缺餐代價加緩衝並整批進位。缺餐日的菜量只當下限，人數仍會採計。風險百分比至少需要 20 餐同類紀錄（同為活動日或一般日）。",
+            "Multiply take per diner by attendance, add a buffer based on shortage cost and round up to a batch. Food taken on shortage days only sets a floor, while their headcounts still count. Risk percentages need 20 past lunches of the same kind, event or regular.",
           )}
         </p>
       </details>
