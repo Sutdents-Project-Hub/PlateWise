@@ -110,30 +110,46 @@
   border-radius: 12px;
 }
 
-.home-week.current {
-  background: #f1f7ed;
-  border-color: #becfb6;
-}
-
-.home-week-date {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  column-gap: 8px;
-  font-size: 13px;
-}
-
-.home-week-bars {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+.home-progress-result {
   margin-top: 6px;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.home-comparison {
+  display: grid;
+  gap: 8px;
+}
+
+.home-comparison > div {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+
+.home-comparison dt {
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.home-comparison-line {
+  display: grid;
+  grid-template-columns: 4.4rem minmax(0, 1fr) 4.1rem;
+  gap: 8px;
+  align-items: center;
   font-size: 12px;
 }
 
-.home-week-bars dt {
-  font-weight: 700;
+.home-comparison-line b {
+  text-align: right;
+}
+
+.home-day-result {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.home-day-result p {
+  margin-bottom: 5px;
 }
 
 .home-track {
@@ -149,11 +165,8 @@
   background: #447958;
 }
 
-.home-track [data-cause="cooked"] {
-  background: #a46b34;
-}
-.home-track [data-cause="dining"] {
-  background: #665290;
+.home-track [data-period="1"] {
+  background: repeating-linear-gradient(135deg, #779183 0 2px, #eef3ed 2px 4px);
 }
 
 .home-pantry-row,
@@ -206,9 +219,6 @@
   .home-fields {
     grid-template-columns: minmax(0, 1fr);
   }
-  .home-week-bars {
-    gap: 6px;
-  }
 }
 
 .home-weighed {
@@ -229,4 +239,21 @@
   padding-inline: 5px;
   text-align: center;
   line-height: 1.3;
+}
+
+.home-buy {
+  display: block;
+  color: #25513d;
+  font-size: 1.05rem;
+}
+
+.home-shopping-details {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.home-shopping-details summary {
+  min-height: 32px;
+  cursor: pointer;
+  font-weight: 700;
 }

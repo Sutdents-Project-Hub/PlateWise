@@ -1,6 +1,6 @@
-import { causes, day } from "../core";
+import { causes, day, sum } from "../core";
 import { wasteWeeks } from "../home-core";
-import { weight, type View } from "../ui";
+import { num, type View } from "../ui";
 import { causeLabels } from "./foods";
 
 function HabitTree({ logDays }: { logDays: number }) {
@@ -67,77 +67,135 @@ function HabitTree({ logDays }: { logDays: number }) {
 }
 
 export function Progress({ t, data }: Pick<View, "t" | "data">) {
-  const weeks = wasteWeeks(data.waste, day());
+  const [current, ...earlier] = wasteWeeks(data, day());
   const labels = causeLabels(t);
+  const previousDays = sum(earlier.map((week) => week.days));
+  const rows = causes.map((cause) => ({
+    cause,
+    current: current.days ? (current.grams?.[cause] ?? 0) / current.days : null,
+    previous: previousDays
+      ? sum(earlier.map((week) => week.grams?.[cause] ?? 0)) / previousDays
+      : null,
+  }));
   const max = Math.max(
     1,
-    ...weeks.map((week) =>
-      week.grams ? Math.max(...Object.values(week.grams)) : 0,
-    ),
+    ...rows.flatMap((row) => [row.current ?? 0, row.previous ?? 0]),
   );
+  const currentAverage = Number(
+    sum(rows.map((row) => row.current ?? 0)).toFixed(1),
+  );
+  const previousAverage = Number(
+    sum(rows.map((row) => row.previous ?? 0)).toFixed(1),
+  );
+  const delta = currentAverage - previousAverage;
+  const grams = (value: number) => t(`${num(value)} 克`, `${num(value)} g`);
+  const daily = (value: number) =>
+    t(`每個記錄日 ${grams(value)}`, `${grams(value)} per logged day`);
+  const coverage = (week: typeof current) =>
+    t(
+      `${week.days} 天有紀錄 · ${week.zero} 天確認零剩食 · ${week.missing} 天沒紀錄`,
+      `${week.days} days logged · ${week.zero} confirmed zero · ${week.missing} unlogged`,
+    );
+
   return (
-    <section className="card space-y-4">
+    <section className="card space-y-3">
       <div className="home-progress-head">
         <div>
-          <h2>{t("每週記錄的剩食", "Waste logged by week")}</h2>
-          <p className="text-sm mt-2">
-            {t(
-              "從週一算起。比較時要看記錄天數，這週也可能還沒過完。沒有紀錄的日子，無法區分零剩食或忘了記。",
-              "Weeks start on Monday. Check how many days were logged before comparing weeks. This week may still be in progress. A day with no entry could be waste-free or simply unlogged.",
-            )}
+          <h2>{t("剩食變多還是變少？", "How has waste changed?")}</h2>
+          <p className="home-progress-result">
+            {current.days && previousDays
+              ? delta === 0
+                ? t(
+                    "和前四週的每日平均相近",
+                    "About the same as the previous four weeks",
+                  )
+                : delta < 0
+                  ? t(
+                      `每個記錄日少 ${grams(-delta)}`,
+                      `${grams(-delta)} less per logged day`,
+                    )
+                  : t(
+                      `每個記錄日多 ${grams(delta)}`,
+                      `${grams(delta)} more per logged day`,
+                    )
+              : t(
+                  "有本週與先前的紀錄後就能比較。",
+                  "Log this week and an earlier week to compare.",
+                )}
           </p>
-          <p className="text-sm mt-2">
-            {t(
-              `本週記錄 ${weeks[0].days} 天。小樹隨記錄天數成長。`,
-              `${weeks[0].days} of 7 days logged this week. The tree grows as you log on more days.`,
+          <p className="text-sm">
+            {current.days > 0 && (
+              <>
+                {t("本週 ", "This week ")}
+                {daily(currentAverage)}.{" "}
+              </>
+            )}
+            {previousDays > 0 && (
+              <>
+                {t("前四週 ", "Previous four weeks ")}
+                {daily(previousAverage)}.
+              </>
             )}
           </p>
         </div>
-        <HabitTree logDays={weeks[0].days} />
+        <HabitTree logDays={current.days} />
       </div>
-      <ol className="home-weeks">
-        {weeks.map((week, index) => (
-          <li
-            className={index === 0 ? "home-week current" : "home-week"}
-            key={week.start}
-          >
-            <div className="home-week-date">
-              <b>{index === 0 ? t("本週", "This week") : week.start}</b>
-              <small>
-                {index === 0 && <>{week.start} · </>}
-                {t(`${week.days} 天有紀錄`, `${week.days} days logged`)}
-              </small>
-            </div>
-            {week.grams ? (
-              <dl className="home-week-bars">
-                {causes.map((cause) => {
-                  const grams = week.grams?.[cause] ?? 0;
-                  return (
-                    <div key={cause}>
-                      <dt>{labels[cause]}</dt>
-                      <dd>
-                        <span>
-                          {grams
-                            ? weight(grams)
-                            : t("無此類紀錄", "No entries")}
-                        </span>
-                        <div className="home-track" aria-hidden="true">
-                          <div
-                            data-cause={cause}
-                            style={{ width: `${(grams / max) * 100}%` }}
-                          />
-                        </div>
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            ) : (
-              <p className="text-sm">{t("無剩食紀錄", "No waste entries")}</p>
-            )}
-          </li>
+      <p className="text-sm">{coverage(current)}</p>
+      <dl className="home-comparison">
+        {rows.map((row) => (
+          <div key={row.cause}>
+            <dt>{labels[row.cause]}</dt>
+            <dd>
+              {(
+                [
+                  { label: t("本週", "This week"), value: row.current },
+                  { label: t("前四週", "Prior four"), value: row.previous },
+                ] as const
+              ).map(({ label, value }, index) => (
+                <div className="home-comparison-line" key={label}>
+                  <span>{label}</span>
+                  <div className="home-track" aria-hidden="true">
+                    <div
+                      data-period={index}
+                      style={{ width: `${((value ?? 0) / max) * 100}%` }}
+                    />
+                  </div>
+                  <b>{value === null ? t("無紀錄", "No log") : grams(value)}</b>
+                </div>
+              ))}
+            </dd>
+          </div>
         ))}
-      </ol>
+      </dl>
+      <p className="text-sm">
+        {t(
+          "以上比較每個有紀錄日的平均。確認零剩食的日子以零計，沒紀錄的日子不計。",
+          "Averages use logged days, including confirmed zero days. Unlogged days are excluded.",
+        )}
+      </p>
+      <details>
+        <summary>
+          {t("各週紀錄天數與總量", "Weekly coverage and totals")}
+        </summary>
+        <ul className="home-weeks mt-2">
+          {[current, ...earlier].map((week) => (
+            <li className="home-week text-sm" key={week.start}>
+              <b>{week === current ? t("本週", "This week") : week.start}</b>
+              <p>{coverage(week)}</p>
+              {week.grams && (
+                <p>
+                  {causes
+                    .map(
+                      (cause) =>
+                        `${labels[cause]} ${grams(week.grams?.[cause] ?? 0)}`,
+                    )
+                    .join(" · ")}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </details>
     </section>
   );
 }
