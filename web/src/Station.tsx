@@ -187,6 +187,7 @@ function Session({
   const language = t("中", "en");
   useLayoutEffect(() => say(""), [language]);
   const [armed, arm] = useState(false);
+  const [assisted, assist] = useState(false);
   const detect = useRef<ReturnType<typeof detector> | null>(null);
   const handler = useRef<{
     receive: (sample: Input, now: number) => void;
@@ -889,19 +890,27 @@ function Session({
           )}
         </p>
       )}
-      {recognise && (
-        <div className="space-y-2">
-          <h3>{t("菜名建議（選填）", "Dish suggestions (optional)")}</h3>
-          <p>
-            {t(
-              "只比對支援的菜單品項。略過下載仍可偵測餐盤及手動選菜。",
-              "Matches supported menu items only. Skip the model to detect trays and select dishes manually.",
+      {/* Closing the section also stops the camera. */}
+      <details onToggle={(e) => assist(e.currentTarget.open)}>
+        <summary>{t("相機輔助（選填）", "Camera assist (optional)")}</summary>
+        {assisted && (
+          <div className="space-y-3 pt-2">
+            {recognise && (
+              <div className="space-y-2">
+                <h3>{t("菜名建議（選填）", "Dish suggestions (optional)")}</h3>
+                <p>
+                  {t(
+                    "只比對支援的菜單品項。略過下載仍可偵測餐盤及手動選菜。",
+                    "Matches supported menu items only. Skip the model to detect trays and select dishes manually.",
+                  )}
+                </p>
+                <ModelPanel t={t} />
+              </div>
             )}
-          </p>
-          <ModelPanel t={t} />
-        </div>
-      )}
-      <Camera t={t} recognise={recognise} menu={menu} choose={choose} />
+            <Camera t={t} recognise={recognise} menu={menu} choose={choose} />
+          </div>
+        )}
+      </details>
     </>
   );
 }
@@ -952,6 +961,11 @@ function Totals({
     }),
   );
   const missing = fields.filter((f) => !f.checked);
+  // A finished lunch only needs the dishes that were weighed here.
+  const shown = meal.pending
+    ? fields
+    : fields.filter((f) => f.rows.length || f.receipt);
+  const rest = fields.filter((f) => !shown.includes(f));
   const failed = t(
     "未儲存，請檢查空間或重新整理。",
     "Not saved. Check storage or reload.",
@@ -1013,7 +1027,7 @@ function Totals({
         </div>
       )}
       <p role="status">{message}</p>
-      {fields.map(
+      {shown.map(
         ({
           id,
           d,
@@ -1159,6 +1173,19 @@ function Totals({
             </div>
           );
         },
+      )}
+      {rest.length > 0 && (
+        <details className="border-t border-gray-200">
+          <summary>
+            {t("未在這裡秤重", "Not weighed here")} · {rest.length}
+          </summary>
+          {rest.map((f) => (
+            <div key={f.id} className="row text-sm py-1.5">
+              <span>{f.title}</span>
+              <b>{weight(f.d[f.kind])}</b>
+            </div>
+          ))}
+        </details>
       )}
     </section>
   );

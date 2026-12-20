@@ -934,7 +934,11 @@ summary {
     height: 44px;
   }
   summary {
+    min-height: 44px;
     padding-block: 12px;
+  }
+  .brand {
+    min-height: 44px;
   }
   .link {
     min-height: 44px;

@@ -253,13 +253,12 @@
 }
 
 .home-shopping-details summary {
-  min-height: 32px;
   cursor: pointer;
   font-weight: 700;
 }
 
 .household summary {
-  min-height: 28px;
-  padding-block: 4px;
+  min-height: 44px;
+  padding-block: 12px;
   border-radius: 6px;
 }
