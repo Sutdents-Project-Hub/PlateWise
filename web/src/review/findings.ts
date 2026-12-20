@@ -165,6 +165,7 @@ export function reviewDemo(): Pick<Space, "trials"> {
           .filter((m) => m.action)
           .reverse()
           .map((m) => m.id),
+        controls: meals.slice(24, 38).map((m) => m.id),
       },
     ],
   };
@@ -186,33 +187,47 @@ function eligibleMeal(m: Meal, plan: Pick<Trial, "dish" | "action">) {
 }
 const stratum = (m: Meal) =>
   JSON.stringify([m.event, m.dishes.map((d) => key(d.name)).sort()]);
+// Registered trials keep their comparison lunches. Older registrations
+// have no saved list and look back over the 14 lunches before the start.
 export function controls(
   meals: Meal[],
-  plan: Pick<Trial, "dish" | "action" | "start">,
+  plan: Pick<Trial, "dish" | "action" | "start" | "controls">,
 ) {
-  return ordered(weighed(meals).filter((m) => m.date < plan.start))
-    .slice(0, 14)
-    .filter((m) => !m.action && eligibleMeal(m, plan));
+  const prior = ordered(weighed(meals).filter((m) => m.date < plan.start));
+  return (
+    plan.controls
+      ? prior.filter((m) => plan.controls!.includes(m.id))
+      : prior.slice(0, 14)
+  ).filter((m) => !m.action && eligibleMeal(m, plan));
 }
 function progress(meals: Meal[], plan: Trial) {
   const period = ordered(
-    weighed(meals).filter(
+    meals.filter(
       (m) => m.date >= plan.start && (!plan.closed || m.date <= plan.closed),
     ),
   ).reverse();
-  const after = period
+  const tagged = (m: Meal) => key(m.action) === key(plan.action);
+  const after = weighed(period)
     .filter(
       (m) =>
         eligibleMeal(m, plan) &&
-        key(m.action) === key(plan.action) &&
+        tagged(m) &&
         (!plan.included || plan.included.includes(m.id)),
     )
     .slice(0, plan.lunches);
   const end = after.length === plan.lunches ? after.at(-1)?.date : plan.closed;
-  const unmarked = period.filter(
-    (m) => (!end || m.date <= end) && !m.action,
-  ).length;
-  return { after, unmarked };
+  const during = period.filter((m) => !end || m.date <= end);
+  const scope = during.filter((m) => !eventOnly(plan) || m.event);
+  const ready = weighed(scope);
+  return {
+    after,
+    unmarked: ready.filter((m) => !m.action).length,
+    other: ready.filter((m) => m.action && !tagged(m)).length,
+    pending: scope.filter((m) => m.pending).length,
+    // Tagged for this trial but ineligible, or weighed after it filled up.
+    omitted: weighed(during).filter((m) => tagged(m) && !after.includes(m))
+      .length,
+  };
 }
 
 export function freezeTrials(next: Space): Space {
@@ -279,13 +294,87 @@ export function interval(before: Meal[], after: Meal[]) {
   };
 }
 
+// A result must describe at least 80% of the trial. Lunches left out may have
+// gone the other way, so a larger gap could reverse the overall picture.
+// Exclusion looks at menu and event only, never at the measured waste.
+const enough = (used: number, all: number) => used * 5 >= all * 4;
+function split(pool: Meal[], after: Meal[]) {
+  const size = (rows: Meal[], m: Meal) =>
+    rows.filter((x) => stratum(x) === stratum(m)).length;
+  const skipped = after.flatMap<{ meal: Meal; reason: "before" | "after" }>(
+    (meal) =>
+      size(pool, meal) < 2
+        ? [{ meal, reason: "before" }]
+        : size(after, meal) < 2
+          ? [{ meal, reason: "after" }]
+          : [],
+  );
+  const used = after.filter((m) => !skipped.some((s) => s.meal === m));
+  return { used, skipped, before: pool.filter((m) => size(used, m)) };
+}
+
+// Chance of a "lower" verdict for 10% and 20% reductions, as a range over an
+// 80% interval for the lunch-to-lunch variance pooled within control groups.
+// Assumes independent lunches and a trial with the same group mix.
+// Returns null when the controls are too few to estimate that variance.
+export function detection(groups: Meal[][], lunches: number) {
+  const total = sum(groups.map((g) => g.length));
+  const free = total - groups.length;
+  if (free < 10) return null;
+  const rates = groups.map((g) => g.map(perLunch));
+  const average = mean(rates.flat());
+  const spread = sum(rates.flatMap((g) => g.map((x) => (x - mean(g)) ** 2)));
+  if (!average || !spread) return null;
+  return [0.1, 0.2].map((cut) =>
+    [-1.2816, 1.2816].map((z) => {
+      // Wilson-Hilferty approximation of the chi-square quantile.
+      const c = 2 / (9 * free);
+      const s2 = spread / (free * (1 - c + z * Math.sqrt(c)) ** 3);
+      let variance = 0,
+        denominator = 0;
+      for (const g of groups) {
+        const w = g.length / total,
+          n = lunches * w;
+        for (const [v, df] of [
+          [(w * w * s2) / g.length, g.length - 1],
+          [(w * w * s2 * (1 - cut) ** 2) / n, Math.max(1, n - 1)],
+        ]) {
+          variance += v;
+          denominator += v ** 2 / df;
+        }
+      }
+      const df = variance ** 2 / denominator;
+      const t = critical[Math.min(30, Math.floor(df))];
+      return normal(
+        ((cut * average) / Math.sqrt(variance) - t) /
+          Math.sqrt(1 + t ** 2 / (2 * df)),
+      );
+    }),
+  );
+}
+// Logistic approximation of the normal distribution, within 0.0002.
+const normal = (x: number) =>
+  1 / (1 + Math.exp(-0.07056 * x ** 3 - 1.5976 * x));
+
 export function assess(meals: Meal[], plan: Trial) {
-  const { after, unmarked } = progress(meals, plan);
+  const { after, ...left } = progress(meals, plan);
   const count = after.length;
-  if (count < plan.lunches) return { count, unmarked };
-  const menus = new Set(after.map(stratum));
-  const before = controls(meals, plan).filter((m) => menus.has(stratum(m)));
-  const estimate = interval(before, after);
+  const pool = controls(meals, plan);
+  const { before, used, skipped } = split(pool, after);
+  const base = {
+    count,
+    ...left,
+    skipped,
+    // Registered controls that were deleted, retagged or reopened since.
+    lost: plan.controls ? plan.controls.length - pool.length : 0,
+    reachable: enough(
+      plan.lunches - skipped.filter((s) => s.reason === "before").length,
+      plan.lunches,
+    ),
+  };
+  if (count < plan.lunches) return { ...base, result: undefined };
+  const estimate = enough(used.length, count) ? interval(before, used) : null;
+  // Shortages count at every trial lunch, including those left out.
   const a = totals(before),
     b = totals(after);
   const reached =
@@ -303,8 +392,7 @@ export function assess(meals: Meal[], plan: Trial) {
             ? "lower"
             : "unclear";
   return {
-    count,
-    unmarked,
-    result: { before, after, estimate, reached, verdict },
+    ...base,
+    result: { before, after, used, estimate, reached, verdict },
   };
 }
