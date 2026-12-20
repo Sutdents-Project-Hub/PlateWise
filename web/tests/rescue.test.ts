@@ -10,6 +10,7 @@ import {
 import {
   bufferMinutes,
   collect,
+  compatible,
   correctCollection,
   editListing,
   listingIssues,
@@ -27,6 +28,8 @@ import {
   parseTaipei,
   rescueDemo,
   safetyIssues,
+  similarDishes,
+  sourceReady,
   taipeiInput,
   travelKph,
   validListingTotals,
@@ -46,6 +49,7 @@ const partner = (id: string, fields: Partial<Partner> = {}): Partner => ({
   open: "00:00",
   close: "00:00",
   avoid: [],
+  declared: true,
   ...fields,
 });
 const item = (id: string, fields: Partial<Surplus> = {}): Surplus => ({
@@ -538,6 +542,322 @@ describe("rescue review regressions", () => {
         now,
         101,
       ),
+    ).toBeNull();
+  });
+});
+
+const mass = (rows: Surplus[]) =>
+  rows.reduce(
+    (sum, row) =>
+      sum + (row.status === "collected" ? (row.collected ?? 0) : row.grams),
+    0,
+  );
+
+describe("third rescue review", () => {
+  const p = partner("p", { capacity: 10_000 });
+  const collected = (grams: number) => {
+    const held = item("held", {
+      grams: 4000,
+      status: "reserved",
+      partner: p.id,
+    });
+    const data = { ...empty(), partners: [p], surplus: [held] };
+    return {
+      ...data,
+      surplus: collect(data, held, now, grams, 5, splitId(held.id)!)!,
+    };
+  };
+
+  it("reopens the difference when a full collection is corrected down", () => {
+    const data = collected(4000);
+    const rows = correctCollection(data, data.surplus[0], now, 3000)!;
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ grams: 3000, collected: 3000, people: 5 });
+    expect(rows[1]).toMatchObject({
+      grams: 1000,
+      status: "open",
+      partner: null,
+      collected: null,
+      people: null,
+      closed: null,
+      checks: { ...unchecked, unserved: true },
+    });
+    const back = { ...data, surplus: rows };
+    expect(correctCollection(back, rows[0], now, 4000)).toEqual(data.surplus);
+  });
+
+  it("merges a downward correction into the open remainder and resets its checks", () => {
+    const data = collected(3000);
+    data.surplus[1].checks = confirmed;
+    expect(
+      correctCollection(data, data.surplus[0], now, 3000)![1].checks,
+    ).toEqual(confirmed);
+    const rows = correctCollection(data, data.surplus[0], now, 2000)!;
+    expect(rows.map((row) => row.grams)).toEqual([2000, 2000]);
+    expect(safetyIssues(rows[1], now)).toContain("checks");
+  });
+
+  it.each([
+    { status: "reserved" as const, partner: "p" },
+    { status: "discarded" as const },
+    { allergens: ["tfda:soy"] },
+  ])("adds a separate remainder when the earlier one changed: %j", (fields) => {
+    const data = collected(3000);
+    data.surplus[1] = { ...data.surplus[1], ...fields };
+    const rows = correctCollection(data, data.surplus[0], now, 2500)!;
+    expect(rows).toHaveLength(3);
+    expect(mass(rows)).toBe(4000);
+    expect(rows).toContainEqual(data.surplus[1]);
+    expect(space.safeParse({ ...data, surplus: rows }).success).toBe(true);
+    const next = { ...data, surplus: rows };
+    expect(mass(correctCollection(next, rows[0], now, 3000)!)).toBe(4000);
+    expect(correctCollection(next, rows[0], now, 3001)).toBeNull();
+  });
+
+  it("restores weight lost by corrections saved before this fix", () => {
+    const data = collected(4000);
+    data.surplus[0].collected = 3000;
+    expect(
+      correctCollection(data, data.surplus[0], now, 3000)!.map((r) => r.grams),
+    ).toEqual([3000, 1000]);
+    expect(
+      correctCollection(data, data.surplus[0], now, 4000)!.map((r) => r.grams),
+    ).toEqual([4000]);
+  });
+
+  it("conserves weight through 300 random operation sequences", () => {
+    const r = random(77);
+    const done: Record<string, number> = {};
+    const count = (name: string) => (done[name] = (done[name] ?? 0) + 1);
+    for (let trial = 0; trial < 300; trial++) {
+      const lunch = { ...demo().meals[0], id: "lunch", date: "2026-12-20" };
+      const food = lunch.dishes[0].name;
+      let data = {
+        ...empty(),
+        meals: [lunch],
+        partners: [
+          partner("a", { capacity: 1 + r(6000) }),
+          partner("b", { capacity: 1 + r(6000) }),
+        ],
+      };
+      let expected = 0;
+      for (let step = 0; step < 40; step++) {
+        const at = now + step * 1000;
+        const pick = (...status: Surplus["status"][]) => {
+          const rows = data.surplus.filter((row) =>
+            status.includes(row.status),
+          );
+          return rows[r(rows.length)] as Surplus | undefined;
+        };
+        const swap = (row: Surplus, rows: Surplus[]) =>
+          data.surplus.flatMap((x) => (x.id === row.id ? rows : [x]));
+        let next: Surplus[] | null = null;
+        let name = "";
+        switch (r(9)) {
+          case 0: {
+            const linked = !r(2);
+            const left = listingBudget(data, lunch.id, food);
+            if (linked && !left) break;
+            const row = item("t" + step, {
+              meal: linked ? lunch.id : null,
+              food: linked ? food : "Soup " + step,
+              grams: 1 + r(linked ? left : 3000),
+            });
+            expect(listingIssues(data, row, at)).toBeNull();
+            expected += row.grams;
+            next = [row, ...data.surplus];
+            name = "list";
+            break;
+          }
+          case 1:
+          case 2: {
+            const row = pick("open");
+            const ready = row && { ...row, checks: confirmed };
+            if (!ready) break;
+            const checked = { ...data, surplus: swap(row, [ready]) };
+            const held = reserveListing(
+              checked,
+              ready,
+              data.partners[r(2)],
+              at,
+            );
+            if (held) next = swap(row, [held]);
+            name = "reserve";
+            break;
+          }
+          case 3:
+          case 4: {
+            const row = pick("reserved");
+            if (!row) break;
+            const rows = collect(
+              data,
+              row,
+              at,
+              r(2) ? row.grams : 1 + r(row.grams),
+              null,
+              splitId(row.id) ?? "u" + step,
+            );
+            if (rows) next = swap(row, rows);
+            name = "collect";
+            break;
+          }
+          case 5:
+          case 6: {
+            const row = pick("collected");
+            if (!row) break;
+            const grams = 1 + r(row.collected! * 2);
+            next = correctCollection(data, row, at, grams);
+            name = grams > row.collected! ? "up" : "down";
+            if (grams <= row.collected!) expect(next).not.toBeNull();
+            break;
+          }
+          case 7: {
+            const row = pick("open");
+            if (!row) break;
+            if (r(2)) {
+              expected -= row.grams;
+              next = swap(row, []);
+              name = "remove";
+            } else {
+              next = swap(row, [
+                editListing(row, { ...row, allergens: ["tfda:soy"] }),
+              ]);
+              name = "edit";
+            }
+            break;
+          }
+          default: {
+            const row = pick("open", "reserved");
+            if (!row) break;
+            next = swap(row, [{ ...row, status: "discarded" }]);
+            name = "discard";
+          }
+        }
+        if (!next) continue;
+        count(name);
+        data = { ...data, surplus: next };
+        const totals = impact(next);
+        const waiting = next
+          .filter((x) => x.status === "open" || x.status === "reserved")
+          .reduce((sum, x) => sum + x.grams, 0);
+        expect(totals.collected + totals.discarded + waiting).toBe(expected);
+        expect(validListingTotals(data)).toBe(true);
+        for (const each of data.partners)
+          expect(remainingCapacity(next, each, at)).toBeGreaterThanOrEqual(0);
+      }
+      expect(space.safeParse(data).success).toBe(true);
+    }
+    for (const name of [
+      "list",
+      "reserve",
+      "collect",
+      "up",
+      "down",
+      "remove",
+      "edit",
+      "discard",
+    ])
+      expect(done[name], name).toBeGreaterThan(50);
+  });
+
+  it("allows allergen corrections on a manual listing after a same-name lunch appears", () => {
+    const dish = { ...demo().meals[0].dishes[0], name: "Soup", unserved: 0 };
+    const meal = {
+      ...demo().meals[0],
+      date: "2026-12-20",
+      pending: true,
+      dishes: [dish],
+    };
+    const old = item("soup", { food: "Soup", grams: 4000 });
+    const data = { ...empty(), meals: [meal], surplus: [old] };
+    const peanuts = { ...old, allergens: ["tfda:peanuts"] };
+    expect(listingIssues(data, peanuts, now, old)).toBeNull();
+    expect(editListing(old, peanuts).checks).toEqual(unchecked);
+    expect(listingIssues(data, peanuts, now)).toBe("source-required");
+    expect(listingIssues(data, { ...peanuts, grams: 4001 }, now, old)).toBe(
+      "source-required",
+    );
+    const renamed = { ...old, food: "Stew" };
+    expect(listingIssues(data, old, now, renamed)).toBe("source-required");
+    expect(listingIssues(data, old, now, { ...old, meal: meal.id })).toBe(
+      "source-required",
+    );
+    expect(sourceReady(data, "Soup", now)).toBe(false);
+    dish.unserved = 5000;
+    expect(sourceReady(data, "Soup", now)).toBe(true);
+  });
+
+  it("compares manual food with today's lunch only when it was made today", () => {
+    const meal = { ...demo().meals[0], date: "2026-12-20" };
+    const data = { ...empty(), meals: [meal] };
+    const frozen = item("frozen", {
+      storage: "frozen",
+      made: stamp(-3 * 24 * 60),
+      useBy: stamp(24 * 60),
+    });
+    expect(listingIssues(data, frozen, now)).toBeNull();
+    const today = { ...frozen, made: stamp(-30) };
+    expect(listingIssues(data, today, now)).toBe("source-required");
+    expect(listingIssues(data, today, now, frozen)).toBe("source-required");
+  });
+
+  it("needs manual review until an empty avoid list is confirmed", () => {
+    const blank = partner("blank", { declared: undefined });
+    const peanuts = item("peanuts", { allergens: ["tfda:peanuts"] });
+    const data = { ...empty(), partners: [blank], surplus: [peanuts] };
+    expect(
+      matching(data, now).decisions.get(peanuts.id)?.rejected[0].reasons,
+    ).toEqual(["manual"]);
+    expect(reserveListing(data, peanuts, blank, now)).toBeNull();
+    const held = reserveListing(data, peanuts, blank, now, true)!;
+    const reserved = { ...data, surplus: [held] };
+    expect(collect(reserved, held, now, 100, null, "rest")).toBeNull();
+    expect(
+      collect(reserved, held, now, 100, null, "rest", true),
+    ).not.toBeNull();
+    expect(restoreRescueReservations(reserved, now).released).toBe(1);
+    expect(compatible(peanuts, { ...blank, declared: true }).manual).toBe(
+      false,
+    );
+    expect(compatible(peanuts, { ...blank, avoid: ["tfda:soy"] }).manual).toBe(
+      false,
+    );
+    expect(rescueDemo(now).partners.every((row) => row.declared)).toBe(true);
+  });
+
+  it("points out similar names without blocking the listing", () => {
+    const lunch = demo().meals[0];
+    const names = ["Rice", "炒高麗菜", "Tomato & egg"];
+    const meal = {
+      ...lunch,
+      date: "2026-12-20",
+      dishes: names.map((name) => ({ ...lunch.dishes[0], name })),
+    };
+    const data = {
+      ...empty(),
+      meals: [meal],
+      surplus: [
+        item("soup", { food: "Pumpkin soups" }),
+        item("old", { food: "Miso soup", made: stamp(-2 * 24 * 60) }),
+      ],
+    };
+    const find = (food: string) => similarDishes(data, food, now);
+    expect(find("Steamed rice").lunch).toEqual(["Rice"]);
+    expect(find("高麗菜").lunch).toEqual(["炒高麗菜"]);
+    expect(find("Egg and tomato").lunch).toEqual(["Tomato & egg"]);
+    expect(find("Pumpkin soup").listed).toEqual(["Pumpkin soups"]);
+    for (const food of ["Licorice", "菜", "Braised tofu", "", "&"])
+      expect(find(food)).toEqual({ lunch: [], listed: [] });
+    expect(
+      similarDishes(data, "蒸白飯", now, undefined, (name) =>
+        name === "Rice" ? [name, "白飯"] : [name],
+      ).lunch,
+    ).toEqual(["Rice"]);
+    expect(
+      similarDishes(data, "Pumpkin soup", now, data.surplus[0]).listed,
+    ).toEqual([]);
+    expect(
+      listingIssues(data, item("new", { food: "Steamed rice" }), now),
     ).toBeNull();
   });
 });

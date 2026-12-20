@@ -218,3 +218,12 @@
     padding-inline: 0.55rem;
   }
 }
+
+.rescue-similar:empty {
+  display: none;
+}
+.rescue-similar {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+}
