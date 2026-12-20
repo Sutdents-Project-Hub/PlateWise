@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { Dining } from "./Dining";
 import { Pantry } from "./home/Pantry";
 import { Progress } from "./home/Progress";
-import { HomeReminders, Shopping } from "./home/Shopping";
+import { Shopping } from "./home/Shopping";
 import { WasteHistory, WasteLog } from "./home/WasteLog";
 import type { View } from "./ui";
 import "./home/home.css";
@@ -80,7 +80,6 @@ export function Home(props: View) {
             <Shopping {...props} />
           ) : (
             <>
-              <HomeReminders t={t} data={props.data} dining />
               <Dining {...props} />
             </>
           )}

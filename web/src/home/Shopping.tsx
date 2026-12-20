@@ -10,35 +10,21 @@ import {
 import { local, num, weight, type View } from "../ui";
 import { foodInfo } from "./foods";
 
-export function HomeReminders({
-  t,
-  data,
-  dining = false,
-}: Pick<View, "t" | "data"> & { dining?: boolean }) {
+function HomeReminders({ t, data }: Pick<View, "t" | "data">) {
   const rows = portionReminders(data.waste, day()).filter(
-    ({ cause, reduce }) =>
-      dining ? cause === "dining" : cause === "cooked" && reduce > 0,
+    ({ reduce }) => reduce > 0,
   );
   if (!rows.length) return null;
   return (
     <section className="card space-y-3">
-      <h2>
-        {dining
-          ? t("下次點餐", "Next order")
-          : t("下次煮多少？", "How much to cook next time")}
-      </h2>
+      <h2>{t("下次煮多少？", "How much to cook next time")}</h2>
       {rows.map(({ food, days, grams, reduce }) => (
         <p className="soft" key={food}>
           <b>{local(food, t)}</b> ·{" "}
-          {dining
-            ? t(
-                `${days} 天共剩下 ${weight(grams)}，下次試試小份或分食。`,
-                `${weight(grams)} left across ${days} logged days. Try a smaller order or share next time.`,
-              )
-            : t(
-                `${days} 天共剩下 ${weight(grams)}，相似的一餐可試少煮 ${weight(reduce)}（平均每天剩食的一半，向下取整）。`,
-                `${weight(grams)} left across ${days} logged days. For a similar meal, try cooking ${weight(reduce)} less (half the daily average, rounded down).`,
-              )}
+          {t(
+            `${days} 天共剩下 ${weight(grams)}，相似的一餐可試少煮 ${weight(reduce)}（平均每天剩食的一半，向下取整）。`,
+            `${weight(grams)} left across ${days} logged days. For a similar meal, try cooking ${weight(reduce)} less (half the daily average, rounded down).`,
+          )}
         </p>
       ))}
     </section>
@@ -297,8 +283,8 @@ export function Shopping({ t, data, save }: View) {
           <summary>{t("計算方式", "How this is calculated")}</summary>
           <p className="text-sm my-2">
             {t(
-              `規則式建議採用前 ${purchaseWeeks} 個完整週，至少要有 ${minPurchaseWeeks} 週採買。同種食物至少記下 ${minCauseDays} 天沒煮就丟才扣減。以採買週平均為基準，按人數及在家用餐餐數調整，最多增減 25%。平常餐數為零時，倍率用 1。最後扣除未過期的整批庫存。`,
-              `This rule uses the previous ${purchaseWeeks} complete weeks and needs purchases in at least ${minPurchaseWeeks} of them. Unused food is deducted after ${minCauseDays} logged dates for that food. The usual purchase average is scaled by people and home meals, with changes limited to 25%. With zero usual meals, the scale is 1. Eligible stock is counted by whole batches.`,
+              `規則式建議採用前 ${purchaseWeeks} 個完整週，至少要有 ${minPurchaseWeeks} 週採買。同種食物至少記下 ${minCauseDays} 天沒煮就丟才扣減。平均以有紀錄以來的完整週數計算，最多四週，未採買的完整週也計入。最早紀錄落在週中時，從下一個週一開始。以這個平均為基準，按人數及在家用餐餐數調整，最多增減 25%。平常餐數為零時，倍率用 1。最後扣除未過期的剩餘庫存。`,
+              `This rule uses the previous ${purchaseWeeks} complete weeks and needs purchases in at least ${minPurchaseWeeks} of them. Unused food is deducted after ${minCauseDays} logged dates for that food. Divide by the complete weeks since the first purchase or waste entry, up to four weeks, including weeks with no purchases. If the first entry is midweek, start the following Monday. That average is scaled by people and home meals, with changes limited to 25%. With zero usual meals, the scale is 1. Subtract the remaining grams of eligible stock.`,
             )}
           </p>
           <p className="text-sm my-2">
@@ -316,8 +302,8 @@ export function Shopping({ t, data, save }: View) {
                     "0 meals at home next week → buy 0 g.",
                   )
                 : t(
-                    `${row.records} 筆採買、分布在 ${row.weeks} 週。週平均 ${num(row.average, 4)} 克扣 ${num(row.deduction, 4)} 克（${row.unusedDays} 天共記下 ${num(row.unused)} 克未使用），乘 ${num(row.scale, 4)}。限幅後 ${num(row.adjusted, 4)} 克，扣庫存 ${num(row.atHome)} 克，取非負值 ${num(row.needed, 4)} 克，再取整為 ${num(row.buy)} 克。`,
-                    `${row.records} purchases across ${row.weeks} weeks. Start with ${num(row.average, 4)} g/week, subtract ${num(row.deduction, 4)} g (${num(row.unused)} g unused across ${row.unusedDays} days), then multiply by ${num(row.scale, 4)}. After the cap, ${num(row.adjusted, 4)} g minus ${num(row.atHome)} g in stock gives ${num(row.needed, 4)} g after flooring at zero, rounded to ${num(row.buy)} g.`,
+                    `${row.records} 筆採買、分布在 ${row.weeks} 週。完整 ${row.elapsedWeeks} 週平均 ${num(row.average, 4)} 克扣 ${num(row.deduction, 4)} 克（${row.unusedDays} 天共記下 ${num(row.unused)} 克未使用），乘 ${num(row.scale, 4)}。限幅後 ${num(row.adjusted, 4)} 克，扣庫存 ${num(row.atHome)} 克，取非負值 ${num(row.needed, 4)} 克，再取整為 ${num(row.buy)} 克。`,
+                    `${row.records} purchases across ${row.weeks} buying weeks. Across ${row.elapsedWeeks} complete weeks, start with ${num(row.average, 4)} g/week, subtract ${num(row.deduction, 4)} g (${num(row.unused)} g unused across ${row.unusedDays} days), then multiply by ${num(row.scale, 4)}. After the cap, ${num(row.adjusted, 4)} g minus ${num(row.atHome)} g in stock gives ${num(row.needed, 4)} g after flooring at zero, rounded to ${num(row.buy)} g.`,
                   )}
             </p>
           ))}
