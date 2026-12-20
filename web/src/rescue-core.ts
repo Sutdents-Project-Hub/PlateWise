@@ -372,6 +372,7 @@ export function rescueDemo(
     grams: 2600,
     storage: "hot",
     allergens: [],
+    declared: true,
     made: stamp(-35),
     useBy: stamp(90),
     checks: confirmed,

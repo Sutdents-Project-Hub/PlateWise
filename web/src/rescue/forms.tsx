@@ -207,6 +207,7 @@ export function ListingForm({
         grams: mass,
         storage,
         allergens,
+        declared: true,
         made: new Date(made).toISOString(),
         useBy: new Date(useBy).toISOString(),
         checks,

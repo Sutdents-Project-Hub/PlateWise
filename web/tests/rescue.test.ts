@@ -46,6 +46,7 @@ const item = (id: string, fields: Partial<Surplus> = {}): Surplus => ({
   grams: 100,
   storage: "hot",
   allergens: [],
+  declared: true,
   made: stamp(-30),
   useBy: stamp(60),
   checks: confirmed,

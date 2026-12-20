@@ -15,7 +15,9 @@ const text = z.string().trim().min(1).max(60);
 const count = z.int().min(1).max(50000);
 const grams = z.int().min(0).max(100000000);
 const factor = z.number().min(0).max(100000).nullable();
-const date = z.iso.date().refine((s) => s <= day());
+// Forms cap dates at today. Stored records allow one extra day so that a
+// backup made in Taiwan still opens in a time zone that is behind it.
+const date = z.iso.date().refine((s) => s <= day(1));
 const dish = z.object({
   name: text,
   prepared: grams.min(1),
@@ -91,6 +93,8 @@ const surplus = z
     grams: grams.min(1),
     storage: z.enum(storages),
     allergens: z.array(text).max(20),
+    // Staff confirmed the allergen list, including an empty one.
+    declared: z.boolean().default(false),
     made: stamp,
     useBy: stamp,
     checks: z.object({

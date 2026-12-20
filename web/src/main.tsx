@@ -377,7 +377,7 @@ function App() {
               onClick={() =>
                 download(
                   mode + "-platewise.json",
-                  JSON.stringify({ version: 1, mode, data }),
+                  JSON.stringify({ version: 2, mode, data }),
                 )
               }
             >
@@ -417,7 +417,7 @@ function App() {
                     if (file.size > 7000000) throw Error();
                     const backup = JSON.parse(await file.text());
                     if (
-                      backup.version !== 1 ||
+                      ![1, 2].includes(backup.version) ||
                       backup.mode !== mode ||
                       !save(space.parse(backup.data))
                     )

@@ -69,7 +69,7 @@ test("Accept bundled demo data and reject inconsistent surplus", () => {
       waste: [
         {
           id: "w",
-          date: day(1),
+          date: day(2),
           food: "a",
           grams: 1,
           cause: "unused",

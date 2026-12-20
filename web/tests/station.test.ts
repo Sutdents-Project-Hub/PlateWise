@@ -119,6 +119,7 @@ it("keeps combined Rescue commitments covered", () => {
     grams,
     storage: "hot",
     allergens: [],
+    declared: true,
     made: "2026-01-01T00:00:00Z",
     useBy: "2026-01-01T01:00:00Z",
     checks: {
