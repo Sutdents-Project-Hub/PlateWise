@@ -23,20 +23,27 @@ const key = (demo: boolean) =>
   "platewise.station.v1." + (demo ? "demo" : "live");
 export const receiptKey = (demo: boolean) =>
   "platewise-station-" + (demo ? "demo" : "live");
+// Adding food leaves a short "unsaved" note. Other tabs wait this long before
+// offering it for review, or they would end a weighing that is going well.
+export const SETTLE = 4500;
+export const settling = (note: Note, now = Date.now()) =>
+  note.reason === "unsaved" && now - note.at < SETTLE;
 const listeners = new Set<(demo: boolean, reset: boolean) => void>();
 const fallback = new Map<boolean, Record<string, Note>>();
 
 function load(demo: boolean) {
   const notes: Record<string, Note> = {};
-  try {
-    const raw = JSON.parse(localStorage.getItem(key(demo)) ?? "{}");
-    for (const value of Object.values(raw)) {
-      const result = schema.safeParse(value);
-      if (result.success) notes[noteId(result.data)] = result.data;
+  // A full localStorage leaves the notes in this tab's sessionStorage.
+  for (const area of [() => localStorage, () => sessionStorage])
+    try {
+      const raw = JSON.parse(area().getItem(key(demo)) ?? "{}");
+      for (const value of Object.values(raw)) {
+        const result = schema.safeParse(value);
+        if (result.success) notes[noteId(result.data)] = result.data;
+      }
+    } catch {
+      /* Missing or damaged storage. */
     }
-  } catch {
-    /* Missing or damaged storage. */
-  }
   return { ...notes, ...fallback.get(demo) };
 }
 export const readNotes = (demo: boolean) => Object.values(load(demo));
@@ -46,8 +53,14 @@ function publish(demo: boolean, notes: Record<string, Note>, reset = false) {
       localStorage.setItem(key(demo), JSON.stringify(notes));
     else localStorage.removeItem(key(demo));
     fallback.delete(demo);
+    sessionStorage.removeItem(key(demo));
   } catch {
     fallback.set(demo, notes);
+    try {
+      sessionStorage.setItem(key(demo), JSON.stringify(notes));
+    } catch {
+      /* Keep in memory. */
+    }
   }
   listeners.forEach((fn) => fn(demo, reset));
 }

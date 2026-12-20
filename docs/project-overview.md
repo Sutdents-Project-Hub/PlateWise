@@ -22,10 +22,13 @@ Run the [web checks](../web/README.md). In a fresh local workspace enter 50 dine
 - Moving between pages with the back button, closing a sheet with it, opening a page from its link and switching between demo and live data.
 - Updating. With an older build open, a new build shows a notice, and Update loads it on the same page. It then opens offline.
 - Partial collection and a same-day correction keep the total weight. Deleting household waste returns it to the purchase it came from.
+- A simulated serial port at 10 readings and 1 reading per second: taring, finishing, silence, lifting the container, switching dish, leaving the page and a second tab open on the same lunch.
 - Layout without sideways scrolling at 320, 360, 390 and 1,280 pixels, in both languages with every section open.
+
+The main pages, simulated weighing, sheets, mode switching and layout also passed in WebKit, the engine behind Safari, on a computer.
 
 Automated tests cover calculations, matching, storage rules, scale parsing and detection. See [model validation](../web/research/README.md) for held-out experiments.
 
 ### Not verified
 
-Physical scales, a real camera in a cafeteria, WebGPU hardware, Safari, Firefox, physical phones, screen readers, printing, several people editing at once, installing on a phone and updating an installed copy, real surplus handovers and any school impact.
+Physical scales, a real camera in a cafeteria, WebGPU hardware, Safari itself, Firefox, physical phones, screen readers, printing, several people editing at once, installing on a phone and updating an installed copy, real surplus handovers and any school impact.

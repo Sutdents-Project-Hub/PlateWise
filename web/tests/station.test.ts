@@ -1,6 +1,13 @@
 import { expect, it, vi } from "vitest";
 import { demo, space, type Reading } from "../src/core";
-import { BAD_LINES, decoder, detector, parseLine } from "../src/station/scale";
+import { settling } from "../src/station/notes";
+import {
+  BAD_LINES,
+  decoder,
+  detector,
+  parseLine,
+  steady,
+} from "../src/station/scale";
 import {
   apply,
   confirmed,
@@ -301,6 +308,12 @@ it("clears demo warnings and receipts without touching live notes", async () => 
     });
     writeNote(true, note);
     expect(readNotes(true)).toEqual([note]);
+    // A reload loses memory but still finds the warning.
+    vi.resetModules();
+    const fresh = await import("../src/station/notes");
+    expect(fresh.readNotes(true)).toEqual([note]);
+    fresh.clearNotes(true);
+    expect(fresh.readNotes(true)).toEqual([]);
     clearNotes(true);
   } finally {
     vi.unstubAllGlobals();
@@ -375,4 +388,36 @@ it("conserves weight on seeded noisy traces with additions, removals, swaps, bad
       }
     }
   }
+});
+
+it("only waits on other tabs' fresh unsaved weight", () => {
+  const note = { meal: "m", dish: "d", kind: "plate", at: 1000 } as const;
+  expect(settling({ ...note, reason: "unsaved" }, 5000)).toBe(true);
+  expect(settling({ ...note, reason: "unsaved" }, 5500)).toBe(false);
+  expect(settling({ ...note, reason: "link" }, 1001)).toBe(false);
+});
+it("takes a tare only from readings that hold still", () => {
+  const still = steady();
+  const push = (grams: number, at: number) =>
+    still.push({ grams, stable: true }, at);
+  expect([push(0, 0), push(400, 1000), push(400, 2000)]).toEqual([
+    null,
+    null,
+    null,
+  ]);
+  expect(push(400, 3000)).toBe(400);
+  still.clear();
+  expect(push(400, 4000)).toBeNull();
+});
+it("is unsure after silence or a lift, and sure again once steady", () => {
+  const bin = detector(400);
+  const push = (grams: number, at: number) =>
+    bin.push({ grams, stable: true }, at);
+  push(400, 500);
+  expect(bin.view().unsure(3000)).toBe(false);
+  expect(bin.view().unsure(3600)).toBe(true);
+  push(100, 700);
+  expect(bin.view().unsure(800)).toBe(true);
+  for (const at of [900, 1500, 2200]) push(400, at);
+  expect(bin.view().unsure(2300)).toBe(false);
 });

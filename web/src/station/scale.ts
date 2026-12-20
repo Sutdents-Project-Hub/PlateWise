@@ -40,6 +40,35 @@ export function decoder(fallback: Unit = "") {
   };
 }
 
+// Reports the lowest of at least three readings that hold still for 1.2 s.
+// Keeps a contiguous stable suffix, with enough points for slow scales.
+export function steady(division = 1) {
+  let samples: { grams: number; at: number }[] = [];
+  return {
+    clear: () => void (samples = []),
+    push({ grams, stable }: Sample, now: number): number | null {
+      if (!stable) {
+        samples = [];
+        return null;
+      }
+      samples.push({ grams, at: now });
+      while (samples.length > 3 && now - samples[1].at >= 1200) samples.shift();
+      let low = grams,
+        high = grams;
+      for (let i = samples.length - 2; i >= 0; i--) {
+        const g = samples[i].grams;
+        if (Math.max(high, g) - Math.min(low, g) > Math.max(2, division)) {
+          samples = samples.slice(i + 1);
+          break;
+        }
+        low = Math.min(low, g);
+        high = Math.max(high, g);
+      }
+      return samples.length < 3 || now - samples[0].at < 1200 ? null : low;
+    },
+  };
+}
+
 export type Step = {
   add: number[];
   event?: "dropped" | "moved" | "removed" | "lines";
@@ -55,7 +84,7 @@ export function detector(tare = 0, division = 1, started = 0) {
     stopped = false;
   let suspect: number | null = null,
     below: number | null = null;
-  let samples: { grams: number; at: number }[] = [];
+  const still = steady(division);
   function stop(event: NonNullable<Step["event"]>): Step {
     stopped = true;
     return { add: [], event };
@@ -64,7 +93,7 @@ export function detector(tare = 0, division = 1, started = 0) {
     if (stopped) return { add: [] };
     if (now - last > 3000) {
       suspect ??= last + 3000;
-      samples = [];
+      still.clear();
       below = null;
     }
     if (suspect !== null && now - suspect >= 10000) return stop("moved");
@@ -80,25 +109,8 @@ export function detector(tare = 0, division = 1, started = 0) {
       if (now - below >= 1200) return stop("removed");
     } else below = null;
     if (level - grams >= threshold) suspect ??= now;
-    if (!stable) {
-      samples = [];
-      return step;
-    }
-    // Keep a contiguous stable suffix. Retain enough points for slow scales.
-    samples.push({ grams, at: now });
-    while (samples.length > 3 && now - samples[1].at >= 1200) samples.shift();
-    let low = grams,
-      high = grams;
-    for (let i = samples.length - 2; i >= 0; i--) {
-      const g = samples[i].grams;
-      if (Math.max(high, g) - Math.min(low, g) > Math.max(2, division)) {
-        samples = samples.slice(i + 1);
-        break;
-      }
-      low = Math.min(low, g);
-      high = Math.max(high, g);
-    }
-    if (samples.length < 3 || now - samples[0].at < 1200) return step;
+    const low = still.push({ grams, stable }, now);
+    if (low === null) return step;
     const delta = low - level;
     if (delta < -tolerance) return stop("dropped");
     if (suspect !== null && delta > tolerance) return stop("moved");
@@ -113,13 +125,15 @@ export function detector(tare = 0, division = 1, started = 0) {
     skip(now: number): Step {
       const step = tick(now);
       if (stopped) return step;
-      samples = [];
+      still.clear();
       return ++bad >= BAD_LINES ? stop("lines") : step;
     },
     view: () => ({
       level,
       stopped,
       unrecorded: (grams: number) => Math.abs(grams - level) > tolerance,
+      // Something may have changed while the scale was silent or lifted.
+      unsure: (now: number) => suspect !== null || now - last > 3000,
     }),
   };
 }

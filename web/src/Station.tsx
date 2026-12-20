@@ -13,6 +13,7 @@ import {
   available,
   detector,
   listen,
+  steady,
   type Unit,
   type Input,
   type Step,
@@ -25,6 +26,8 @@ import {
   readNotes,
   receiptKey,
   removeNote,
+  SETTLE,
+  settling,
   subscribe,
   writeNote,
   type Note,
@@ -169,6 +172,7 @@ function Session({
   } | null>(null);
   const [division, setDivision] = useState(1);
   const pending = useRef<Note | null>(null);
+  const mine = useRef(0);
   const [skipped, skip] = useState(0);
   const [booked, book] = useState(0);
   const waitingSince = useRef<number | null>(null);
@@ -188,11 +192,19 @@ function Session({
   const [armed, arm] = useState(false);
   const [assisted, assist] = useState(false);
   const detect = useRef<ReturnType<typeof detector> | null>(null);
+  // Tare and Finish both wait for a fresh, still reading.
+  const [waiting, wait] = useState<"tare" | "finish" | null>(null);
+  const hold = useRef<{
+    goal: "tare" | "finish";
+    since: number;
+    still: ReturnType<typeof steady>;
+  } | null>(null);
   const handler = useRef<{
     receive: (sample: Input, now: number) => void;
     unreadable: (line: string, needsUnit: boolean) => void;
     lost: () => void;
     tick: (now: number) => void;
+    leave: () => void;
   }>(null!);
   const lastSample = useRef(-Infinity);
   const [stable, settled] = useState(false);
@@ -220,6 +232,8 @@ function Session({
   const menu = meal.dishes.map((d) => d.name);
   function reset() {
     detect.current = null;
+    hold.current = null;
+    wait(null);
     waitingSince.current = null;
     markOverdue(false);
     track(new Set());
@@ -243,9 +257,33 @@ function Session({
     if (
       note?.at !== pending.current?.at ||
       note?.reason !== pending.current?.reason
-    )
+    ) {
       reset();
+      say(
+        t(
+          "已在另一個分頁處理，這裡停止記錄。請重新歸零。",
+          "Handled in another tab, so recording stopped here. Tare again.",
+        ),
+      );
+    }
   }, [notes]);
+  // Show another tab's unsaved weight once it has had time to settle.
+  const [, refresh] = useState(0);
+  useLayoutEffect(() => {
+    if (!notes.some((n) => settling(n))) return;
+    const timer = window.setTimeout(() => refresh((n) => n + 1), SETTLE);
+    return () => window.clearTimeout(timer);
+  }, [notes]);
+  // Ending without Finish: warn unless the last reading can be trusted.
+  function leave() {
+    if (
+      source === "scale" &&
+      detect.current?.view().unsure(performance.now()) &&
+      !pending.current
+    )
+      warn("link");
+    reset();
+  }
   function warn(reason: Note["reason"]) {
     const note = { ...target, reason, at: Date.now() };
     writeNote(simulated, note);
@@ -257,7 +295,7 @@ function Session({
   }
   function choose(name: string) {
     if (name !== dish) {
-      reset();
+      leave();
       pick(name);
     }
   }
@@ -302,6 +340,54 @@ function Session({
   }
   function tick(now: number) {
     if (detect.current) follow(detect.current.tick(now));
+    if (!hold.current || now - hold.current.since < 10000) return;
+    if (hold.current.goal === "finish") return halt("unsaved");
+    reset();
+    say(
+      t(
+        "秤還沒穩定，沒有歸零。請再試一次。",
+        "The scale didn’t settle, so it wasn’t tared. Try again.",
+      ),
+    );
+  }
+  function begin(empty: number, now: number) {
+    reset();
+    zero(empty);
+    show(empty);
+    if (source !== "manual")
+      detect.current = detector(empty, source === "scale" ? division : 1, now);
+    // Leave a weighing that is still settling in another tab alone.
+    const note = readNotes(simulated).find((n) => noteId(n) === noteId(target));
+    if (note && (note.at === mine.current || !settling(note)))
+      removeNote(simulated, target);
+    arm(true);
+    say(t("已歸零", "Tared"));
+  }
+  function finish() {
+    // Unrecorded weight keeps its warning instead.
+    const clean = !pending.current;
+    reset();
+    if (clean)
+      say(
+        t(
+          "已完成，可以拿走容器。",
+          "Finished. You can take the container off.",
+        ),
+      );
+  }
+  function request(goal: "tare" | "finish") {
+    if (source !== "scale")
+      return goal === "finish" ? finish() : begin(raw, clock.current);
+    if (goal === "tare") leave();
+    // No fresh reading can confirm the weight, so warn at once.
+    else if (performance.now() - lastSample.current > 3000) return halt("link");
+    say("");
+    hold.current = {
+      goal,
+      since: performance.now(),
+      still: steady(division),
+    };
+    wait(goal);
   }
   function receive(input: Input, now: number) {
     if (input.source !== source) return;
@@ -314,6 +400,8 @@ function Session({
     reject(null);
     settled(input.stable);
     show(input.grams);
+    const held = hold.current?.still.push(input, now) ?? null;
+    if (held !== null && hold.current?.goal === "tare") return begin(held, now);
     const bin = detect.current;
     if (!bin) return;
     follow(bin.push(input, now));
@@ -322,14 +410,18 @@ function Session({
     if (view.unrecorded(input.grams)) {
       waitingSince.current ??= now;
       pending.current ??= warn("unsaved");
+      mine.current = pending.current.at;
     } else if (pending.current) {
       removeNote(simulated, target, pending.current);
       pending.current = null;
       waitingSince.current = null;
       markOverdue(false);
     }
+    // Still holds the same object unless the step above stopped recording.
+    if (held !== null && hold.current?.goal === "finish") finish();
   }
   function unreadable(line: string, needsUnit: boolean) {
+    hold.current?.still.clear();
     if (detect.current) {
       skip((n) => n + 1);
       const step = detect.current.skip(performance.now());
@@ -340,8 +432,9 @@ function Session({
   }
   function lost() {
     const armed = !!detect.current;
-    disconnect();
     if (armed) warn("link");
+    detect.current = null;
+    disconnect();
     say(
       t(
         "未連線。請檢查權限、傳輸速率與連接線。",
@@ -350,18 +443,19 @@ function Session({
     );
   }
   useLayoutEffect(() => {
-    handler.current = { receive, unreadable, lost, tick };
+    handler.current = { receive, unreadable, lost, tick, leave };
   });
   useLayoutEffect(
     () => () => {
       port.current?.abort();
+      handler.current.leave();
     },
     [],
   );
   function disconnect() {
     port.current?.abort();
     connect("off");
-    reset();
+    leave();
   }
   async function start() {
     const control = new AbortController();
@@ -399,29 +493,9 @@ function Session({
       ? /^\d{1,9}$/.test(manual) && raw <= 1e8
       : source === "simulated" || stable;
   const tare = () => {
-    if (source === "scale" && performance.now() - lastSample.current > 3000) {
-      say(t("請等待新讀值", "Wait for a fresh sample"));
-      return;
-    }
-    zero(raw);
-    pending.current = null;
-    skip(0);
-    track(new Set());
-    book(0);
-    waitingSince.current = null;
-    markOverdue(false);
-    detect.current =
-      source === "manual"
-        ? null
-        : detector(
-            raw,
-            source === "scale" ? division : 1,
-            source === "scale" ? lastSample.current : clock.current,
-          );
-    removeNote(simulated, target);
-    arm(true);
-    type("");
-    say(t("已歸零", "Tared"));
+    if (source === "scale" && performance.now() - lastSample.current > 3000)
+      return say(t("請等待新讀值", "Wait for a fresh sample"));
+    request("tare");
   };
   const sources = {
     manual: t("手動", "Manual"),
@@ -438,7 +512,10 @@ function Session({
     removed: t("容器已移除", "Bin removed"),
     lines: t("連續多行無法辨識", "Several unreadable lines"),
     save: t("無法儲存", "Could not save"),
-    link: t("電子秤已斷線", "Scale disconnected"),
+    link: t(
+      "電子秤中斷，最後的重量無法確認",
+      "Scale went silent, last weight unconfirmed",
+    ),
     unsaved: t(
       "有重量還沒記錄，請等秤穩定或檢查刻度。",
       "Weight not recorded. Let the scale settle or check the division.",
@@ -455,7 +532,7 @@ function Session({
             key={k}
             onClick={() => {
               if (k !== kind) {
-                reset();
+                leave();
                 change(k);
               }
             }}
@@ -517,7 +594,7 @@ function Session({
                 <select
                   value={division}
                   onChange={(e) => {
-                    reset();
+                    leave();
                     setDivision(+e.target.value);
                   }}
                 >
@@ -600,6 +677,7 @@ function Session({
         .filter((n) => n.meal === meal.id)
         .map((n) => {
           const current = noteId(n) === noteId(target);
+          if (n.at !== mine.current && settling(n)) return null;
           if (
             current &&
             n.reason === "unsaved" &&
@@ -726,7 +804,7 @@ function Session({
             <div className="flex flex-wrap gap-2">
               <button
                 className="secondary"
-                disabled={!valid || stale}
+                disabled={!valid || stale || !!waiting}
                 onClick={tare}
               >
                 {t("歸零並開始", "Tare & start")}
@@ -734,18 +812,8 @@ function Session({
               {armed && (
                 <button
                   className="secondary"
-                  onClick={() => {
-                    // Unrecorded weight keeps its warning instead.
-                    const clean = !pending.current;
-                    reset();
-                    if (clean)
-                      say(
-                        t(
-                          "已完成，可以拿走容器。",
-                          "Finished. You can take the container off.",
-                        ),
-                      );
-                  }}
+                  disabled={waiting === "finish"}
+                  onClick={() => request("finish")}
                 >
                   {t("完成秤重", "Finish weighing")}
                 </button>
@@ -766,15 +834,20 @@ function Session({
               </div>
             )}
             <p className="text-sm">
-              {armed
+              {waiting
                 ? t(
-                    "自動記錄中。拿走容器前先按「完成秤重」。",
-                    "Recording. Press Finish weighing before you take the container off.",
+                    "確認重量中，請先不要動容器。",
+                    "Checking the weight. Leave the container still.",
                   )
-                : t(
-                    "放上空容器，歸零後開始。",
-                    "Tare an empty container to begin.",
-                  )}
+                : armed
+                  ? t(
+                      "自動記錄中。拿走容器前先按「完成秤重」。",
+                      "Recording. Press Finish weighing before you take the container off.",
+                    )
+                  : t(
+                      "放上空容器，歸零後開始。",
+                      "Tare an empty container to begin.",
+                    )}
             </p>
           </>
         )}
@@ -808,8 +881,8 @@ function Session({
       {source !== "manual" && (
         <p className="text-sm">
           {t(
-            "每次至少加 10 克且超過一格，穩定 1.2 秒才記錄。重量持續下降或斷訊超過 3 秒後重量改變會停記。換桶要重新歸零。3 秒內換成幾乎等重的食物且沒有較低讀值，秤看不出來。",
-            "Add at least 10 g and more than one division. Hold steady for 1.2 s. A sustained drop or a change after a gap over 3 s stops recording. Tare after switching bins. A nearly equal swap within 3 s can go unnoticed without a lower reading.",
+            "每次至少加 10 克且超過一格，穩定 1.2 秒才記錄。重量持續下降或斷訊超過 3 秒後重量改變會停記。換桶前先按「完成秤重」，再重新歸零。中途很快換桶可能看不出來，讀值較慢的秤更容易漏掉。",
+            "Add at least 10 g and more than one division. Hold steady for 1.2 s. A sustained drop or a change after a gap over 3 s stops recording. Press Finish weighing before you switch bins, then tare again. A quick swap can go unnoticed, more so on scales that report slowly.",
           )}
         </p>
       )}
