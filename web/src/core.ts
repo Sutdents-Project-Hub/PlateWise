@@ -128,6 +128,8 @@ const waste = z.object({
   grams: grams.min(1),
   cause: z.enum(causes),
   note: z.string().trim().max(100),
+  // The purchase this came out of, so stock and waste stay in balance.
+  batch: text.optional(),
 });
 const pantry = z
   .object({

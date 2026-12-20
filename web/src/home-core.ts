@@ -63,19 +63,8 @@ export function removePantryGrams(
   return { ...batch, left, done: left === 0 ? today : null };
 }
 
-// A waste entry taken from a purchase batch carries the batch id in its note.
-const stockMark = " | stock:";
-export const stockNote = (note: string, id: string) => note + stockMark + id;
-export const noteKind = (note: string) => note.split(stockMark)[0];
-export function noteStock(note: string) {
-  const at = note.indexOf(stockMark);
-  return at < 0 ? null : note.slice(at + stockMark.length);
-}
-
 export const discardedGrams = (waste: Waste[], id: string) =>
-  sum(
-    waste.filter((row) => noteStock(row.note) === id).map((row) => row.grams),
-  );
+  sum(waste.filter((row) => row.batch === id).map((row) => row.grams));
 
 export function addHouseholdWaste(
   data: Space,
@@ -87,9 +76,7 @@ export function addHouseholdWaste(
     ? removePantryGrams(batch, row.grams, row.date)
     : null;
   if (batchId && !remaining) return null;
-  const linked = remaining
-    ? { ...row, note: stockNote(row.note, batchId!) }
-    : row;
+  const linked = remaining ? { ...row, batch: batchId } : row;
   return {
     ...data,
     waste: [linked, ...data.waste],
@@ -166,7 +153,7 @@ export function deleteWaste(
   const row = data.waste.find((item) => item.id === id);
   if (!row) return null;
   const waste = data.waste.filter((item) => item.id !== id);
-  const batch = data.pantry.find((item) => item.id === noteStock(row.note));
+  const batch = data.pantry.find((item) => item.id === row.batch);
   if (!returnStock || !batch) return { ...data, waste };
   const left = Math.min(
     remainingGrams(batch) + row.grams,

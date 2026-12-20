@@ -5,8 +5,6 @@ import {
   addStockWaste,
   deleteWaste,
   estimatedNote,
-  noteKind,
-  noteStock,
   remainingGrams,
   setClearDay,
   stockFor,
@@ -400,7 +398,7 @@ export function WasteHistory({ t, data, save }: View) {
   const summary = useRef<HTMLElement>(null);
   if (!data.waste.length) return null;
   const owner = target
-    ? data.pantry.find((item) => item.id === noteStock(target.note))
+    ? data.pantry.find((item) => item.id === target.batch)
     : undefined;
   function remove(returnStock: boolean) {
     if (!target) return;
@@ -431,9 +429,9 @@ export function WasteHistory({ t, data, save }: View) {
               <div>
                 <p>
                   {weight(entry.grams)} ·{" "}
-                  {noteKind(entry.note) === weighedNote
+                  {entry.note === weighedNote
                     ? t("秤重", "Weighed")
-                    : noteKind(entry.note) === estimatedNote
+                    : entry.note === estimatedNote
                       ? t("估計", "Estimate")
                       : t("紀錄值", "Recorded")}
                 </p>
@@ -474,7 +472,7 @@ export function WasteHistory({ t, data, save }: View) {
                     `這筆是從庫存扣掉的。要把 ${weight(target.grams)} 放回庫存嗎？若不放回，庫存維持現狀，這些重量視為已用掉。`,
                     `This was taken out of your stock. Put ${weight(target.grams)} back? If not, stock stays as it is and the weight counts as used.`,
                   )
-                : noteStock(target.note)
+                : target.batch
                   ? t(
                       "對應的採買紀錄已刪除，庫存不會改變。",
                       "Its purchase entry is gone, so stock won’t change.",

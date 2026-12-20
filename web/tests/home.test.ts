@@ -15,7 +15,6 @@ import {
   deleteWaste,
   discardedGrams,
   editPantry,
-  noteStock,
   restorePantry,
   homeDemo,
   recentDining,
@@ -415,9 +414,7 @@ describe("household stock conservation", () => {
       left: 200,
       done: null,
     });
-    expect(
-      result.waste.map((r) => [noteStock(r.note), r.grams]).sort(),
-    ).toEqual([
+    expect(result.waste.map((r) => [r.batch ?? null, r.grams]).sort()).toEqual([
       ["early", 600],
       ["late", 100],
     ]);
@@ -430,9 +427,7 @@ describe("household stock conservation", () => {
       food: "Cabbage",
     })!;
     expect(sum(result.waste.map((r) => r.grams))).toBe(800);
-    expect(result.waste.filter((r) => noteStock(r.note) === null)).toHaveLength(
-      1,
-    );
+    expect(result.waste.filter((r) => !r.batch)).toHaveLength(1);
     expect(result.pantry[0]).toMatchObject({ left: 0, done: today });
   });
 
@@ -442,7 +437,7 @@ describe("household stock conservation", () => {
       food: "Cabbage",
     })!;
     expect(result.pantry[0].left).toBeNull();
-    expect(result.waste.every((r) => noteStock(r.note) === null)).toBe(true);
+    expect(result.waste.every((r) => !r.batch)).toBe(true);
   });
 
   it("caps a return to stock at what was not discarded", () => {
@@ -601,7 +596,7 @@ describe("household stock conservation", () => {
         } else if (op === 5 && data.waste.length) {
           const row = data.waste[random(data.waste.length)];
           const returning = random(2) === 0;
-          const owner = data.pantry.find((p) => p.id === noteStock(row.note));
+          const owner = data.pantry.find((p) => p.id === row.batch);
           const next = deleteWaste(data, row.id, returning)!;
           if (owner) {
             const nowLeft = remainingGrams(
