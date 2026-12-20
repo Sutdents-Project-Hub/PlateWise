@@ -9,7 +9,7 @@ Reset the demo data before each take (Data settings → Reset demo data).
 | 0–15 | Overview | One lunch, two bins. Food left in the tray and food left on plates need different fixes. Weigh both to know which. |
 | 15–45 | Weighing station | Choose Simulated, tare, add 120 g and 50 g. Two readings appear without typing. Apply them to the lunch. Say that a USB scale uses the same path and has not been tested on hardware. |
 | 45–75 | Overview | Read the weekly finding. Open **Plan a 10-lunch trial** and show the chance of detecting a real change. Then open the finished simulated trial and its interval. |
-| 75–110 | Forecast | Change the cost of running short from 4× to 9× and watch the suggestion and risk move. Explain why a shortage hides demand. |
+| 75–110 | Forecast | Show the estimated attendance and its range. Tick School event and watch it change. Change the cost of running short from 4× to 9× and watch the suggestion and risk move. Explain why a shortage hides demand. |
 | 110–135 | Rescue | Open the suggested partner for sweet potato rice. Show why another partner was ruled out, then reserve. |
 | 135–150 | Household | Log part of a purchase as used. Show the dining reminder for a chosen branch. |
 | 150–175 | Lab | Show the photo error table, including the weak middle range, and the Swedish simulation. |
@@ -19,7 +19,7 @@ Reset the demo data before each take (Data settings → Reset demo data).
 
 | Claim | Evidence | Do not say |
 | --- | --- | --- |
-| The preparation rule left 1.6 fewer portions per site-day than a percentage retuned daily, at equal shortfall (95% interval 0.8 to 2.6) | Simulation on 10,136 Swedish site-days at 34 sites. The comparison was added after seeing earlier results. | PlateWise cut waste at a school |
+| The attendance estimate and buffer left 4.8 fewer portions per site-day than the last count plus a percentage retuned daily, at equal shortfall (95% interval 2.1 to 8.7) | Simulation on 10,136 Swedish site-days at 34 sites, averaging 103 diners. Gains are uneven, with a median of 1.2 portions per site and 3.1 on average without the most influential site. The comparison was chosen after seeing earlier results. | PlateWise cut waste at a school, or predicts attendance much better than the last count |
 | Leftover share from two photos has a mean error of 9.4 points, down from 19.4 with color features | 514 Indonesian photo pairs, whole dishes held out | It works on Taiwanese trays, or replaces a scale |
 | A trial without a real change is judged lower about 2.5% of the time | Our simulation with independent lunches and one menu | Trial results prove cause |
 | Rescue applies every hard limit before ranking | Automated tests, including comparison with exhaustive search | The app guarantees food safety |

@@ -23,7 +23,7 @@ The first visit opens in English with simulated meals. The language button switc
 | Lunch log | Record diners, prepared food, unserved food and plate waste in grams. Tick **weighed later** to keep a lunch out of results until its waste is on the scale. |
 | Weighing station | Choose **Simulated**, tare, then add 120 g and 50 g. Each steady increase is logged once. Apply the totals to the lunch. A USB scale and camera assist are optional. |
 | Feedback station | Collect anonymous votes on one device. Repeat votes are possible. |
-| Forecast | Choose dishes and how costly running short would be. Compare the suggested preparation with the usual amount and its shortage risk. |
+| Forecast | Start from the estimated attendance or type your own count. Choose dishes and how costly running short would be. Compare the suggested preparation with the usual amount and its shortage risk. |
 | Rescue | Match unserved food with nearby partners by time, storage, allergens and daily capacity. Reserve, hand over and correct the collected weight. Nothing is sent automatically. |
 | Household | Log waste at home, use up a purchase in parts and get a shopping amount based on recent weeks. Dining out shows the last leftovers for a chosen restaurant branch. No location tracking. |
 | Lab | Compare two photos of one dish, replay a Finnish school day, inspect the Swedish preparation simulation and search Taiwanese menus. |

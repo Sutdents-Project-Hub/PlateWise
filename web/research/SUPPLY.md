@@ -121,6 +121,7 @@ Limits of this result:
 
 - Gains are uneven. Matching each site separately, 31 of 33 comparable sites favored the app with a median of −1.2 portions. Leaving out the single most influential site (539 diners on average) reduces the pooled difference to −3.1.
 - On attendance error alone, the selector beat the previous count at only 13 of 34 sites. The mean difference of −0.73 diners has a 95% site interval of −1.85 to +0.02. Treat the point forecast as about as good as the last count. Most of the benefit comes from using recent counts and from the buffer.
+- The advantage disappears when shortages must be very rare. Below about 2 portions short per site-day, the lag ridge and the buffered last 20 left less surplus than the app.
 - Swedish counts carry no event labels, so the event option is untested here. Finland has one site and 20 days and was not used.
 - Matched differences describe the test period. They cannot show measured waste reduction.
 
