@@ -747,6 +747,7 @@ function Totals({ meal, data, save, t, simulated }: View & { meal: Meal }) {
               return;
             }
             if (
+              d[kind] !== amount &&
               !window.confirm(
                 meal.date +
                   " · " +
