@@ -424,7 +424,8 @@ export function Trial(props: View) {
       <section key={current.id} className="card reviewTrial">
         <div className="row flex-wrap">
           <h2>
-            {t("試行", "Trial")} · {trialTitle(current, t)}
+            {t("試行", "Trial")}
+            {list.length < 2 && " · " + trialTitle(current, t)}
           </h2>
           <span className="tag">
             {count} / {current.lunches} {t("餐", "lunches")}
@@ -570,7 +571,7 @@ export function Trial(props: View) {
             </details>
           </>
         )}
-        <small>
+        <small className="block">
           {t("期間未標示措施的午餐", "Untagged lunches during the trial")} ·{" "}
           {unmarked}
         </small>
