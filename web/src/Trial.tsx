@@ -359,6 +359,7 @@ export function Trial(props: View) {
                   event: false,
                   short: false,
                   weather: null,
+                  pending: false,
                   votes: votes(),
                   dishes: [{ ...freshDish(), name: current.dish ?? "" }],
                 })

@@ -60,7 +60,9 @@ function predict(rows: Row[], target: Context, input: Input) {
   return Math.max(0, base + slope * (x - center));
 }
 export function forecast(meals: Meal[], dish: string, target: Context) {
-  const history = ordered(meals.filter((m) => m.date < target.date))
+  const history = ordered(
+    meals.filter((m) => !m.pending && m.date < target.date),
+  )
     .flatMap((m) => {
       const d = m.dishes.find((d) => key(d.name) === key(dish));
       return d

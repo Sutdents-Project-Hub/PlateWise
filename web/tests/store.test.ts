@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { day, demo, space } from "../src/core";
+import { day, demo, space, weighed } from "../src/core";
+import { forecast } from "../src/forecast";
 import { homeDemo } from "../src/home-core";
 import { rescueDemo } from "../src/rescue-core";
 import { reviewDemo } from "../src/review/findings";
@@ -119,4 +120,15 @@ test("Reject a waste-free day that also has waste, and a trial backdated after i
   };
   expect(ok({ trials: [trial] })).toBe(true);
   expect(ok({ trials: [{ ...trial, start: day(-1) }] })).toBe(false);
+});
+test("Keep lunches that still need weighing out of forecasts", () => {
+  const { meals } = demo();
+  const target = { date: day(1), people: 100, event: false };
+  const waiting = { ...meals[0], pending: true };
+  const rows = [waiting, ...meals.slice(1)];
+  expect(weighed(rows)).toEqual(meals.slice(1));
+  const name = meals[0].dishes[0].name;
+  expect(forecast(rows, name, target)).toEqual(
+    forecast(meals.slice(1), name, target),
+  );
 });

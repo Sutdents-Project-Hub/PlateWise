@@ -27,7 +27,15 @@ const buy = (
   grams: number,
   done: string | null = bought,
   useBy: string | null = null,
-): Pantry => ({ id: bought, food: "Cabbage", bought, grams, done, useBy });
+): Pantry => ({
+  id: bought,
+  food: "Cabbage",
+  bought,
+  grams,
+  left: null,
+  done,
+  useBy,
+});
 const waste = (date: string, cause: Cause, grams: number): Waste => ({
   id: date + cause,
   date,

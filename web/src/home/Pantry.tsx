@@ -199,6 +199,7 @@ export function Pantry(props: View) {
                   id: action.item?.id ?? crypto.randomUUID(),
                   food: foodInfo(name)?.food ?? name,
                   grams,
+                  left: null,
                   bought,
                   useBy,
                   done: action.item?.done ?? null,

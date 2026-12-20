@@ -51,6 +51,8 @@ const meal = z.object({
   short: z.boolean(),
   action: z.string().trim().max(100),
   votes: z.record(z.enum(reasons), z.int().min(0).max(100000)),
+  // Waste has not been weighed yet. Its zero weights are placeholders.
+  pending: z.boolean().default(false),
   // Observed weather for the service day. null means not recorded, never zero.
   weather: z
     .object({
@@ -125,14 +127,18 @@ const waste = z.object({
   cause: z.enum(causes),
   note: z.string().trim().max(100),
 });
-const pantry = z.object({
-  id: text,
-  food: text,
-  grams: grams.min(1),
-  bought: date,
-  useBy: z.iso.date().nullable(),
-  done: z.iso.date().nullable(),
-});
+const pantry = z
+  .object({
+    id: text,
+    food: text,
+    grams: grams.min(1),
+    // Grams still at home. null means the whole purchase. Grams keep the history.
+    left: grams.nullable().default(null),
+    bought: date,
+    useBy: z.iso.date().nullable(),
+    done: z.iso.date().nullable(),
+  })
+  .refine((p) => p.left === null || p.left <= p.grams);
 // One weighing at the tray return or serving line.
 const reading = z.object({
   id: text,
@@ -260,6 +266,8 @@ export const empty = (): Space => ({
 export function ordered<T extends { date: string }>(rows: T[]) {
   return [...rows].sort((a, b) => b.date.localeCompare(a.date));
 }
+// Analysis uses only lunches whose waste was weighed.
+export const weighed = (meals: Meal[]) => meals.filter((m) => !m.pending);
 export function totals(meals: Meal[]) {
   const all = meals.flatMap((m) => m.dishes);
   const unserved = sum(all.map((d) => d.unserved)),
@@ -367,6 +375,7 @@ export function demo(): Space {
       event,
       short: false,
       action: i < 7 ? "Portion options" : "",
+      pending: false,
       weather: { high: 21 + ((i * 7) % 12), rain: i % 4 ? 0 : 6 + (i % 5) },
       votes: {
         portion: 8 + (i % 6),

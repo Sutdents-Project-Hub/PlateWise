@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Camera, Check, ChevronRight, Plus, Scale, Trash2 } from "lucide-react";
 import {
   day,
+  key,
   freshDish,
   reasons,
   sum,
@@ -16,6 +17,9 @@ import {
 import { classify, fingerprint } from "./photo";
 import { validListingTotals } from "./rescue-core";
 import { Modal, Empty, num, weight, local, why, type View } from "./ui";
+
+// Blank, not zero. Staff must type 0 to record a dish without waste.
+const blankDish = (): Dish => ({ ...freshDish(), unserved: NaN, plate: NaN });
 
 export function MealForm({
   t,
@@ -33,12 +37,17 @@ export function MealForm({
         short: false,
         event: false,
         action: "",
-        dishes: [freshDish()],
+        dishes: [blankDish()],
         votes: votes(),
         weather: null,
+        pending: false,
       },
   );
   const [error, err] = useState("");
+  // Saved dish name behind each row, so that weighings follow a rename.
+  const [origin, track] = useState<(string | null)[]>(
+    () => initial?.dishes.map((d) => d.name) ?? [null],
+  );
   const [sky, setSky] = useState({
     high: String(initial?.weather?.high ?? ""),
     rain: String(initial?.weather?.rain ?? ""),
@@ -62,6 +71,11 @@ export function MealForm({
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          const dishes = m.dishes.map((d) =>
+            m.pending
+              ? { ...d, unserved: d.unserved || 0, plate: d.plate || 0 }
+              : d,
+          );
           if (data.meals.some((a) => a.date === m.date && a.id !== m.id))
             return err(
               t(
@@ -69,7 +83,7 @@ export function MealForm({
                 "Lunch already exists. Edit it from the log.",
               ),
             );
-          if (!validMenu(m.dishes) || m.dishes.some((d) => !d.name.trim()))
+          if (!validMenu(dishes) || m.dishes.some((d) => !d.name.trim()))
             return err(
               t(
                 "菜名不可空白或重複，兩種剩食合計不可超過備餐量。",
@@ -83,10 +97,23 @@ export function MealForm({
                 "Enter both temperature and rain, or leave both blank.",
               ),
             );
+          // Weighings point to dish names. Follow a rename, refuse a removal.
+          const readings = data.readings.map((r) => {
+            if (r.meal !== m.id) return r;
+            const row = origin.findIndex((o) => o && key(o) === key(r.dish));
+            return row < 0 ? null : { ...r, dish: dishes[row].name };
+          });
+          if (!readings.every((r) => r !== null))
+            return err(
+              t(
+                "移除的菜已有秤重紀錄，請先在秤重站撤銷。",
+                "A removed dish has weighings. Undo them in the weighing station first.",
+              ),
+            );
           const weather =
             sky.high === "" ? null : { high: +sky.high, rain: +sky.rain };
           const meals = [
-            { ...m, weather },
+            { ...m, dishes, weather },
             ...data.meals.filter((a) => a.id !== m.id),
           ];
           if (!validListingTotals({ meals, surplus: data.surplus }))
@@ -96,7 +123,7 @@ export function MealForm({
                 "Surplus from this lunch is already listed in Rescue. Keep the dish and enough unserved grams to cover it.",
               ),
             );
-          if (save({ ...data, meals })) close();
+          if (save({ ...data, meals, readings })) close();
           else
             err(
               t(
@@ -151,6 +178,30 @@ export function MealForm({
             </label>
           ))}
         </div>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={m.pending}
+            onChange={(e) =>
+              // Placeholder zeros turn blank so that staff type real values.
+              set({
+                ...m,
+                pending: e.target.checked,
+                dishes: e.target.checked
+                  ? m.dishes
+                  : m.dishes.map((d) => ({
+                      ...d,
+                      unserved: d.unserved || NaN,
+                      plate: d.plate || NaN,
+                    })),
+              })
+            }
+          />
+          {t(
+            "剩食稍後再秤（完成前不列入分析）",
+            "Waste will be weighed later. Leave this lunch out of results until then.",
+          )}
+        </label>
         <div className="grid grid-cols-2 gap-3 my-4">
           {(["high", "rain"] as const).map((k, i) => (
             <label key={k}>
@@ -234,16 +285,20 @@ export function MealForm({
                   type="button"
                   aria-label={t("移除此列", "Remove row") + " " + (i + 1)}
                   className="icon mt-5"
-                  onClick={() =>
-                    set({ ...m, dishes: m.dishes.filter((_, j) => i !== j) })
-                  }
+                  onClick={() => {
+                    set({ ...m, dishes: m.dishes.filter((_, j) => i !== j) });
+                    track(origin.filter((_, j) => i !== j));
+                  }}
                 >
                   <Trash2 />
                 </button>
               )}
             </div>
             <div className="grid grid-cols-3 gap-2 my-3">
-              {(["prepared", "unserved", "plate"] as const).map((k, j) => (
+              {(m.pending
+                ? (["prepared"] as const)
+                : (["prepared", "unserved", "plate"] as const)
+              ).map((k, j) => (
                 <label key={k}>
                   {
                     [
@@ -308,7 +363,10 @@ export function MealForm({
           <button
             type="button"
             className="secondary"
-            onClick={() => set({ ...m, dishes: [...m.dishes, freshDish()] })}
+            onClick={() => {
+              set({ ...m, dishes: [...m.dishes, blankDish()] });
+              track([...origin, null]);
+            }}
           >
             <Plus />
             {t("新增菜色", "Add dish")}
@@ -355,6 +413,9 @@ export function Logs({ t, data, add, save }: View) {
                 <b>
                   {m.date} · {m.people} {t("人", "diners")}
                 </b>
+                {m.pending && (
+                  <span className="tag">{t("待秤重", "Not weighed")}</span>
+                )}
                 {m.short && (
                   <span className="tag">{t("缺餐", "Shortage")}</span>
                 )}
@@ -364,10 +425,16 @@ export function Logs({ t, data, add, save }: View) {
                 {m.action && <small>{local(m.action, t)}</small>}
               </div>
               <span className="ml-auto shrink-0 text-right">
-                {weight(s.waste)}
-                <small className="block">
-                  {num(s.per)} g / {t("人", "diner")}
-                </small>
+                {m.pending ? (
+                  "…"
+                ) : (
+                  <>
+                    {weight(s.waste)}
+                    <small className="block">
+                      {num(s.per)} g / {t("人", "diner")}
+                    </small>
+                  </>
+                )}
               </span>
               <ChevronRight />
             </button>
