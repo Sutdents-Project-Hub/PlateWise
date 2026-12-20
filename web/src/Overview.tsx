@@ -1,4 +1,6 @@
-import { Trial } from "./Trial";
+import "./review/review.css";
+import { findings } from "./review/findings";
+import { Proposal, Trial } from "./Trial";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -7,26 +9,16 @@ import {
   Scale,
   UsersRound,
   ChartPie,
-  Lightbulb,
   CalendarDays,
   Sprout,
   ChevronRight,
   Utensils,
 } from "lucide-react";
-import {
-  feedback,
-  rank,
-  reasons,
-  sum,
-  suggestion,
-  totals,
-  type Meal,
-} from "./core";
+import { feedback, rank, reasons, sum, totals, type Meal } from "./core";
 import {
   Empty,
   local,
   num,
-  tips,
   weight,
   why,
   type Page,
@@ -64,7 +56,19 @@ function Trend({ list, t, edit }: { list: Meal[]; t: T; edit: View["add"] }) {
         ))}
         <div className="bars">
           {series.map(({ m, per, plate, people }, i) => {
-            const label = m.date + " · " + num(per) + " g";
+            const label =
+              m.date +
+              " · " +
+              num(per) +
+              " g · " +
+              t("餐盤", "Plate") +
+              " " +
+              num(plate / people) +
+              " g · " +
+              t("未供應", "Unserved") +
+              " " +
+              num(per - plate / people) +
+              " g";
             return (
               <button
                 key={m.id}
@@ -100,20 +104,28 @@ export function Overview({
   t,
   data,
   add,
+  save,
+  simulated,
   go,
 }: { go: (page: Page) => void } & View) {
   const [n, setN] = useState(7);
   const list = data.meals.slice(0, n),
     last = data.meals.slice(n, n * 2);
-  if (!list.length) return <Empty add={add} t={t} />;
+  const props = { t, data, add, save, simulated };
+  if (!list.length)
+    return (
+      <>
+        <Empty add={add} t={t} />
+        <Trial {...props} />
+      </>
+    );
   const a = totals(list),
     b = totals(last);
   const change =
     last.length === n && b.per ? ((a.per - b.per) / b.per) * 100 : null;
   const sorted = rank(list),
     v = feedback(list),
-    count = sum(Object.values(v)),
-    tip = suggestion(list);
+    count = sum(Object.values(v));
   return (
     <>
       <div className="row range">
@@ -134,59 +146,67 @@ export function Overview({
           ))}
         </select>
       </div>
-      <section className="hero">
-        <img src="/fields.svg" alt="" />
-        <div className="relative">
-          <h2>{t("平均每人剩食", "Average waste per diner")}</h2>
-          <div className="amount">
-            {num(a.per)} <span>g</span>
-          </div>
-          {change != null ? (
-            <div className="flex gap-2 items-center text-sm">
-              <strong
-                aria-label={
-                  change > 0
-                    ? t("增加", "Increase")
-                    : change < 0
-                      ? t("減少", "Decrease")
-                      : t("持平", "Unchanged")
-                }
-                className={change > 0 ? "up" : "down"}
-              >
-                {change > 0 ? (
-                  <ArrowUpRight />
-                ) : change < 0 ? (
-                  <ArrowDownRight />
-                ) : null}
-                {num(Math.abs(change))}%
-              </strong>
-              {t("對比前 " + n + " 餐", "vs prior " + n)}
+      <div className="duo">
+        <section className="hero reviewHero">
+          <img src="/fields.svg" alt="" />
+          <div className="relative">
+            <h2>{t("平均每人剩食", "Average waste per diner")}</h2>
+            <div className="amount">
+              {num(a.per)} <span>g</span>
             </div>
-          ) : (
-            <small>
-              {t(
-                "已記錄 " + list.length + " 餐",
-                "Based on " + list.length + " meals",
-              )}
-            </small>
-          )}
-          <div className="stats">
-            {[
-              [<Scale />, t("剩食總重", "Total waste"), weight(a.waste)],
-              [<UsersRound />, t("用餐人次", "Diners"), num(a.people)],
-              [<ChartPie />, t("剩食比例", "Waste rate"), num(a.rate) + "%"],
-            ].map(([icon, name, value]) => (
-              <div key={String(name)}>
-                <p>
-                  {icon}
-                  {name}
-                </p>
-                <b>{value}</b>
+            {change != null ? (
+              <div className="flex gap-2 items-center text-sm">
+                <strong
+                  aria-label={
+                    change > 0
+                      ? t("增加", "Increase")
+                      : change < 0
+                        ? t("減少", "Decrease")
+                        : t("持平", "Unchanged")
+                  }
+                  className={change > 0 ? "up" : "down"}
+                >
+                  {change > 0 ? (
+                    <ArrowUpRight />
+                  ) : change < 0 ? (
+                    <ArrowDownRight />
+                  ) : null}
+                  {num(Math.abs(change))}%
+                </strong>
+                {t("對比前 " + n + " 餐", "vs prior " + n)}
               </div>
-            ))}
+            ) : (
+              <small>
+                {t(
+                  "已記錄 " + list.length + " 餐",
+                  "Based on " + list.length + " meals",
+                )}
+              </small>
+            )}
+            <div className="stats">
+              {[
+                [<Scale />, t("剩食總重", "Total waste"), weight(a.waste)],
+                [<UsersRound />, t("用餐人次", "Diners"), num(a.people)],
+                [<ChartPie />, t("剩食比例", "Waste rate"), num(a.rate) + "%"],
+              ].map(([icon, name, value]) => (
+                <div key={String(name)}>
+                  <p>
+                    {icon}
+                    {name}
+                  </p>
+                  <b>{value}</b>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+        <Proposal
+          key={n + ":" + data.trials.length}
+          {...props}
+          items={findings(data.meals, n)}
+        />
+      </div>
+      <Trial key={data.trials.length} {...props} />
       <div className="duo">
         <Trend t={t} list={list} edit={add} />
         <section className="card">
@@ -245,10 +265,6 @@ export function Overview({
               </span>
             ))}
           </div>
-          <div className="hint">
-            <Lightbulb />
-            {tips(t)[tip]}
-          </div>
         </section>
         <section className="card">
           <div className="row">
@@ -258,11 +274,19 @@ export function Overview({
           <div className="grid grid-cols-2 gap-3 my-4">
             <div>
               <p>{t("浪費食材金額", "Wasted food")}</p>
-              <h2>{a.price != null ? "NT$ " + num(a.price, 0) : "—"}</h2>
+              <h2>
+                {a.price != null
+                  ? "NT$ " + num(a.price, 0)
+                  : t("缺係數", "Missing factor")}
+              </h2>
             </div>
             <div>
               <p>{t("剩食碳足跡", "Waste footprint")}</p>
-              <h2>{a.carbon != null ? num(a.carbon) + " kg CO₂e" : "—"}</h2>
+              <h2>
+                {a.carbon != null
+                  ? num(a.carbon) + " kg CO₂e"
+                  : t("缺係數", "Missing factor")}
+              </h2>
             </div>
           </div>
           <p>
@@ -277,7 +301,6 @@ export function Overview({
           </button>
         </section>
       </div>
-      <Trial meals={data.meals} t={t} />
     </>
   );
 }
