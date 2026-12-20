@@ -35,6 +35,11 @@ import { homeDemo } from "./home-core";
 import "@fontsource-variable/manrope";
 import "./style.css";
 const Research = lazy(() => import("./Research"));
+const SupplyEvidence = lazy(() =>
+  import("./supply/SupplyEvidence").then((m) => ({
+    default: m.SupplyEvidence,
+  })),
+);
 const key = (mode: string) => "platewise.v1." + mode;
 function get(k: string) {
   try {
@@ -263,7 +268,10 @@ function App() {
             home: <Home {...props} />,
             lab: (
               <Suspense fallback={<p>{t("載入中", "Loading…")}</p>}>
-                <Research t={t} />
+                <>
+                  <Research t={t} />
+                  <SupplyEvidence t={t} />
+                </>
               </Suspense>
             ),
           }[page]
