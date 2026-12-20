@@ -1,4 +1,10 @@
-import { key, type Partner, type Space, type Surplus } from "./core";
+import {
+  key,
+  type Partner,
+  type Space,
+  type Storage,
+  type Surplus,
+} from "./core";
 
 const minute = 60_000;
 const day = 1440 * minute;
@@ -25,10 +31,53 @@ export const confirmed = {
 export const safetySource =
   "https://cdn.who.int/media/docs/default-source/food-safety/five-keys-to-safer-food-poster/5keys-en.pdf";
 
+// TFDA labeling notice 1071302165, section 2. These are the mandatory
+// packaged-food categories; staff still review ingredients and cross-contact.
+export const allergenSource =
+  "https://foodlabel.fda.gov.tw/FdaFrontEndApp/Law/Edit?SystemId=2692d92b-ea65-4640-a17e-aa458a3f54bb";
+export const allergenCodes = [
+  "tfda:crustaceans",
+  "tfda:mango",
+  "tfda:peanuts",
+  "tfda:milk",
+  "tfda:eggs",
+  "tfda:tree-nuts",
+  "tfda:sesame",
+  "tfda:gluten",
+  "tfda:soy",
+  "tfda:fish",
+  "tfda:sulfites",
+] as const;
+export const isAllergenCode = (value: string) =>
+  allergenCodes.some((code) => code === value);
+export const otherPrefix = "other:";
+export const otherAllergen = (value: string) =>
+  value.startsWith(otherPrefix) ? value.slice(otherPrefix.length) : value;
+
+// Conservative app limits, measured from preparation. The Ministry of
+// Education's meal hygiene guide recommends serving hot-held food within
+// four hours and limits ambient exposure. Ambient here is for shelf-stable
+// food only. Cold limits use the short end of FoodSafety.gov leftover guidance;
+// frozen storage times there are quality guides, not safety guarantees.
+export const hotLimitSource =
+  "https://cpd.moe.gov.tw/upload/634BC4F2-119C-7ECB-9A9B-12FABDAA765E/15984916551106.pdf#page=36";
+export const coldLimitSource =
+  "https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts";
+const maxAge: Record<Storage, number> = {
+  hot: 4 * 60 * minute,
+  ambient: 2 * 60 * minute,
+  chilled: 3 * day,
+  frozen: 60 * day,
+};
+const validWindow = (item: Pick<Surplus, "made" | "useBy" | "storage">) =>
+  Date.parse(item.useBy) - Date.parse(item.made) <= maxAge[item.storage];
+
 // Taiwan is UTC+08:00 with no seasonal offset. Stored timestamps are UTC.
 export function taipeiInput(ms: number) {
   return new Date(ms + taipeiOffset).toISOString().slice(0, 16);
 }
+
+export const taipeiDay = (ms: number) => taipeiInput(ms).slice(0, 10);
 
 export function parseTaipei(input: string) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input)) return NaN;
@@ -53,6 +102,7 @@ export function listingBudget(
   data: Pick<Space, "meals" | "surplus">,
   mealId: string,
   food: string,
+  ignoreId?: string,
 ) {
   const dish = data.meals
     .find((meal) => meal.id === mealId)
@@ -60,7 +110,9 @@ export function listingBudget(
   const listed = data.surplus.reduce(
     (grams, row) =>
       grams +
-      (row.meal === mealId && key(row.food) === key(food) ? row.grams : 0),
+      (row.id !== ignoreId && row.meal === mealId && key(row.food) === key(food)
+        ? row.grams
+        : 0),
     0,
   );
   return Math.max(0, (dish?.unserved ?? 0) - listed);
@@ -86,31 +138,142 @@ export function validListingTotals(data: Pick<Space, "meals" | "surplus">) {
   return true;
 }
 
+export function listingIssues(
+  data: Pick<Space, "meals" | "surplus">,
+  item: Surplus,
+  now: number,
+  previous?: Surplus,
+  alternateNames: (food: string) => string[] = (food) => [food],
+) {
+  const made = Date.parse(item.made);
+  const useBy = Date.parse(item.useBy);
+  if (!(made <= now && made < useBy && useBy > now)) return "time";
+  if (item.meal !== null) {
+    const meal = data.meals.find((row) => row.id === item.meal);
+    if (
+      !meal ||
+      meal.date !== taipeiDay(made) ||
+      (meal.date !== taipeiDay(now) && previous?.meal !== item.meal)
+    )
+      return "source-date";
+    if (item.grams > listingBudget(data, item.meal, item.food, previous?.id))
+      return "source-weight";
+  } else {
+    const food = key(item.food);
+    if (
+      data.meals.some(
+        (meal) =>
+          meal.date === taipeiDay(now) &&
+          meal.dishes.some((dish) =>
+            alternateNames(dish.name).some((name) => key(name) === food),
+          ),
+      )
+    )
+      return "source-required";
+  }
+  return validWindow(item) ? null : "window";
+}
+
+export function nearDuplicate(
+  rows: Surplus[],
+  item: Surplus,
+  alternateNames: (food: string) => string[] = (food) => [food],
+) {
+  const names = new Set(alternateNames(item.food).map(key));
+  return rows.some(
+    (row) =>
+      row.id !== item.id &&
+      alternateNames(row.food).some((name) => names.has(key(name))) &&
+      Math.abs(Date.parse(row.made) - Date.parse(item.made)) <= 60 * minute,
+  );
+}
+
+export const unchecked = {
+  unserved: false,
+  temperature: false,
+  covered: false,
+  labelled: false,
+};
+
+export function editListing(previous: Surplus, next: Surplus): Surplus {
+  const changed =
+    previous.storage !== next.storage ||
+    previous.made !== next.made ||
+    previous.useBy !== next.useBy ||
+    previous.declared !== next.declared ||
+    previous.meal !== next.meal ||
+    key(previous.food) !== key(next.food) ||
+    JSON.stringify([...previous.allergens].sort()) !==
+      JSON.stringify([...next.allergens].sort());
+  return { ...next, checks: changed ? unchecked : next.checks };
+}
+
 export function safetyIssues(item: Surplus, now: number) {
-  const issues: ("checks" | "expired" | "time")[] = [];
+  const issues: ("checks" | "declared" | "expired" | "time" | "window")[] = [];
   if (checkNames.some((name) => !item.checks[name])) issues.push("checks");
+  if (!item.declared) issues.push("declared");
   const made = Date.parse(item.made);
   const useBy = Date.parse(item.useBy);
   if (!(made <= now && made < useBy)) issues.push("time");
+  if (!validWindow(item)) issues.push("window");
   if (useBy <= now) issues.push("expired");
   return issues;
 }
 
-// Recognise both stored spellings of the demo allergens across the language toggle.
-const allergenKey = (name: string) => {
-  const label = key(name);
-  if (["花生", "peanut", "peanuts"].includes(label)) return "peanuts";
-  if (["大豆", "soy", "soya", "soybean", "soybeans"].includes(label))
-    return "soy";
-  return label;
-};
-
 export function compatible(item: Surplus, partner: Partner) {
-  const avoid = new Set(partner.avoid.map(allergenKey));
-  const allergens = item.allergens.filter((name) =>
-    avoid.has(allergenKey(name)),
+  const avoid = new Set(partner.avoid.filter(isAllergenCode));
+  const allergens = item.allergens.filter((name) => avoid.has(name));
+  const manual = [...item.allergens, ...partner.avoid].some(
+    (name) => !isAllergenCode(name),
   );
-  return { storage: partner.storage.includes(item.storage), allergens };
+  return { storage: partner.storage.includes(item.storage), allergens, manual };
+}
+
+type RescueData = Pick<Space, "partners" | "surplus" | "meals">;
+
+function validSource(data: Pick<Space, "meals">, item: Surplus) {
+  return (
+    item.meal === null ||
+    data.meals.some(
+      (meal) =>
+        meal.id === item.meal &&
+        meal.date === taipeiDay(Date.parse(item.made)) &&
+        meal.dishes.some((dish) => key(dish.name) === key(item.food)),
+    )
+  );
+}
+
+function capacityUsed(rows: Surplus[], now: number) {
+  const used = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.partner) continue;
+    const closed = Date.parse(row.closed ?? "");
+    const grams =
+      row.status === "reserved"
+        ? row.grams
+        : row.status === "collected" &&
+            Number.isFinite(closed) &&
+            taipeiDay(closed) === taipeiDay(now)
+          ? (row.collected ?? 0)
+          : 0;
+    used.set(row.partner, (used.get(row.partner) ?? 0) + grams);
+  }
+  return used;
+}
+
+export function remainingCapacity(
+  rows: Surplus[],
+  partner: Partner,
+  now: number,
+  excludeId?: string,
+) {
+  return (
+    partner.capacity -
+    (capacityUsed(
+      excludeId ? rows.filter((row) => row.id !== excludeId) : rows,
+      now,
+    ).get(partner.id) ?? 0)
+  );
 }
 
 export type Candidate = {
@@ -128,16 +291,14 @@ type Decision = {
   rejected: { partner: Partner; reasons: string[]; allergens: string[] }[];
 };
 
-export function matching(
-  data: Pick<Space, "partners" | "surplus">,
-  now: number,
-) {
-  const capacity = new Map(data.partners.map((p) => [p.id, p.capacity]));
+export function matching(data: RescueData, now: number) {
+  const used = capacityUsed(data.surplus, now);
+  const capacity = new Map(
+    data.partners.map((p) => [p.id, p.capacity - (used.get(p.id) ?? 0)]),
+  );
   const recent = new Map<string, number>();
   for (const row of data.surplus) {
     if (!row.partner) continue;
-    if (row.status === "reserved")
-      capacity.set(row.partner, (capacity.get(row.partner) ?? 0) - row.grams);
     const closed = Date.parse(row.closed ?? "");
     if (
       row.status === "collected" &&
@@ -154,12 +315,13 @@ export function matching(
   const decisions = new Map<string, Decision>();
   for (const item of data.surplus) {
     if (item.status !== "open") continue;
-    const issues = safetyIssues(item, now);
+    const issues: string[] = safetyIssues(item, now);
+    if (!validSource(data, item)) issues.push("source-date");
     const choices: Candidate[] = [];
     const rejected: Decision["rejected"] = [];
     for (const partner of data.partners) {
       const reasons: string[] = [...issues];
-      const { storage, allergens } = compatible(item, partner);
+      const { storage, allergens, manual } = compatible(item, partner);
       const eta =
         now +
         (Math.ceil((partner.km / travelKph) * 60) + bufferMinutes) * minute;
@@ -168,6 +330,7 @@ export function matching(
       const received = recent.get(partner.id) ?? 0;
       if (!storage) reasons.push("storage");
       if (allergens.length) reasons.push("allergens");
+      if (manual) reasons.push("manual");
       if (!isOpen(partner, eta)) reasons.push("hours");
       if (eta >= Date.parse(item.useBy)) reasons.push("travel");
       if (available < item.grams) reasons.push("capacity");
@@ -268,17 +431,112 @@ export function matching(
   };
 }
 
-export function collect(
+export function reserveListing(
+  data: RescueData,
   item: Surplus,
+  partner: Partner,
+  now: number,
+  reviewed = false,
+) {
+  const current = data.surplus.find((row) => row.id === item.id);
+  if (!current) return null;
+  const decision = matching(data, now).decisions.get(current.id);
+  const eligible =
+    decision?.choices.some((choice) => choice.partner.id === partner.id) ||
+    (reviewed &&
+      decision?.rejected.some(
+        (entry) =>
+          entry.partner.id === partner.id &&
+          entry.reasons.length === 1 &&
+          entry.reasons[0] === "manual",
+      ));
+  return eligible
+    ? { ...current, status: "reserved" as const, partner: partner.id }
+    : null;
+}
+
+function reservationFits(
+  data: RescueData,
+  item: Surplus,
+  partner: Partner,
+  now: number,
+  remaining: number,
+  reviewed: boolean,
+) {
+  const rules = compatible(item, partner);
+  return (
+    !safetyIssues(item, now).length &&
+    validSource(data, item) &&
+    rules.storage &&
+    !rules.allergens.length &&
+    (!rules.manual || reviewed) &&
+    item.grams <= remaining
+  );
+}
+
+export function restoreRescueReservations(data: Space, now = Date.now()) {
+  const partners = new Map(
+    data.partners.map((partner) => [partner.id, partner]),
+  );
+  const used = capacityUsed(
+    data.surplus.filter((row) => row.status === "collected"),
+    now,
+  );
+  let released = 0;
+  const surplus = data.surplus.map((row): Surplus => {
+    if (row.status !== "reserved") return row;
+    const partner = partners.get(row.partner ?? "");
+    const usedGrams = used.get(partner?.id ?? "") ?? 0;
+    if (
+      !partner ||
+      !reservationFits(
+        data,
+        row,
+        partner,
+        now,
+        partner.capacity - usedGrams,
+        false,
+      )
+    ) {
+      released++;
+      return {
+        ...row,
+        status: "open",
+        partner: null,
+        collected: null,
+        people: null,
+        closed: null,
+      };
+    }
+    used.set(partner.id, usedGrams + row.grams);
+    return row;
+  });
+  return { data: { ...data, surplus }, released };
+}
+
+export function collect(
+  data: RescueData,
+  entry: Surplus,
   now: number,
   grams: number,
   people: number | null,
   remainderId: string,
+  reviewed = false,
 ) {
+  const item = data.surplus.find((row) => row.id === entry.id);
+  if (!item) return null;
+  const partner = data.partners.find((row) => row.id === item.partner);
   if (
     item.status !== "reserved" ||
-    !item.partner ||
-    safetyIssues(item, now).length ||
+    !partner ||
+    !reservationFits(
+      data,
+      item,
+      partner,
+      now,
+      remainingCapacity(data.surplus, partner, now, item.id),
+      reviewed,
+    ) ||
     !Number.isSafeInteger(grams) ||
     grams <= 0 ||
     grams > item.grams ||
@@ -305,13 +563,59 @@ export function collect(
     people: null,
     closed: null,
     checks: {
-      ...item.checks,
-      temperature: false,
-      covered: false,
-      labelled: false,
+      ...unchecked,
+      unserved: item.checks.unserved,
     },
   };
   return [completed, remainder];
+}
+
+// Use the existing mass allocation as the correction ceiling. A proven
+// open remainder can transfer mass to the collected row without double counting.
+export const splitId = (id: string) => (id.length <= 52 ? id + "~rest" : null);
+
+export function correctCollection(
+  data: RescueData,
+  entry: Surplus,
+  now: number,
+  grams: number,
+) {
+  const item = data.surplus.find((row) => row.id === entry.id);
+  if (!item) return null;
+  const closed = Date.parse(item.closed ?? "");
+  const partner = data.partners.find((row) => row.id === item.partner);
+  if (
+    item.status !== "collected" ||
+    !partner ||
+    !Number.isFinite(closed) ||
+    taipeiDay(closed) !== taipeiDay(now) ||
+    !Number.isSafeInteger(grams) ||
+    grams <= 0 ||
+    (grams > (item.collected ?? 0) &&
+      grams > remainingCapacity(data.surplus, partner, now, item.id))
+  )
+    return null;
+  const extra = Math.max(0, grams - item.grams);
+  const remainder = data.surplus.find(
+    (row) =>
+      row.id === splitId(item.id) &&
+      row.status === "open" &&
+      row.meal === item.meal &&
+      row.food === item.food &&
+      row.made === item.made &&
+      row.storage === item.storage &&
+      row.useBy === item.useBy &&
+      row.declared === item.declared &&
+      JSON.stringify(row.allergens) === JSON.stringify(item.allergens),
+  );
+  if (extra && (!remainder || extra > remainder.grams)) return null;
+  return data.surplus.flatMap((row) => {
+    if (row.id === item.id)
+      return [{ ...row, grams: row.grams + extra, collected: grams }];
+    if (extra && row.id === remainder?.id)
+      return row.grams > extra ? [{ ...row, grams: row.grams - extra }] : [];
+    return [row];
+  });
 }
 
 export function impact(rows: Surplus[]) {
@@ -339,7 +643,7 @@ export function rescueDemo(
       storage: ["chilled", "ambient"],
       open: "00:00",
       close: "00:00",
-      avoid: ["Peanuts"],
+      avoid: ["tfda:peanuts"],
     },
     {
       id: "rescue-wind",
@@ -350,7 +654,7 @@ export function rescueDemo(
       storage: ["hot", "chilled"],
       open: "00:00",
       close: "00:00",
-      avoid: ["Peanuts"],
+      avoid: ["tfda:peanuts"],
     },
     {
       id: "rescue-hill",
@@ -388,7 +692,7 @@ export function rescueDemo(
     food: "Peanut tofu",
     grams: 1500,
     storage: "chilled",
-    allergens: ["Peanuts", "Soy"],
+    allergens: ["tfda:peanuts", "tfda:soy"],
     checks: { ...confirmed, temperature: false },
   };
   const chilled: Surplus = {

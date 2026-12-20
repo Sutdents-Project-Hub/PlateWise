@@ -5,6 +5,11 @@ import type { Partner, Space, Surplus } from "./core";
 import {
   collect,
   compatible,
+  correctCollection,
+  remainingCapacity,
+  reserveListing,
+  splitId,
+  taipeiDay,
   matching,
   impact,
   safetyIssues,
@@ -15,6 +20,7 @@ import {
   type Candidate,
 } from "./rescue-core";
 import {
+  allergenLabel,
   Checks,
   ListingForm,
   PartnerForm,
@@ -40,15 +46,28 @@ learn([
 type Dialog =
   | { type: "list" }
   | { type: "partner"; partner?: Partner }
-  | { type: "checks" | "collect" | "discard" | "note"; item: Surplus };
+  | {
+      type:
+        | "checks"
+        | "collect"
+        | "discard"
+        | "note"
+        | "edit"
+        | "remove"
+        | "correct";
+      item: Surplus;
+    }
+  | { type: "manual"; item: Surplus; partner: Partner };
 const stamp = (time: string | number) =>
   taipeiInput(typeof time === "string" ? Date.parse(time) : time).replace(
     "T",
     " ",
   );
 const allergens = (item: Surplus, t: T) =>
-  item.allergens.map((name) => local(name, t)).join(", ") ||
-  t("無已知過敏原", "None identified");
+  item.allergens.map((name) => allergenLabel(name, t)).join(", ") ||
+  (item.declared
+    ? t("無已知過敏原", "None identified")
+    : t("未確認", "Unconfirmed"));
 const statusNames = (t: T) => ({
   open: t("待媒合", "Open"),
   reserved: t("已預留", "Reserved"),
@@ -57,6 +76,16 @@ const statusNames = (t: T) => ({
 });
 const reasonName = (reason: string, t: T) =>
   ({
+    declared: t("過敏原清單未確認", "Allergen list unconfirmed"),
+    manual: t(
+      "其他或舊過敏原文字，須人工核對",
+      "Manual review needed for other or older allergen entries",
+    ),
+    window: t("食用期限超過保存上限", "Use-by exceeds the storage limit"),
+    "source-date": t(
+      "製作時間與午餐來源不符",
+      "Preparation date does not match the lunch source",
+    ),
     checks: t("食安確認未完成", "Safety checks incomplete"),
     expired: t("已過食用期限", "Use-by reached"),
     time: t("製作時間無效", "Invalid made time"),
@@ -186,13 +215,9 @@ export function Rescue({ t, data, save }: View) {
       message,
     );
   }
-  function reserve(item: Surplus, partner: Partner) {
-    const current = matching(data, Date.now());
-    if (
-      !current.decisions
-        .get(item.id)
-        ?.choices.some((entry) => entry.partner.id === partner.id)
-    ) {
+  function reserve(item: Surplus, partner: Partner, reviewed = false) {
+    const next = reserveListing(data, item, partner, Date.now(), reviewed);
+    if (!next) {
       setNow(Date.now());
       fail(
         t(
@@ -204,7 +229,7 @@ export function Rescue({ t, data, save }: View) {
     }
     replace(
       item,
-      [{ ...item, status: "reserved", partner: partner.id }],
+      [next],
       t(
         "已預留。請自行聯絡收取夥伴。",
         "Reserved. Contact the receiving partner yourself.",
@@ -219,10 +244,7 @@ export function Rescue({ t, data, save }: View) {
       const result = compatible(row, partner);
       return !result.storage || result.allergens.length > 0;
     });
-    if (
-      conflicts ||
-      held.reduce((total, row) => total + row.grams, 0) > partner.capacity
-    ) {
+    if (conflicts || remainingCapacity(data.surplus, partner, Date.now()) < 0) {
       fail(
         t(
           "新條件與預留衝突。請先取消受影響的預留。",
@@ -311,7 +333,7 @@ export function Rescue({ t, data, save }: View) {
             <p className="rescue-muted">
               {t(
                 "規則式最佳化優先分配最多重量，再比較適合度。預計行車 ",
-                "Rule-based optimisation maximises weight, then suitability. Travel at ",
+                "Rule-based optimization maximizes weight, then suitability. Travel at ",
               )}
               {travelKph} {t("公里／小時，另加", "km/h plus")} {bufferMinutes}{" "}
               {t("分鐘緩衝。時刻為台灣時間。", "min buffer. Taiwan time.")}
@@ -448,10 +470,24 @@ export function Rescue({ t, data, save }: View) {
                                   {allergens.length > 0 &&
                                     " (" +
                                       allergens
-                                        .map((term) => local(term, t))
+                                        .map((term) => allergenLabel(term, t))
                                         .join(", ") +
                                       ")"}
                                 </p>
+                                {reasons.length === 1 &&
+                                  reasons[0] === "manual" && (
+                                    <button
+                                      className="secondary"
+                                      onClick={() =>
+                                        open({ type: "manual", item, partner })
+                                      }
+                                    >
+                                      {t(
+                                        "人工核對後預留",
+                                        "Review allergens manually",
+                                      )}
+                                    </button>
+                                  )}
                               </div>
                             ),
                           )}
@@ -460,7 +496,23 @@ export function Rescue({ t, data, save }: View) {
                   </>
                 )}
                 {active && (
-                  <div className="rescue-actions">
+                  <div className="rescue-actions rescue-item-actions">
+                    {item.status === "open" && (
+                      <>
+                        <button
+                          className="secondary"
+                          onClick={() => open({ type: "edit", item })}
+                        >
+                          {t("編輯登記", "Edit listing")}
+                        </button>
+                        <button
+                          className="secondary"
+                          onClick={() => open({ type: "remove", item })}
+                        >
+                          {t("登記錯誤，移除", "Remove mistaken listing")}
+                        </button>
+                      </>
+                    )}
                     {item.status === "open" &&
                       !problems.includes("expired") && (
                         <button
@@ -510,6 +562,16 @@ export function Rescue({ t, data, save }: View) {
                     </button>
                   </div>
                 )}
+                {item.status === "collected" &&
+                  item.closed &&
+                  taipeiDay(Date.parse(item.closed)) === taipeiDay(now) && (
+                    <button
+                      className="secondary justify-self-start"
+                      onClick={() => open({ type: "correct", item })}
+                    >
+                      {t("更正取件重量", "Correct collected weight")}
+                    </button>
+                  )}
               </article>
             );
           })}
@@ -528,6 +590,12 @@ export function Rescue({ t, data, save }: View) {
             {t(
               "請勿儲存受助者個資。聯絡方式請使用學校既有名冊。",
               "Keep beneficiary details out of PlateWise. Use your school's existing contact directory.",
+            )}
+          </p>
+          <p className="rescue-muted">
+            {t(
+              "每日容量按台灣日曆日計算，扣除今天實取重量及全部尚未完成的預留。",
+              "Daily capacity follows the Taiwan calendar. Today's collected weight and all outstanding reservations use this capacity.",
             )}
           </p>
           <button
@@ -551,7 +619,12 @@ export function Rescue({ t, data, save }: View) {
                 <strong>{local(partner.name, t)}</strong>
                 <p className="rescue-muted">
                   {kindNames(t)[partner.kind]} · {num(partner.km, 2)} km ·{" "}
-                  {weight(partner.capacity)}
+                  {weight(partner.capacity)} {t("／日", "per day")}
+                  <br />
+                  {t("今日剩餘", "Remaining today")} ·{" "}
+                  {weight(
+                    Math.max(0, remainingCapacity(data.surplus, partner, now)),
+                  )}
                   <br />
                   {partner.storage
                     .map((type) => storageNames(t)[type])
@@ -564,7 +637,9 @@ export function Rescue({ t, data, save }: View) {
                 {!!partner.avoid.length && (
                   <p className="rescue-muted">
                     {t("避開", "Avoid")} ·{" "}
-                    {partner.avoid.map((name) => local(name, t)).join(", ")}
+                    {partner.avoid
+                      .map((name) => allergenLabel(name, t))
+                      .join(", ")}
                   </p>
                 )}
                 <div className="rescue-actions">
@@ -619,6 +694,10 @@ export function Rescue({ t, data, save }: View) {
                   : t("新增夥伴", "Add partner"),
               checks: t("更新食安確認", "Update safety checks"),
               collect: t("記錄取件", "Record collection"),
+              edit: t("編輯登記", "Edit listing"),
+              remove: t("登記錯誤，移除", "Remove mistaken listing"),
+              correct: t("更正取件重量", "Correct collected weight"),
+              manual: t("人工核對過敏原", "Manual allergen review"),
               note: t("備註與標籤", "Note and label"),
               discard: t("記錄丟棄", "Record discard"),
             }[dialog.type]
@@ -636,6 +715,113 @@ export function Rescue({ t, data, save }: View) {
                 )
               }
             />
+          )}
+          {dialog.type === "edit" && (
+            <ListingForm
+              t={t}
+              data={data}
+              previous={dialog.item}
+              add={(item) =>
+                replace(
+                  dialog.item,
+                  [item],
+                  t("已更正登記。", "Listing updated."),
+                )
+              }
+            />
+          )}
+          {dialog.type === "remove" && (
+            <div className="rescue-form">
+              <p>
+                {t(
+                  "移除誤登的項目並釋出午餐來源的重量。",
+                  "Remove this mistaken entry and release its allocated lunch weight.",
+                )}{" "}
+                {local(dialog.item.food, t)} · {weight(dialog.item.grams)}
+              </p>
+              <button
+                className="primary"
+                onClick={() =>
+                  replace(
+                    dialog.item,
+                    [],
+                    t("已移除誤登項目。", "Mistaken listing removed."),
+                  )
+                }
+              >
+                {t("確認移除", "Confirm removal")}
+              </button>
+            </div>
+          )}
+          {dialog.type === "correct" && (
+            <form
+              className="rescue-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const grams = Number(
+                  new FormData(e.currentTarget).get("grams"),
+                );
+                const rows = correctCollection(
+                  data,
+                  dialog.item,
+                  Date.now(),
+                  grams,
+                );
+                if (rows)
+                  commit(
+                    { ...data, surplus: rows },
+                    t("已更正取件重量。", "Collected weight corrected."),
+                  );
+                else
+                  fail(
+                    t(
+                      "請確認仍為取件當日，且重量沒有超過此批餘量或夥伴的每日容量。",
+                      "Check the collection date, the weight still available from this batch, and the partner's daily capacity.",
+                    ),
+                  );
+              }}
+            >
+              <label>
+                {t("實際取件重量（克）", "Actual grams collected")}
+                <input
+                  required
+                  name="grams"
+                  type="number"
+                  min={1}
+                  defaultValue={dialog.item.collected ?? undefined}
+                />
+              </label>
+              <button className="primary">
+                {t("儲存更正", "Save correction")}
+              </button>
+            </form>
+          )}
+          {dialog.type === "manual" && (
+            <form
+              className="rescue-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                reserve(
+                  dialog.item,
+                  dialog.partner,
+                  new FormData(e.currentTarget).has("reviewed"),
+                );
+              }}
+            >
+              <p>
+                {local(dialog.item.food, t)} · {allergens(dialog.item, t)}
+              </p>
+              <p>
+                {local(dialog.partner.name, t)} ·{" "}
+                {dialog.partner.avoid
+                  .map((name) => allergenLabel(name, t))
+                  .join(", ") || t("無避開項目", "No listed exclusions")}
+              </p>
+              <ManualConfirmation t={t} />
+              <button className="primary">
+                {t("確認並預留", "Confirm and reserve")}
+              </button>
+            </form>
           )}
           {dialog.type === "partner" && (
             <PartnerForm
@@ -678,18 +864,23 @@ export function Rescue({ t, data, save }: View) {
                 e.preventDefault();
                 const form = new FormData(e.currentTarget);
                 const people = String(form.get("people") ?? "").trim();
+                const linkedId = splitId(dialog.item.id);
                 const rows = collect(
+                  data,
                   dialog.item,
                   Date.now(),
                   Number(form.get("grams")),
                   people === "" ? null : Number(people),
-                  crypto.randomUUID(),
+                  linkedId && !data.surplus.some((row) => row.id === linkedId)
+                    ? linkedId
+                    : crypto.randomUUID(),
+                  form.has("reviewed"),
                 );
                 if (!rows)
                   fail(
                     t(
-                      "無法記錄取件。請檢查食用期限、食安確認及輸入的數字。",
-                      "Cannot record collection. Check use-by, safety checks and amounts.",
+                      "無法記錄取件。請檢查食用期限、食安確認、過敏原與夥伴容量。",
+                      "Cannot record collection. Check use-by, safety checks, allergens, and partner capacity.",
                     ),
                   );
                 else
@@ -727,6 +918,12 @@ export function Rescue({ t, data, save }: View) {
                   "After partial collection, the remainder stays open and requires fresh safety checks.",
                 )}
               </p>
+              {(() => {
+                const partner = partnerFor(dialog.item);
+                return partner && compatible(dialog.item, partner).manual ? (
+                  <ManualConfirmation t={t} />
+                ) : null;
+              })()}
               <button className="primary">
                 {t("確認取件", "Confirm collection")}
               </button>
@@ -771,6 +968,20 @@ export function Rescue({ t, data, save }: View) {
         </Modal>
       )}
     </div>
+  );
+}
+
+function ManualConfirmation({ t }: { t: T }) {
+  return (
+    <label className="choice">
+      <input name="reviewed" type="checkbox" required />
+      <span>
+        {t(
+          "已與收取夥伴逐項核對食材、過敏原與交叉接觸，夥伴確認可以收取。",
+          "I reviewed ingredients, allergens, and cross-contact directly with the partner, and they confirmed they can accept the food.",
+        )}
+      </span>
+    </label>
   );
 }
 

@@ -8,7 +8,20 @@ import {
   type Surplus,
 } from "../core";
 import {
+  allergenCodes,
+  allergenSource,
+  coldLimitSource,
+  hotLimitSource,
+  isAllergenCode,
+  otherAllergen,
+  otherPrefix,
   checkNames,
+  editListing,
+  listingIssues,
+  nearDuplicate,
+  taipeiDay,
+  taipeiInput,
+  unchecked,
   listingBudget,
   parseTaipei,
   safetySource,
@@ -30,25 +43,111 @@ export const kindNames = (t: T) => ({
   school: t("學校", "School"),
 });
 
-const unconfirmed = {
-  unserved: false,
-  temperature: false,
-  covered: false,
-  labelled: false,
-};
 const read = (form: FormData, field: string) =>
   String(form.get(field) ?? "").trim();
-const terms = (input: string) => [
-  ...new Map(
-    input
-      .split(/[,，、]/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((s) => [key(s), s]),
-  ).values(),
+
+const categoryLabels = (t: T) => [
+  t("甲殼類", "Crustaceans"),
+  t("芒果", "Mango"),
+  t("花生", "Peanuts"),
+  t("牛奶、羊奶", "Cow's and goat's milk"),
+  t("蛋", "Eggs"),
+  t("堅果類", "Tree nuts"),
+  t("芝麻", "Sesame"),
+  t("含麩質穀物", "Gluten-containing grains"),
+  t("大豆", "Soy"),
+  t("魚類", "Fish"),
+  t(
+    "亞硫酸鹽（以二氧化硫計 ≥10 mg/kg）",
+    "Sulfites (≥10 mg/kg as sulfur dioxide)",
+  ),
 ];
-const validTerms = (values: string[]) =>
-  values.length <= 20 && values.every((v) => v.length <= 60);
+
+export function allergenLabel(value: string, t: T) {
+  const index = allergenCodes.findIndex((code) => code === value);
+  return index < 0 ? otherAllergen(value) : categoryLabels(t)[index];
+}
+
+const bilingualNames = (food: string) => [
+  food,
+  local(food, (zh) => zh),
+  local(food, (_, en) => en),
+];
+
+function AllergenFields({
+  t,
+  items,
+  food,
+}: {
+  t: T;
+  items: string[];
+  food?: boolean;
+}) {
+  const labels = categoryLabels(t);
+  return (
+    <fieldset className="rescue-fields">
+      <legend>
+        {food
+          ? t("食物過敏原", "Food allergens")
+          : t("須避開的過敏原", "Allergens to avoid")}
+      </legend>
+      <div className="rescue-fields-grid">
+        {allergenCodes.map((code, i) => (
+          <label className="choice" key={code}>
+            <input
+              type="checkbox"
+              name="allergen"
+              value={code}
+              defaultChecked={items.includes(code)}
+            />
+            {labels[i]}
+          </label>
+        ))}
+      </div>
+      <label>
+        {t("其他過敏原（每行一項）", "Other allergens (one per line)")}
+        <textarea
+          name="other"
+          rows={2}
+          maxLength={1100}
+          defaultValue={items
+            .filter((value) => !isAllergenCode(value))
+            .map(otherAllergen)
+            .join("\n")}
+        />
+      </label>
+      <p className="rescue-muted">
+        {t(
+          "「其他」及舊文字需人工確認。",
+          "Other entries and older free text require manual review.",
+        )}{" "}
+        <a
+          className="link"
+          href={allergenSource}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t("食藥署過敏原類別", "Taiwan FDA allergen categories")}
+        </a>
+      </p>
+    </fieldset>
+  );
+}
+
+function readAllergens(form: FormData) {
+  const selected = new Set(form.getAll("allergen"));
+  const other = read(form, "other")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const values = [
+    ...allergenCodes.filter((value) => selected.has(value)),
+    ...new Set(other.map((value) => otherPrefix + value)),
+  ];
+  return values.length <= 20 && values.every((value) => value.length <= 60)
+    ? values
+    : null;
+}
 
 export function Checks({
   t,
@@ -69,8 +168,8 @@ export function Checks({
       "Verified prompt chilling below 5°C and arranged transport that maintains it.",
     ),
     frozen: t(
-      "全程維持冷凍，且已安排冷凍運送。",
-      "Verified it stayed frozen and arranged frozen transport.",
+      "已確認全程維持 −18°C 或以下，並安排冷凍運送。",
+      "Verified frozen storage at −18°C or below and arranged frozen transport.",
     ),
     ambient: t(
       "已確認其可安全常溫保存，且會依規定運送。",
@@ -89,7 +188,7 @@ export function Checks({
     ),
     labelled: t(
       "已確認食材與過敏原（含交叉接觸），並標示保存方式與食用期限。",
-      "Verified ingredients and allergens, including cross-contact, and labelled storage and use-by.",
+      "Verified ingredients and allergens, including cross-contact, and labeled storage and use-by.",
     ),
   };
   return (
@@ -130,94 +229,166 @@ export function ListingForm({
   t,
   data,
   add,
+  previous,
 }: {
   t: T;
   data: Space;
   add: (row: Surplus) => void;
+  previous?: Surplus;
 }) {
-  const listed = new Map<string, number>();
-  const sourceKey = (meal: string, food: string) =>
-    JSON.stringify([meal, key(food)]);
-  for (const row of data.surplus) {
-    if (row.meal === null) continue;
-    const id = sourceKey(row.meal, row.food);
-    listed.set(id, (listed.get(id) ?? 0) + row.grams);
-  }
-  const options = data.meals.flatMap((meal) =>
-    meal.dishes
-      .map((dish) => ({
-        meal,
-        dish,
-        available:
-          dish.unserved - (listed.get(sourceKey(meal.id, dish.name)) ?? 0),
-      }))
-      .filter((row) => row.available > 0),
+  const [opened] = useState(Date.now);
+  const options = data.meals
+    .filter(
+      (meal) => meal.date === taipeiDay(opened) || meal.id === previous?.meal,
+    )
+    .flatMap((meal) =>
+      meal.dishes
+        .filter(
+          (dish) =>
+            meal.date === taipeiDay(opened) ||
+            key(dish.name) === key(previous?.food ?? ""),
+        )
+        .map((dish) => ({
+          meal,
+          dish,
+          id: JSON.stringify([meal.id, dish.name]),
+          available: listingBudget(data, meal.id, dish.name, previous?.id),
+        }))
+        .filter((row) => row.available > 0),
+    );
+  const [source, select] = useState(
+    () =>
+      options.find(
+        (row) =>
+          row.meal.id === previous?.meal &&
+          key(row.dish.name) === key(previous.food),
+      )?.id ?? "",
   );
-  const [source, select] = useState("");
-  const [grams, setGrams] = useState("");
-  const [storage, setStorage] = useState<Storage>("hot");
+  const [grams, setGrams] = useState(previous ? String(previous.grams) : "");
+  const [storage, setStorage] = useState<Storage>(previous?.storage ?? "hot");
   const [error, setError] = useState("");
-  const selected = source === "" ? undefined : options[Number(source)];
+  const [duplicate, setDuplicate] = useState("");
+  const selected = options.find((row) => row.id === source);
+  const originalTime = (field: "made" | "useBy") =>
+    previous ? taipeiInput(Date.parse(previous[field])) : "";
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const values = new FormData(e.currentTarget);
     const food = selected?.dish.name ?? read(values, "food");
-    const made = parseTaipei(read(values, "made"));
-    const useBy = parseTaipei(read(values, "useBy"));
-    const allergens = terms(read(values, "allergens"));
+    const time = (field: "made" | "useBy") => {
+      const entry = read(values, field);
+      const ms = parseTaipei(entry);
+      return previous && entry === originalTime(field)
+        ? previous[field]
+        : Number.isFinite(ms)
+          ? new Date(ms).toISOString()
+          : "";
+    };
+    const allergens = readAllergens(values);
     const checks = readChecks(values);
     const mass = Number(grams);
-    if (!checks.unserved) {
+    const allKnown = values.has("allergens-confirmed");
+    if (
+      !food ||
+      food.length > 60 ||
+      !Number.isSafeInteger(mass) ||
+      mass <= 0 ||
+      mass > 100_000_000 ||
+      allergens === null
+    ) {
+      setError(
+        t(
+          "請檢查名稱、重量與過敏原（最多 20 項，每項其他文字最多 54 字）。",
+          "Check name, weight, and allergens (up to 20 entries and 54 characters per other entry).",
+        ),
+      );
+      return;
+    }
+    if (!previous && !checks.unserved) {
       setError(
         t(
           "請確認食物從未供應並且未接觸餐盤。",
           "Confirm this food was never served or in contact with plates.",
         ),
       );
-    } else if (!(made <= Date.now() && useBy > made && useBy > Date.now())) {
-      setError(
-        t(
-          "製作時間不可在未來，食用期限須晚於現在與製作時間。",
-          "Made time must be in the past or now. Use-by must be after now and after made time.",
-        ),
-      );
-    } else if (
-      !food ||
-      food.length > 60 ||
-      !Number.isSafeInteger(mass) ||
-      mass <= 0 ||
-      mass >
-        (selected
-          ? listingBudget(data, selected.meal.id, food)
-          : 100_000_000) ||
-      !validTerms(allergens)
-    ) {
-      setError(
-        t(
-          "請檢查名稱、可登記重量或過敏原數量（最多 20 種）。",
-          "Check the name, available weight and allergen list (up to 20).",
-        ),
-      );
-    } else {
-      setError("");
-      add({
-        id: crypto.randomUUID(),
-        meal: selected?.meal.id ?? null,
-        food,
-        grams: mass,
-        storage,
-        allergens,
-        declared: true,
-        made: new Date(made).toISOString(),
-        useBy: new Date(useBy).toISOString(),
-        checks,
-        status: "open",
-        partner: null,
-        collected: null,
-        people: null,
-        closed: null,
-      });
+      return;
     }
+    if (!allKnown) {
+      setError(
+        t(
+          "請確認過敏原清單（包含無過敏原）。",
+          "Confirm the allergen list, including if there are none.",
+        ),
+      );
+      return;
+    }
+    const row: Surplus = {
+      id: previous?.id ?? crypto.randomUUID(),
+      meal: selected?.meal.id ?? null,
+      food,
+      grams: mass,
+      storage,
+      allergens,
+      declared: allKnown,
+      made: time("made"),
+      useBy: time("useBy"),
+      checks: previous?.checks ?? checks,
+      status: "open",
+      partner: null,
+      collected: null,
+      people: null,
+      closed: null,
+    };
+    const issue = listingIssues(
+      data,
+      row,
+      Date.now(),
+      previous,
+      bilingualNames,
+    );
+    if (issue) {
+      setError(
+        {
+          time: t(
+            "製作時間不可在未來，食用期限須晚於現在與製作時間。",
+            "Made time must be in the past or now. Use-by must be after now and after made time.",
+          ),
+          window: t(
+            "食用期限超過此保存方式的登記上限。",
+            "Use-by exceeds the listing limit for this storage type.",
+          ),
+          "source-date": t(
+            "新登記只可連結今天的午餐。製作時間須與午餐同一天（台灣時間）。",
+            "New listings can only use today's lunch. Preparation and lunch must be on the same Taiwan date.",
+          ),
+          "source-weight": t(
+            "登記重量超過此菜的未供應餘量。",
+            "Weight exceeds the unlisted amount for this dish.",
+          ),
+          "source-required": t(
+            "同名菜已在今天的午餐紀錄中。請從來源選擇該菜。",
+            "Today's lunch contains this dish. Select it as the source.",
+          ),
+        }[issue],
+      );
+      return;
+    }
+    const signature = JSON.stringify([row.food, row.made, row.grams, row.meal]);
+    if (
+      nearDuplicate(data.surplus, row, bilingualNames) &&
+      (duplicate !== signature || !values.has("distinct-batch"))
+    ) {
+      setDuplicate(signature);
+      setError(
+        t(
+          "一小時內有同名紀錄。請再次確認是另一批食物。",
+          "A dish with this name was made within an hour. Confirm this is a separate batch.",
+        ),
+      );
+      return;
+    }
+    setError("");
+    add(previous ? editListing(previous, row) : row);
   }
   return (
     <form className="rescue-form" onSubmit={submit}>
@@ -228,17 +399,18 @@ export function ListingForm({
           onChange={(e) => {
             select(e.target.value);
             setGrams(
-              e.target.value === ""
-                ? ""
-                : String(options[Number(e.target.value)].available),
+              String(
+                options.find((row) => row.id === e.target.value)?.available ??
+                  "",
+              ),
             );
           }}
         >
           <option value="">
             {t("手動輸入未供應食物", "Enter unserved food manually")}
           </option>
-          {options.map(({ meal, dish, available }, i) => (
-            <option key={meal.id + ":" + dish.name} value={i}>
+          {options.map(({ meal, dish, available, id }) => (
+            <option key={id} value={id}>
               {meal.date} · {local(dish.name, t)} · {weight(available)}
             </option>
           ))}
@@ -253,7 +425,9 @@ export function ListingForm({
             required
             maxLength={60}
             readOnly={!!selected}
-            defaultValue={selected ? local(selected.dish.name, t) : ""}
+            defaultValue={
+              selected ? local(selected.dish.name, t) : (previous?.food ?? "")
+            }
           />
         </label>
         <label>
@@ -267,50 +441,96 @@ export function ListingForm({
             onChange={(e) => setGrams(e.target.value)}
           />
         </label>
-      </div>
-      <div className="rescue-fields-grid">
         <label>
           {t("製作時間（台灣）", "Made (Taiwan time)")}
-          <input required name="made" type="datetime-local" />
+          <input
+            required
+            name="made"
+            type="datetime-local"
+            defaultValue={originalTime("made")}
+          />
         </label>
         <label>
           {t("食用期限（台灣）", "Use by (Taiwan time)")}
-          <input required name="useBy" type="datetime-local" />
-        </label>
-      </div>
-      <div className="rescue-fields-grid">
-        <label>
-          {t("保存方式", "Storage")}
-          <select
-            value={storage}
-            onChange={(e) => setStorage(e.target.value as Storage)}
-          >
-            {storages.map((type) => (
-              <option key={type} value={type}>
-                {storageNames(t)[type]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("過敏原（用逗號分隔）", "Allergens (comma separated)")}
           <input
-            name="allergens"
-            maxLength={1220}
-            placeholder={t(
-              "確認無過敏原可留空",
-              "Leave blank if verified none",
-            )}
+            required
+            name="useBy"
+            type="datetime-local"
+            defaultValue={originalTime("useBy")}
           />
         </label>
       </div>
-      <Checks key={storage} t={t} storage={storage} initial={unconfirmed} />
+      <label>
+        {t("保存方式", "Storage")}
+        <select
+          value={storage}
+          onChange={(e) => setStorage(e.target.value as Storage)}
+        >
+          {storages.map((type) => (
+            <option key={type} value={type}>
+              {storageNames(t)[type]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="rescue-muted">
+        {t(
+          "自製作時間起的登記上限：熱藏 4 小時、常溫 2 小時、冷藏 3 天、冷凍 60 天。請使用校方核定的較早期限。",
+          "Listing limits from preparation: hot 4 hours, ambient 2 hours, chilled 3 days, frozen 60 days. Use the earlier deadline set by the school.",
+        )}{" "}
+        <a
+          className="link"
+          href={hotLimitSource}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t("供餐指引", "Meal hygiene guide")}
+        </a>
+        {" · "}
+        <a
+          className="link"
+          href={coldLimitSource}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t("冷藏與冷凍指引", "Cold storage guide")}
+        </a>
+      </p>
+      <AllergenFields t={t} items={previous?.allergens ?? []} food />
+      <label className="choice">
+        <input name="allergens-confirmed" type="checkbox" required />
+        {t(
+          "已確認全部過敏原；未勾選類別且無其他項目表示未識別出過敏原。",
+          "I checked the full list. Leaving all categories and other entries empty means none were identified.",
+        )}
+      </label>
+      {!previous && (
+        <Checks key={storage} t={t} storage={storage} initial={unchecked} />
+      )}
+      {previous && (
+        <p className="rescue-muted">
+          {t(
+            "變更過敏原、保存方式、來源或時間後，須重新完成四項食安確認。",
+            "Changes to allergens, storage, source, or times reset all four safety checks.",
+          )}
+        </p>
+      )}
+      {duplicate && (
+        <label key={duplicate} className="choice">
+          <input name="distinct-batch" type="checkbox" />
+          {t("確認這是另一批食物。", "I confirmed this is a separate batch.")}
+        </label>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <button className="primary">{t("登記餘食", "List surplus")}</button>
+      <button className="primary">
+        {previous
+          ? t("儲存更正", "Save changes")
+          : t("登記餘食", "List surplus")}
+      </button>
     </form>
   );
 }
@@ -332,7 +552,7 @@ export function PartnerForm({
     const km = Number(read(data, "km"));
     const capacity = Number(read(data, "capacity"));
     const storage = storages.filter((type) => data.has(type));
-    const avoid = terms(read(data, "avoid"));
+    const avoid = readAllergens(data);
     if (
       !name ||
       !Number.isFinite(km) ||
@@ -342,7 +562,7 @@ export function PartnerForm({
       capacity < 1 ||
       capacity > 100_000_000 ||
       !storage.length ||
-      !validTerms(avoid)
+      avoid === null
     ) {
       setError(
         t(
@@ -369,7 +589,7 @@ export function PartnerForm({
     <form className="rescue-form" onSubmit={submit}>
       <div className="rescue-fields-grid">
         <label>
-          {t("機構名稱", "Organisation name")}
+          {t("機構名稱", "Organization name")}
           <input
             required
             name="name"
@@ -400,7 +620,7 @@ export function PartnerForm({
           />
         </label>
         <label>
-          {t("收取容量（克）", "Receiving capacity (g)")}
+          {t("每日收取容量（克）", "Daily receiving capacity (g)")}
           <input
             required
             name="capacity"
@@ -450,17 +670,7 @@ export function PartnerForm({
           ))}
         </div>
       </fieldset>
-      <label>
-        {t(
-          "須避開的過敏原（用逗號分隔）",
-          "Allergens to avoid (comma separated)",
-        )}
-        <input
-          name="avoid"
-          maxLength={1220}
-          defaultValue={partner?.avoid.join(", ")}
-        />
-      </label>
+      <AllergenFields t={t} items={partner?.avoid ?? []} />
       {error && (
         <p className="error" role="alert">
           {error}
