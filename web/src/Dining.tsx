@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { BellRing, Check, Store } from "lucide-react";
 import { day, key, reminders, type Visit } from "./core";
-import { local, type View } from "./ui";
+import { local, Modal, type View } from "./ui";
+type Assistant = typeof import("./vision/PhotoAssist").PhotoAssist;
 const blank = () => ({
   food: "",
   people: 1,
@@ -11,6 +12,22 @@ const blank = () => ({
   note: "",
 });
 export function Dining({ t, data, save }: View) {
+  const [PhotoAssist, setAssist] = useState<Assistant>();
+  const [loading, setLoading] = useState(false);
+  const [assistError, setAssistError] = useState(false);
+  async function openAssist() {
+    setLoading(true);
+    setAssistError(false);
+    say("");
+    try {
+      const mod = await import("./vision/PhotoAssist");
+      setAssist(() => mod.PhotoAssist);
+    } catch {
+      setAssistError(true);
+    } finally {
+      setLoading(false);
+    }
+  }
   const [shop, setShop] = useState(data.visits[0]?.shop ?? ""),
     [form, setForm] = useState(blank),
     [msg, say] = useState("");
@@ -109,6 +126,32 @@ export function Dining({ t, data, save }: View) {
           )}
         </small>
       </section>
+      {PhotoAssist && (
+        <Modal
+          t={t}
+          close={() => setAssist(undefined)}
+          title={t("照片輔助", "Photo assist")}
+        >
+          <PhotoAssist
+            t={t}
+            menu={[]}
+            onPick={({ dish, share }) => {
+              setForm((prev) => ({
+                ...prev,
+                food: dish ? local(dish, t) : prev.food,
+                left: share === null ? prev.left : Math.round(100 * share),
+              }));
+              setAssist(undefined);
+              say(
+                t(
+                  "已帶入估算，請確認後再儲存。",
+                  "Estimate filled in. Check it before saving.",
+                ),
+              );
+            }}
+          />
+        </Modal>
+      )}
       <div className="duo">
         <form
           className="card space-y-4"
@@ -131,6 +174,24 @@ export function Dining({ t, data, save }: View) {
           }}
         >
           <h2>{t("餐後紀錄", "After your meal")}</h2>
+          <button
+            type="button"
+            className="secondary"
+            disabled={loading}
+            onClick={openAssist}
+          >
+            {loading
+              ? t("載入中", "Loading…")
+              : t("用照片估算（選填）", "Estimate from photos (optional)")}
+          </button>
+          {assistError && (
+            <p className="error" role="alert">
+              {t(
+                "無法載入照片輔助，請手動填寫，或重新連線後重試。",
+                "Photo assist unavailable. Enter the values manually or reconnect and retry.",
+              )}
+            </p>
+          )}
           <label>
             {t("餐點", "Dish")}
             <input
@@ -167,7 +228,7 @@ export function Dining({ t, data, save }: View) {
             <input
               type="range"
               min="0"
-              step="5"
+              step="1"
               max="100"
               value={form.left}
               onChange={(e) => setForm({ ...form, left: +e.target.value })}

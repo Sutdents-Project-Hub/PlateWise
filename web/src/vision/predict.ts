@@ -98,6 +98,7 @@ export function recognize(a: number[], menu: string[]) {
     confident(ranked.map((r) => r.score)) &&
     (!menu.length || choices.size === new Set(menu.map(key)).size);
   return {
+    score: ranked[0]?.score ?? 0,
     dish: sure ? ranked[0].dish : null,
     candidates: ranked.slice(0, 3).map((r) => r.dish),
     supported: choices.size,

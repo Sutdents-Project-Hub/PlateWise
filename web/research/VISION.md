@@ -34,6 +34,20 @@ Use the selected configuration’s 80th percentile absolute inner out-of-fold re
 
 [Chromium results](../src/vision/browser.json) differ from [Python](../src/vision/scores.json) by 0.000072 points on average and 0.000673 at most per pair. With measured starting mass the Chromium MAE is 7.15 g. The mean Python interval width is 24.75 points. These results describe WASM on this corpus. WebGPU and different decoders may differ.
 
+## Where CLIP misses
+
+[Generated segments](../src/vision/scores.json) use the measured mass ratio only for reporting after all outer predictions. The two extremes account for 342 of 514 pairs. Overall MAE understates the difficulty of estimating partial portions. Bias is prediction minus measurement, in percentage points.
+
+| Measured share | Pairs | Python MAE | Bias | Misses over 30 points | Covered by 80% range |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ≤10% | 239 | 2.90 | +2.33 | 5 | 229/239 |
+| >10% and <90% | 172 | 17.05 | +2.94 | 24 | 110/172 |
+| ≥90% | 103 | 11.71 | −10.00 | 12 | 79/103 |
+
+We tested a correction for partial portions with the same nested grouped splits. Within each outer training fold, group the selected configuration’s inner out-of-fold **predictions** into fixed 10-point bins. Add the median measured-minus-predicted residual for that bin to each outer prediction and clip to [0, 1]. Use zero for empty bins. Keep the original interval radius for this diagnostic. No outer outcomes determine a correction.
+
+Overall MAE declined from 9.40 to 9.32 points, but large misses rose from 41 to 51. Middle MAE rose from 17.05 to 17.91 points, with 32 large misses instead of 24. Middle coverage fell to 103/172. We retained the original head and ranges. This exploratory comparison needs independent replication.
+
 ## Zero-shot dish suggestions
 
 Freeze two English templates per class and average unit text vectors offline. The 32 bilingual labels cover common lunch foods including the demo menu and [Hsinchu entries](README.md#sources-and-adaptations). Score the before image by cosine. Abstain below 0.20 or a lead of 0.015, with fewer than two matches or an incompletely supported menu. Keep up to three candidates for manual review. These thresholds are fixed heuristics. No dish classifier fitting, photo prototypes, prompt selection or threshold tuning used either test. CLIP pretraining overlap is unknown.
@@ -56,3 +70,8 @@ Five-item menus simulate a known choice with four random distractors from mapped
 [CLIP ViT-B/32 ONNX](https://huggingface.co/Xenova/clip-vit-base-patch32) uses the [OpenAI MIT license](https://github.com/openai/CLIP/blob/main/LICENSE), copyright 2021 OpenAI. [Xenova DINOv2 small](https://huggingface.co/Xenova/dinov2-small) converts [Meta’s Apache-2.0 weights](https://huggingface.co/facebook/dinov2-small) for comparison only. Runtime pins and hashes are in [assets.ts](../src/vision/assets.ts). Research pins are in the vision Python scripts. No third-party weights ship in Git.
 
 The optional button downloads 90,562,216 bytes including the Q4 encoder, config and ONNX Runtime Web files from Hugging Face and jsDelivr. Hosts can see download requests. Photos and menu names stay local. Cache Storage can be cleared or evicted. The PWA precaches the worker code. The worker checks file hashes, prefers WebGPU and restarts on WASM if needed. Cancel terminates the worker. Colour trees remain available without the download. One dish, the same framing and similar lighting are assumed. The callback returns fractions in [0, 1], with null bounds for colour and null dish for abstentions. It never saves data.
+
+
+[The shared client](../src/vision/client.ts) serializes photo pairs and camera frames in one worker per tab. The station offers the same explicit download or cached load as the Lab and Dining. Without a ready model or a menu, station recognition returns no dish and makes no request. Its score is a cosine similarity, not a probability. Cached loads and WASM retries cannot download missing files. A service worker must control the page for lazy chunks to work offline. Reload after the initial online installation.
+
+Dining loads photo assist on demand. Confirmation fills an editable dish when known and rounds the leftover share to an integer percent. Only the separate save action writes a visit. Lunch logging no longer teaches histograms. Existing backups keep their legacy samples.
