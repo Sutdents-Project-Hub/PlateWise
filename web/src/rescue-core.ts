@@ -158,20 +158,110 @@ export function listingIssues(
       return "source-date";
     if (item.grams > listingBudget(data, item.meal, item.food, previous?.id))
       return "source-weight";
-  } else {
-    const food = key(item.food);
-    if (
-      data.meals.some(
-        (meal) =>
-          meal.date === taipeiDay(now) &&
-          meal.dishes.some((dish) =>
-            alternateNames(dish.name).some((name) => key(name) === food),
-          ),
-      )
-    )
-      return "source-required";
-  }
+  } else if (
+    taipeiDay(made) === taipeiDay(now) &&
+    !sameManual(item, previous) &&
+    sourceDishes(data, item.food, now, alternateNames).length
+  )
+    return "source-required";
   return validWindow(item) ? null : "window";
+}
+
+// A saved manual listing stays editable, so allergen fixes are never blocked by
+// a lunch logged later. Moving its preparation to another day checks it again.
+const sameManual = (item: Surplus, previous?: Surplus) =>
+  previous?.meal === null &&
+  key(previous.food) === key(item.food) &&
+  previous.grams === item.grams &&
+  taipeiDay(Date.parse(previous.made)) === taipeiDay(Date.parse(item.made));
+
+function sourceDishes(
+  data: Pick<Space, "meals">,
+  food: string,
+  now: number,
+  alternateNames: (food: string) => string[],
+) {
+  return data.meals
+    .filter((meal) => meal.date === taipeiDay(now))
+    .flatMap((meal) =>
+      meal.dishes
+        .filter((dish) =>
+          alternateNames(dish.name).some((name) => key(name) === key(food)),
+        )
+        .map((dish) => ({ meal: meal.id, dish })),
+    );
+}
+
+// False when today's dish has no unserved weight recorded yet.
+export const sourceReady = (
+  data: Pick<Space, "meals">,
+  food: string,
+  now: number,
+  alternateNames: (food: string) => string[] = (food) => [food],
+) =>
+  sourceDishes(data, food, now, alternateNames).some(
+    ({ dish }) => dish.unserved > 0,
+  );
+
+const fillers = new Set(["and", "with", "of", "the", "a", "in"]);
+function nameParts(name: string) {
+  const text = key(name);
+  return {
+    han: text.replace(/[^\p{Script=Han}]/gu, ""),
+    words: new Set(
+      text
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter((word) => word && !fillers.has(word))
+        .map((word) => word.replace(/oes$/, "o").replace(/([^s])s$/, "$1")),
+    ),
+  };
+}
+
+function similarName(a: string, b: string) {
+  const x = nameParts(a);
+  const y = nameParts(b);
+  if (x.han && y.han) {
+    const [short, long] = [x.han, y.han].sort((m, n) => m.length - n.length);
+    return short.length > 1 && long.includes(short);
+  }
+  const [few, many] = [x.words, y.words].sort((m, n) => m.size - n.size);
+  return few.size > 0 && [...few].every((word) => many.has(word));
+}
+
+// A reminder only. Similar names can still be different dishes.
+export function similarDishes(
+  data: Pick<Space, "meals" | "surplus">,
+  food: string,
+  now: number,
+  previous?: Surplus,
+  alternateNames: (food: string) => string[] = (food) => [food],
+  source: string | null = null,
+) {
+  const names = alternateNames(food);
+  const matches = (other: string) =>
+    alternateNames(other).some((a) => names.some((b) => similarName(a, b)));
+  const today = taipeiDay(now);
+  const unique = (list: string[]) => [...new Set(list.filter(matches))];
+  return {
+    lunch:
+      source === null
+        ? unique(
+            data.meals
+              .filter((meal) => meal.date === today)
+              .flatMap((meal) => meal.dishes.map((dish) => dish.name)),
+          )
+        : [],
+    listed: unique(
+      data.surplus
+        .filter(
+          (row) =>
+            row.id !== previous?.id &&
+            taipeiDay(Date.parse(row.made)) === today &&
+            (source === null || row.meal !== source),
+        )
+        .map((row) => row.food),
+    ),
+  };
 }
 
 export function nearDuplicate(
@@ -220,12 +310,16 @@ export function safetyIssues(item: Surplus, now: number) {
   return issues;
 }
 
+// An empty avoid list means "accepts everything" only after staff confirm it.
+export const avoidUnconfirmed = (partner: Partner) =>
+  !partner.declared && !partner.avoid.length;
+
 export function compatible(item: Surplus, partner: Partner) {
   const avoid = new Set(partner.avoid.filter(isAllergenCode));
   const allergens = item.allergens.filter((name) => avoid.has(name));
-  const manual = [...item.allergens, ...partner.avoid].some(
-    (name) => !isAllergenCode(name),
-  );
+  const manual =
+    avoidUnconfirmed(partner) ||
+    [...item.allergens, ...partner.avoid].some((name) => !isAllergenCode(name));
   return { storage: partner.storage.includes(item.storage), allergens, manual };
 }
 
@@ -570,10 +664,28 @@ export function collect(
   return [completed, remainder];
 }
 
-// Use the existing mass allocation as the correction ceiling. A proven
-// open remainder can transfer mass to the collected row without double counting.
 export const splitId = (id: string) => (id.length <= 52 ? id + "~rest" : null);
 
+// Later remainders of the same batch add a number: ~rest, ~rest2, ~rest3.
+const isSplitOf = (id: string, parent: string) => {
+  const base = splitId(parent);
+  return (
+    !!base && id.startsWith(base) && /^\d{0,3}$/.test(id.slice(base.length))
+  );
+};
+
+function freeSplitId(rows: Surplus[], id: string) {
+  const base = splitId(id);
+  const used = new Set(rows.map((row) => row.id));
+  for (let n = 1; base && n < 1000; n++) {
+    const next = n === 1 ? base : base + n;
+    if (!used.has(next)) return next;
+  }
+  return crypto.randomUUID();
+}
+
+// Corrections move weight between the collected row and its open remainder.
+// The batch total never changes.
 export function correctCollection(
   data: RescueData,
   entry: Surplus,
@@ -595,10 +707,9 @@ export function correctCollection(
       grams > remainingCapacity(data.surplus, partner, now, item.id))
   )
     return null;
-  const extra = Math.max(0, grams - item.grams);
-  const remainder = data.surplus.find(
+  const remainders = data.surplus.filter(
     (row) =>
-      row.id === splitId(item.id) &&
+      isSplitOf(row.id, item.id) &&
       row.status === "open" &&
       row.meal === item.meal &&
       row.food === item.food &&
@@ -608,13 +719,46 @@ export function correctCollection(
       row.declared === item.declared &&
       JSON.stringify(row.allergens) === JSON.stringify(item.allergens),
   );
-  if (extra && (!remainder || extra > remainder.grams)) return null;
-  return data.surplus.flatMap((row) => {
+  const weights = new Map(remainders.map((row) => [row.id, row.grams]));
+  const returned = item.grams - grams;
+  const reopened: Surplus[] = [];
+  if (returned > 0 && remainders.length)
+    weights.set(remainders[0].id, remainders[0].grams + returned);
+  else if (returned > 0)
+    reopened.push({
+      ...item,
+      id: freeSplitId(data.surplus, item.id),
+      grams: returned,
+      status: "open",
+      partner: null,
+      collected: null,
+      people: null,
+      closed: null,
+      checks: { ...unchecked, unserved: item.checks.unserved },
+    });
+  let extra = Math.max(0, -returned);
+  for (const row of remainders) {
+    const taken = Math.min(extra, row.grams);
+    if (taken) weights.set(row.id, row.grams - taken);
+    extra -= taken;
+  }
+  if (extra) return null;
+  return data.surplus.flatMap((row): Surplus[] => {
     if (row.id === item.id)
-      return [{ ...row, grams: row.grams + extra, collected: grams }];
-    if (extra && row.id === remainder?.id)
-      return row.grams > extra ? [{ ...row, grams: row.grams - extra }] : [];
-    return [row];
+      return [{ ...row, grams, collected: grams }, ...reopened];
+    const left = weights.get(row.id);
+    if (left === undefined) return [row];
+    if (!left) return [];
+    return [
+      {
+        ...row,
+        grams: left,
+        checks:
+          left > row.grams
+            ? { ...unchecked, unserved: row.checks.unserved }
+            : row.checks,
+      },
+    ];
   });
 }
 
@@ -644,6 +788,7 @@ export function rescueDemo(
       open: "00:00",
       close: "00:00",
       avoid: ["tfda:peanuts"],
+      declared: true,
     },
     {
       id: "rescue-wind",
@@ -655,6 +800,7 @@ export function rescueDemo(
       open: "00:00",
       close: "00:00",
       avoid: ["tfda:peanuts"],
+      declared: true,
     },
     {
       id: "rescue-hill",
@@ -666,6 +812,7 @@ export function rescueDemo(
       open: "00:00",
       close: "00:00",
       avoid: [],
+      declared: true,
     },
   ];
   const stamp = (m: number) => new Date(now + m * minute).toISOString();

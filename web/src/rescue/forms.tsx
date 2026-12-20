@@ -19,6 +19,8 @@ import {
   editListing,
   listingIssues,
   nearDuplicate,
+  similarDishes,
+  sourceReady,
   taipeiDay,
   taipeiInput,
   unchecked,
@@ -268,7 +270,27 @@ export function ListingForm({
   const [storage, setStorage] = useState<Storage>(previous?.storage ?? "hot");
   const [error, setError] = useState("");
   const [duplicate, setDuplicate] = useState("");
+  const [typed, setTyped] = useState(previous?.food ?? "");
+  const [madeDay, setMadeDay] = useState(
+    previous ? taipeiDay(Date.parse(previous.made)) : "",
+  );
   const selected = options.find((row) => row.id === source);
+  const dish = selected?.dish.name ?? typed;
+  const similar =
+    dish.trim() &&
+    (!madeDay || madeDay === taipeiDay(opened)) &&
+    !(previous && key(previous.food) === key(dish))
+      ? similarDishes(
+          data,
+          dish,
+          opened,
+          previous,
+          bilingualNames,
+          selected?.meal.id ?? null,
+        )
+      : { lunch: [], listed: [] };
+  const names = (list: string[]) =>
+    [...new Set(list.map((name) => local(name, t)))].join(t("、", ", "));
   const originalTime = (field: "made" | "useBy") =>
     previous ? taipeiInput(Date.parse(previous[field])) : "";
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -365,10 +387,15 @@ export function ListingForm({
             "登記重量超過此菜的未供應餘量。",
             "Weight exceeds the unlisted amount for this dish.",
           ),
-          "source-required": t(
-            "同名菜已在今天的午餐紀錄中。請從來源選擇該菜。",
-            "Today's lunch contains this dish. Select it as the source.",
-          ),
+          "source-required": sourceReady(data, food, Date.now(), bilingualNames)
+            ? t(
+                "今天的午餐已有這道菜。請從來源選擇；若來源沒有，代表未供應量已全部登記。",
+                "Today's lunch has this dish. Select it as the source. If it is not there, all its unserved food is already listed.",
+              )
+            : t(
+                "今天的午餐有這道菜，但還沒有未供應量。請先秤未供應量，再從來源選擇。",
+                "Today's lunch has this dish but no unserved weight. Weigh the unserved food first, then select it as the source.",
+              ),
         }[issue],
       );
       return;
@@ -398,6 +425,7 @@ export function ListingForm({
           value={source}
           onChange={(e) => {
             select(e.target.value);
+            setTyped(previous?.food ?? "");
             setGrams(
               String(
                 options.find((row) => row.id === e.target.value)?.available ??
@@ -428,6 +456,7 @@ export function ListingForm({
             defaultValue={
               selected ? local(selected.dish.name, t) : (previous?.food ?? "")
             }
+            onChange={(e) => setTyped(e.target.value)}
           />
         </label>
         <label>
@@ -448,6 +477,7 @@ export function ListingForm({
             name="made"
             type="datetime-local"
             defaultValue={originalTime("made")}
+            onChange={(e) => setMadeDay(e.target.value.slice(0, 10))}
           />
         </label>
         <label>
@@ -459,6 +489,33 @@ export function ListingForm({
             defaultValue={originalTime("useBy")}
           />
         </label>
+      </div>
+      <div role="status" className="rescue-similar">
+        {similar.lunch.length > 0 && (
+          <p className="rescue-warning">
+            {t("今天的午餐有相近的菜：", "Similar dish in today's lunch: ")}
+            {names(similar.lunch)}
+            {similar.lunch.some((name) => sourceReady(data, name, opened))
+              ? t(
+                  "。若是同一道，請從來源選擇，避免重複登記。",
+                  ". If it is the same dish, select it as the source to avoid listing it twice.",
+                )
+              : t(
+                  "。若是同一道，請先秤未供應量，再從來源選擇。",
+                  ". If it is the same dish, weigh the unserved food first, then select it as the source.",
+                )}
+          </p>
+        )}
+        {similar.listed.length > 0 && (
+          <p className="rescue-warning">
+            {t("今天已登記相近的菜：", "Similar food already listed today: ")}
+            {names(similar.listed)}
+            {t(
+              "。請確認不是同一批。",
+              ". Check that this is a separate batch.",
+            )}
+          </p>
+        )}
       </div>
       <label>
         {t("保存方式", "Storage")}
@@ -572,6 +629,15 @@ export function PartnerForm({
       );
       return;
     }
+    if (!data.has("avoid-confirmed")) {
+      setError(
+        t(
+          "請先與夥伴確認避開清單（包含沒有要避開的項目）。",
+          "Confirm the avoid list with the partner, including if there is nothing to avoid.",
+        ),
+      );
+      return;
+    }
     setError("");
     update({
       id: partner?.id ?? crypto.randomUUID(),
@@ -583,6 +649,7 @@ export function PartnerForm({
       capacity,
       storage,
       avoid,
+      declared: true,
     });
   }
   return (
@@ -671,6 +738,13 @@ export function PartnerForm({
         </div>
       </fieldset>
       <AllergenFields t={t} items={partner?.avoid ?? []} />
+      <label className="choice">
+        <input name="avoid-confirmed" type="checkbox" required />
+        {t(
+          "已與夥伴確認這份清單；全部留空表示沒有要避開的過敏原。",
+          "I confirmed this list with the partner. Leaving it empty means there is nothing to avoid.",
+        )}
+      </label>
       {error && (
         <p className="error" role="alert">
           {error}

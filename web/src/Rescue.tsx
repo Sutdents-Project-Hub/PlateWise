@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HandHeart, Plus } from "lucide-react";
 import type { Partner, Space, Surplus } from "./core";
 import {
+  avoidUnconfirmed,
   collect,
   compatible,
   correctCollection,
@@ -68,6 +69,11 @@ const allergens = (item: Surplus, t: T) =>
   (item.declared
     ? t("無已知過敏原", "None identified")
     : t("未確認", "Unconfirmed"));
+const avoidList = (partner: Partner, t: T) =>
+  partner.avoid.map((name) => allergenLabel(name, t)).join(", ") ||
+  (partner.declared
+    ? t("無", "None")
+    : t("未確認，請編輯夥伴", "Unconfirmed. Edit this partner"));
 const statusNames = (t: T) => ({
   open: t("待媒合", "Open"),
   reserved: t("已預留", "Reserved"),
@@ -169,6 +175,17 @@ export function Rescue({ t, data, save }: View) {
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // The button that opened the dialog, then its card, then the list heading.
+  const pressed = useRef<HTMLElement | null>(null);
+  const opener = useRef<(HTMLElement | null)[]>([]);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (dialog || !opener.current.length) return;
+    [...opener.current, heading.current]
+      .find((element) => element?.isConnected)
+      ?.focus();
+    opener.current = [];
+  }, [dialog]);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => window.clearInterval(timer);
@@ -186,6 +203,9 @@ export function Rescue({ t, data, save }: View) {
     setNotice("");
   };
   const open = (value: Dialog) => {
+    opener.current = [pressed.current, pressed.current?.closest("article")].map(
+      (element) => element ?? null,
+    );
     setError("");
     setNotice("");
     setDialog(value);
@@ -271,7 +291,14 @@ export function Rescue({ t, data, save }: View) {
   ) : null;
 
   return (
-    <div className="rescue">
+    <div
+      className="rescue"
+      onClickCapture={(e) => {
+        // Safari does not focus a clicked button, so remember it here.
+        const button = (e.target as Element).closest("button");
+        if (e.currentTarget.contains(button)) pressed.current = button;
+      }}
+    >
       <section className="card rescue-intro">
         <div className="rescue-intro-body">
           <div className="rescue-icon" aria-hidden="true">
@@ -329,7 +356,9 @@ export function Rescue({ t, data, save }: View) {
           aria-label={t("餘食清單", "Surplus list")}
         >
           <div className="rescue-section-heading">
-            <h2>{t("餘食清單", "Surplus list")}</h2>
+            <h2 ref={heading} tabIndex={-1}>
+              {t("餘食清單", "Surplus list")}
+            </h2>
             <p className="rescue-muted">
               {t(
                 "規則式最佳化優先分配最多重量，再比較適合度。預計行車 ",
@@ -363,7 +392,7 @@ export function Rescue({ t, data, save }: View) {
             const problems = active ? safetyIssues(item, now) : [];
             const timeLeft = Date.parse(item.useBy) - now;
             return (
-              <article key={item.id} className="card rescue-item">
+              <article key={item.id} tabIndex={-1} className="card rescue-item">
                 <div className="rescue-item-head">
                   <div>
                     <h3>{local(item.food, t)}</h3>
@@ -465,7 +494,15 @@ export function Rescue({ t, data, save }: View) {
                                 <strong>{local(partner.name, t)}</strong>
                                 <p className="rescue-muted">
                                   {reasons
-                                    .map((reason) => reasonName(reason, t))
+                                    .map((reason) =>
+                                      reason === "manual" &&
+                                      avoidUnconfirmed(partner)
+                                        ? t(
+                                            "夥伴的避開清單未確認，須人工核對",
+                                            "Partner's avoid list is unconfirmed. Manual review needed",
+                                          )
+                                        : reasonName(reason, t),
+                                    )
                                     .join(" · ")}
                                   {allergens.length > 0 &&
                                     " (" +
@@ -634,14 +671,15 @@ export function Rescue({ t, data, save }: View) {
                     ? t("全天", "All day")
                     : partner.open + "–" + partner.close}
                 </p>
-                {!!partner.avoid.length && (
-                  <p className="rescue-muted">
-                    {t("避開", "Avoid")} ·{" "}
-                    {partner.avoid
-                      .map((name) => allergenLabel(name, t))
-                      .join(", ")}
-                  </p>
-                )}
+                <p
+                  className={
+                    avoidUnconfirmed(partner)
+                      ? "rescue-warning"
+                      : "rescue-muted"
+                  }
+                >
+                  {t("避開", "Avoid")} · {avoidList(partner, t)}
+                </p>
                 <div className="rescue-actions">
                   <button
                     className="link"
@@ -770,7 +808,12 @@ export function Rescue({ t, data, save }: View) {
                 if (rows)
                   commit(
                     { ...data, surplus: rows },
-                    t("已更正取件重量。", "Collected weight corrected."),
+                    grams < dialog.item.grams
+                      ? t(
+                          "已更正取件重量。差額已放回待媒合，請重新確認食安。",
+                          "Collected weight corrected. The difference is open again and needs new safety checks.",
+                        )
+                      : t("已更正取件重量。", "Collected weight corrected."),
                   );
                 else
                   fail(
@@ -791,6 +834,12 @@ export function Rescue({ t, data, save }: View) {
                   defaultValue={dialog.item.collected ?? undefined}
                 />
               </label>
+              <p className="rescue-muted">
+                {t(
+                  "改少時，差額會放回待媒合，並需重新確認食安。",
+                  "If you lower it, the difference opens again and needs new safety checks.",
+                )}
+              </p>
               <button className="primary">
                 {t("儲存更正", "Save correction")}
               </button>
@@ -812,10 +861,8 @@ export function Rescue({ t, data, save }: View) {
                 {local(dialog.item.food, t)} · {allergens(dialog.item, t)}
               </p>
               <p>
-                {local(dialog.partner.name, t)} ·{" "}
-                {dialog.partner.avoid
-                  .map((name) => allergenLabel(name, t))
-                  .join(", ") || t("無避開項目", "No listed exclusions")}
+                {local(dialog.partner.name, t)} · {t("避開", "Avoid")} ·{" "}
+                {avoidList(dialog.partner, t)}
               </p>
               <ManualConfirmation t={t} />
               <button className="primary">
