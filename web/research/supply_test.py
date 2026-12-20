@@ -1,4 +1,10 @@
 import unittest
+import json
+from datetime import date, timedelta
+from subprocess import check_output
+from pathlib import Path
+
+from supply_attendance import series
 
 import numpy as np
 
@@ -25,6 +31,27 @@ class SupplyTest(unittest.TestCase):
                          [100, 100, 120, 100, 120, 120])
         self.assertEqual(plans[4, 0], 100)
         np.testing.assert_array_equal(plans[:5], plan(actual[:4]+[200, 200])[:5])
+
+
+    def test_shared_attendance_sequence(self):
+        # Cross language, including short history, ties and score eviction.
+        rows = [((date(2024, 1, 1)+timedelta(days=i+i//5*2)).isoformat(),
+                 i % 4 == 1, 80 + (37*i % 19) + 25*(i%4 == 1) if i < 90 else 140+i//4)
+                for i in range(175)]
+        expected = list(series(rows, 60))[1:]
+        script = """
+import {attendance} from './src/supply/attendance.ts'
+import {readFileSync} from 'node:fs'
+const rows=JSON.parse(readFileSync(0,'utf8')).map(([date,event,people])=>({date,event,people}))
+console.log(JSON.stringify(rows.slice(1).map(target=>{
+  const {people,method}=attendance(rows,target)
+  return [people,method]
+})))
+"""
+        actual = check_output(["node", "--input-type=module", "-e", script],
+                              cwd=Path(__file__).resolve().parents[1],
+                              input=json.dumps(rows), text=True)
+        self.assertEqual(json.loads(actual), [list(x) for x in expected])
 
 
 if __name__ == "__main__":

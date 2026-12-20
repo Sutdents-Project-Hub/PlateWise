@@ -8,13 +8,13 @@ Start with the mean after three usable lunches. Compare separate unit-penalty ri
 
 Predict each date before updating scores. From five signed per-person errors onward, use absolute error rank ceil(0.8 × (n + 1)) for a symmetric approximate 80% range, rounded outward. Scale signed errors to expected diners, add forecast grams and clip at zero. Use rank min(n, ceil((n + 1) × r/(1+r))) for shortage cost r, default 4. Floor at forecast and bounded shortage evidence, then round up to a batch. Report average positive excess and estimate risk as (exceedances + 1)/(n + 1). Hide percentages below 20 errors or when the floor raises the batch count. All ranges and risks assume accurate attendance. Observed weather and changing menus also limit calibration.
 
-Replay uses recorded attendance for the rule and the logged lunch, fixing menu and event without target weather. The demo's original preparation also used actual diners. Live records cannot establish what staff knew in advance. Among the latest 30 servings exclude shortages and unsupported or uncalibrated dates. Use logged take as fixed demand. Total weighted loss equals surplus plus r times shortfall. **Simulated demo** at 4:1 with 500 g batches, 64 eligible dish-days: logged 866.320 kg prepared and 68.594 kg unserved, replay 845.500 kg prepared, 47.775 kg left and 0.001 kg short. Weighted loss fell from 68.594 to 47.779 kg-equivalent, with 9 worse days out of 64. Portion changes and substitution could change take.
+Replay uses recorded attendance for the rule and the logged lunch, fixing menu and event without target weather. The demo's original preparation also used actual diners. Live records cannot establish what staff knew in advance. Among the latest 30 servings exclude shortages and unsupported or uncalibrated dates. Use logged take as fixed demand. Total weighted loss equals surplus plus r times shortfall. **Simulated demo** at 4:1 with 500 g batches, 114 eligible dish-days: logged 1,453.300 kg prepared and 102.089 kg unserved, replay 1,423.000 kg prepared, 71.874 kg left and 0.085 kg short. Weighted loss fell from 102.089 to 72.214 kg-equivalent, with 30 worse dish-days out of 114. Portion changes and substitution could change take.
 
 Manual weather works offline. A tap sends only coarse city coordinates and date as location and time inputs to [Open-Meteo](https://open-meteo.com/en/docs), requesting daily maximum temperature (°C) and rain (mm) in local time. The provider sees network metadata. [Free API terms](https://open-meteo.com/en/terms) restrict use to noncommercial projects. Weather data by Open-Meteo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## External attendance proxy
 
-**Post hoc comparison used in the chart.** Over 10,136 Swedish site-days at 34 sites, the study's rolling 4:1 buffer left **1.596 fewer portions per site-day** than a percentage reselected at each site each day at equal mean shortfall (2.589 portions). The paired site bootstrap 95% interval was 0.783 to 2.612 fewer. This attendance simulation cannot establish measured waste reduction or validate dish-level grams.
+**First post hoc comparison.** The chart now uses [the local attendance results](#local-attendance-results). Over 10,136 Swedish site-days at 34 sites, the study's rolling 4:1 buffer left **1.596 fewer portions per site-day** than a percentage reselected at each site each day at equal mean shortfall (2.589 portions). The paired site bootstrap 95% interval was 0.783 to 2.612 fewer. This attendance simulation cannot establish measured waste reduction or validate dish-level grams.
 
 After [ingestion and source checks](README.md), run `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 .venv/bin/python supply.py` here to regenerate [aggregate results](../src/supply/evidence.json). Optional argument points to the normalized cache directory. Finland uses DINERS on all 20 intervention dates, independent of waste-field inconsistencies. Sweden uses positive, unambiguous plate counts by site in 2019–2020. See [Kuusisto, Latva & Wilén, CC BY 4.0](https://doi.org/10.5281/zenodo.20825233) and [Malefors, CC BY-NC 3.0](https://doi.org/10.17632/4zr5dwnbbv.2). No Swedish records or fitted parameters ship. Western Finland and author affiliation do not establish a school city. Swedish sites lack verified city mapping. No historical weather join or external weather claim.
 
@@ -69,19 +69,59 @@ Finland's original rolling rule lost on pinball to both fixed and daily percenta
 
 ## Dish forecast regression check
 
-Run `python3 supply_demo.py` here with Node 24, web dependencies and Git history available. Replaying the **simulated** 24-lunch demo after eight warm-up dates gives 16 dates × 4 dishes = 64 paired predictions. The historical mean versus multi-feature ridge selector (559046b) had 308.6875 g MAE per dish-serving. The single-feature selector (803b642) had 204.953125 g. The stricter selector now has 282.140625 g MAE, a regression versus 803b642 but below 559046b. All four next-day demo forecasts at 100 diners still select event status. This check supplies observed attendance, menu, event and weather and cannot establish real-world accuracy. Finland supplies attendance, weekday and menu IDs, but plate waste and combined kitchen/serving waste cannot recover grams taken per dish. No valid Finnish dish-target comparison was possible.
+Run `python3 supply_demo.py` here with Node 24, web dependencies and Git history available. Replaying the current **simulated** 40-lunch demo gives 120 paired predictions after eight earlier servings of each dish. The historical mean versus multi-feature ridge selector (559046b) had 257.9 g MAE per dish-serving, the single-feature selector (803b642) 260.4 g and the current stricter selector 256.0 g. The three are practically equal here, and no next-day demo forecast selects an extra input. This check supplies observed attendance, menu, event and weather and cannot establish real-world accuracy. Finland supplies attendance, weekday and menu IDs, but plate waste and combined kitchen/serving waste cannot recover grams taken per dish. No valid Finnish dish-target comparison was possible.
 
 
 ## Synthetic calibration and false selection
 
 Run `python3 supply_noise.py` from this directory with web dependencies and Node supporting TypeScript stripping. It exercises the current TypeScript code including the demo replay. Seed 20261220, 1,500 independent histories per length, 80–120 diners, independent event, menu and weather, normal take per diner (mean 150 g, SD 15 g), exact attendance, 4:1, 1 g batches. Each row tests a fresh next lunch. Every selected feature is spurious here. Risk below 20 errors is internal only.
 
-| Prior lunches | False selections | Mean estimated risk | Actual shortage | Range coverage |
-|---:|---:|---:|---:|---:|
-| 8 | 0 (0%) | 16.67% | 242 (16.13%) | 83.60% |
-| 12 | 0 (0%) | 19.98% | 286 (19.07%) | 82.80% |
-| 20 | 91 (6.07%) | 16.66% | 226 (15.07%) | 84.07% |
-| 30 | 18 (1.20%) | 17.85% | 241 (16.07%) | 83.40% |
-| 60 | 0 (0%) | 18.96% | 297 (19.80%) | 83.20% |
+| Prior lunches | False selections | Mean estimated risk | Actual shortage | Range coverage | Shortage, count also estimated | Coverage, count also estimated |
+|---:|---:|---:|---:|---:|---:|---:|
+| 8 | 0 (0%) | 16.67% | 242 (16.13%) | 83.60% | 222 (14.80%) | 84.13% |
+| 12 | 0 (0%) | 19.98% | 286 (19.07%) | 82.80% | 287 (19.13%) | 82.60% |
+| 20 | 91 (6.07%) | 16.66% | 226 (15.07%) | 84.07% | 211 (14.07%) | 85.67% |
+| 30 | 18 (1.20%) | 17.85% | 241 (16.07%) | 83.40% | 259 (17.27%) | 85.13% |
+| 60 | 0 (0%) | 18.96% | 297 (19.80%) | 83.20% | 266 (17.73%) | 82.07% |
 
 At 8 and 12 lunches the trial gate precludes selection. Tests with strong event, rain, temperature and co-served dish signals still selected the corresponding feature. These controlled checks do not cover attendance forecast error, correlated inputs, distribution shifts or censored demand.
+
+## Local attendance protocol locked before scoring this selector
+
+This is a **post hoc** study. Previous experiments repeatedly examined the 2019–2020 test period. No Swedish parameters are transferred. Each site independently predicts the next observed service. Service dates are known. No event labels exist in the normalized Swedish counts, so event is always false there.
+
+- Below five prior lunches, carry forward the most recent count. From five use the last five mean. Starting with ten previously scored services, minimize summed absolute count errors over up to 60 past scored services. Score from the sixth service onward, after making that day's prediction. Options in tie order are last five mean, last 20 mean, previous count, same weekday mean (at least two), same event status mean (at least three), and midpoint of the rounded last five mean and previous count. Use up to 20 prior services for matching, fall back to last five and round all predictions half up.
+- The only tuned setting was score history. Run `python3 supply_attendance.py` on the normalized cache. On 13,567 Swedish site-days in 2017–2018 with 25 prior observations, MAE for 10, 20, 40 and 60 scores was 10.6931, 10.9010, 10.6279 and 10.4187 diners respectively. Use 60. Earlier records supply history. No post-2018 observations enter this choice.
+- Evaluate once on the existing 2019–2020 common dates, also split before and from March 1, 2020. Keep online histories across the split. Compare last 20, frozen lag ridge and local selection. Apply the same finite-sample 4:1 buffer to each, using up to 60 earlier signed count errors (from 20 prior observations, five errors required), round up to whole portions and never go below point demand. Report MAE, pinball and matched surplus versus daily site percentages with the existing 2,000 paired site draws and dense cost grid. Keep original-rank results separately. Adopt only if pooled MAE and 4:1 pinball both beat the buffered last 20. Segments and ridge are descriptive. The original test period is not an independent replication.
+
+## Local attendance results
+
+The adoption rule passed. Over 10,136 site-days (103 diners on average) the selector cut attendance MAE from 18.93 to 10.68 diners and 4:1 pinball loss from 6.418 to 4.438 versus the buffered last-20 mean. It also beat the frozen lag ridge without moving any Swedish parameter.
+
+| 4:1 policy | MAE | Pinball | Surplus | Shortage |
+|---|---:|---:|---:|---:|
+| **Local selector + buffer (app)** | 10.685 | 4.438 | 10.499 | 2.923 |
+| Previous count + buffer | 11.412 | 4.853 | 11.574 | 3.173 |
+| Previous count + daily percentage | 11.412 | 5.035 | 10.058 | 3.780 |
+| Lag ridge + buffer | 13.080 | 5.138 | 15.232 | 2.614 |
+| Last 20 + buffer | 18.926 | 6.418 | 22.538 | 2.388 |
+| Last 20 + daily percentage | 18.926 | 6.597 | 20.434 | 3.138 |
+
+**The previous count is the fair reference.** The app already filled in the last lunch's count, so a comparison with the last 20 overstates the change. We added the previous count after seeing the first results. Its percentage is reselected daily per site by the same procedure as above, with cost ratios every 0.5 between 9 and 19 so that resampled matches avoid long chords.
+
+| Surplus difference at equal shortfall | Estimate | 95% site bootstrap |
+|---|---:|---:|
+| App versus previous count + daily percentage, at 2.923 short | **−4.767** | −8.688 to −2.099 |
+| Same, before March 2020 (7,836 site-days) | −5.152 | −9.791 to −2.086 |
+| Same, from March 2020 (2,300 site-days) | −3.654 | −5.869 to −2.031 |
+| Previous count + buffer versus the same reference, at 3.173 short | −1.722 | −2.312 to −1.157 |
+| App versus last 20 + daily percentage, at 2.923 short | −10.870 | −16.909 to −6.165 |
+
+Limits of this result:
+
+- Gains are uneven. Matching each site separately, 31 of 33 comparable sites favored the app with a median of −1.2 portions. Leaving out the single most influential site (539 diners on average) reduces the pooled difference to −3.1.
+- On attendance error alone, the selector beat the previous count at only 13 of 34 sites. The mean difference of −0.73 diners has a 95% site interval of −1.85 to +0.02. Treat the point forecast as about as good as the last count. Most of the benefit comes from using recent counts and from the buffer.
+- Swedish counts carry no event labels, so the event option is untested here. Finland has one site and 20 days and was not used.
+- Matched differences describe the test period. They cannot show measured waste reduction.
+
+In automatic mode the app scores each past lunch with the count it would have estimated then, and keeps one error per lunch in grams. This avoids assuming that attendance and appetite errors are independent. Typing a count returns to per-diner errors and assumes the count is right.

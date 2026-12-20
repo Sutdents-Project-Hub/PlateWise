@@ -1,34 +1,37 @@
 import { num, type T } from "../ui";
 import evidence from "./evidence.json";
 
-const { frontier, rolling, ratios, n, sites } = evidence.sweden;
+const { frontier, localVsLast, ratios, n, sites, scores, dailyLastLine } =
+  evidence.sweden.attendance.all;
 const x = (short: number) => 30 + short * 30;
 const y = (left: number) => 174 - left * 3.5;
 
 export function SupplyEvidence({ t }: { t: T }) {
   const names = {
-    daily: t("逐站調整", "Daily site %"),
-    rolling: t("滾動緩衝", "Rolling"),
-    ridge: t("嶺迴歸＋緩衝", "Ridge + buffer"),
+    dailyLast: t("上一餐加比例", "Last count + %"),
+    rolling: t("近 20 餐", "Last 20"),
+    local: t("本機預估（App）", "Local estimate (app)"),
+    ridge: t("研究用嶺迴歸", "Research ridge"),
   };
   const curves = [
-    { key: "daily", color: "#81451d", dash: "5 3", symbol: "■" },
-    { key: "rolling", color: "#15543f", dash: undefined, symbol: "●" },
+    { key: "dailyLast", color: "#81451d", dash: "5 3", symbol: "■" },
+    { key: "rolling", color: "#526477", dash: "6 2 1 2", symbol: "◆" },
     { key: "ridge", color: "#414788", dash: "2 2", symbol: "▲" },
+    { key: "local", color: "#15543f", dash: undefined, symbol: "●" },
   ] as const;
-  const difference = num(-rolling.delta, 2);
-  const shortage = num(evidence.sweden.scores.meanBuffered.short, 2);
-  const interval = [...rolling.ci]
+  const difference = num(-localVsLast.delta, 1);
+  const shortage = num(scores.local.short, 2);
+  const interval = [...localVsLast.ci]
     .reverse()
-    .map((v) => num(-v, 2))
+    .map((v) => num(-v, 1))
     .join(t(" 至 ", " to "));
   return (
     <section className="card">
       <h2>{t("瑞典備餐模擬", "Swedish preparation simulation")}</h2>
       <p className="mt-2">
         {t(
-          `每站每日平均缺 ${shortage} 份時，4:1 滾動緩衝比各站每日依歷史重選比例少剩 ${difference} 份（95% 區間 ${interval}）。`,
-          `At ${shortage} portions short per site-day, the 4:1 rolling buffer left ${difference} fewer portions than a percentage updated daily at each site (95% interval ${interval}).`,
+          `同樣平均缺 ${shortage} 份時，App 的人數預估加緩衝，比「上一餐人數加每日調整的比例」少剩 ${difference} 份（95% 區間 ${interval}）。`,
+          `At the same ${shortage} portions short per site-day, the app’s attendance estimate and buffer left ${difference} fewer portions than the last count plus a percentage retuned daily (95% interval ${interval}).`,
         )}
       </p>
       <figure className="max-w-lg mx-auto my-4">
@@ -76,9 +79,9 @@ export function SupplyEvidence({ t }: { t: T }) {
                 fill="none"
                 stroke={c.color}
                 strokeDasharray={c.dash}
-                strokeWidth="2"
-                points={(c.key === "daily"
-                  ? evidence.sweden.dailyLine
+                strokeWidth={c.key === "local" ? 2.8 : 1.5}
+                points={(c.key === "dailyLast"
+                  ? dailyLastLine
                   : frontier[c.key]
                 )
                   .map(([w, s]) => x(s) + "," + y(w))
@@ -86,8 +89,10 @@ export function SupplyEvidence({ t }: { t: T }) {
               />
               {frontier[c.key].map(([w, s], i) => (
                 <g key={i} transform={`translate(${x(s)} ${y(w)})`}>
-                  {c.key === "daily" ? (
+                  {c.key === "dailyLast" ? (
                     <rect x="-3.5" y="-3.5" width="7" height="7" />
+                  ) : c.key === "rolling" ? (
+                    <path d="M0 -4L4 0L0 4L-4 0Z" />
                   ) : c.key === "ridge" ? (
                     <path d="M0 -5L4 3H-4Z" />
                   ) : (
@@ -120,8 +125,8 @@ export function SupplyEvidence({ t }: { t: T }) {
       </figure>
       <p className="text-sm">
         {t(
-          `瑞典 ${sites} 站共 ${num(n)} 個供餐日，以餐盤數估算需求，逐站比較為事後分析，用內插法對齊缺口。未實測減廢或天氣影響。芬蘭僅 20 日，樣本太小。`,
-          `Sweden, ${num(n)} site-days at ${sites} sites. Plate counts proxy demand. This post hoc comparison matches shortfalls by interpolation. Waste reduction and weather effects were not measured. Finland's 20 days are too few for inference.`,
+          `瑞典 ${sites} 站共 ${num(n)} 個供餐日，以餐盤數估算需求，事後分析，以內插法對齊缺口。多數餐廳差距較小，中位數約 1.2 份。未實測減廢。`,
+          `Sweden, ${num(n)} site-days at ${sites} sites. Plate counts proxy demand. Post hoc comparison at interpolated shortfalls. Most sites gained less, with a median near 1.2 portions. Waste reduction was not measured.`,
         )}{" "}
         <a className="underline" href="https://doi.org/10.17632/4zr5dwnbbv.2">
           Malefors · CC BY-NC 3.0

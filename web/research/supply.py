@@ -8,6 +8,7 @@ import sys
 
 import numpy as np
 from sklearn.linear_model import Ridge
+from supply_attendance import series
 
 ROOT = Path(__file__).resolve().parent
 RATIOS = (1, 2, 4, 9, 19)
@@ -50,6 +51,8 @@ def lag_ridge(features, counts, base, days):
 
 GRID = np.arange(1001)
 COSTS = np.unique(np.r_[RATIOS, np.arange(3, 9.25, .25)])
+# Attendance resamples can need higher costs, so leave no sparse stretch.
+DENSE = np.unique(np.r_[COSTS, np.arange(9.5, 19, .5)])
 
 
 def prep(values, step):
@@ -60,14 +63,14 @@ def prep(values, step):
 def daily(site, total, actual, test):
     """Minimize each site's cumulative past loss before observing today's count."""
     scores = {}
-    result = np.zeros((len(total), len(COSTS)), dtype=int)
+    result = np.zeros((len(total), len(DENSE)), dtype=int)
     for i, (group, value, y) in enumerate(zip(site, total, actual)):
         if group not in scores:
             scores[group] = np.zeros((2, len(GRID)), dtype=np.int64)
         over, under = scores[group]
         options = prep(value, GRID)
         if test[i]:
-            steps = np.argmin(over + COSTS[:, None]*under, axis=1)
+            steps = np.argmin(over + DENSE[:, None]*under, axis=1)
             result[i] = options[steps]
         over += np.maximum(options-y, 0)
         under += np.maximum(y-options, 0)
@@ -115,7 +118,7 @@ def matched(rolling, fixed_curve):
     return float(over - np.interp(under, x, [points[s] for s in x]))
 
 
-def comparison(site, curves):
+def comparison(site, curves, attendance=False):
     # Aggregate once per site. Identical draws keep each contrast paired.
     groups, index, sizes = np.unique(site, return_inverse=True, return_counts=True)
     draws = np.random.default_rng(20261220).integers(len(groups), size=(2000, len(groups)))
@@ -127,18 +130,22 @@ def comparison(site, curves):
         totals = np.array([values[index == i].sum(axis=0) for i in range(len(groups))])
         samples[name] = (weights @ totals.reshape(len(groups), -1)).reshape(len(weights), -1, 2)
     result = dict(sites=len(groups), ratios=RATIOS, frontier={})
-    for name in ("daily", "rolling", "ridge"):
+    for name in ("daily", "dailyLast", "rolling", "ridge", "last", "local"):
         if name in samples:
             curve = samples[name][0]
-            if name == "daily":
-                result["dailyLine"] = curve.round(5).tolist()
-                curve = curve[np.searchsorted(COSTS, RATIOS)]
+            if name in ("daily", "dailyLast"):
+                result[name + "Line"] = curve.round(5).tolist()
+                curve = curve[np.searchsorted(DENSE if attendance else COSTS, RATIOS)]
             result["frontier"][name] = curve.round(5).tolist()
 
-    for name, candidate, reference in (
+    contrasts = (
         ("rolling", "rolling", "daily"), ("dense", "rolling", "dense"),
         ("original", "rolling", "fixed"), ("corrected", "corrected", "daily"),
-        ("ridge", "ridge", "daily")):
+        ("ridge", "ridge", "daily"))
+    if attendance:
+        contrasts = [(k, k, "daily") for k in ("local", "last", "rolling", "ridge")]
+        contrasts += [(k + "VsLast", k, "dailyLast") for k in ("local", "last")]
+    for name, candidate, reference in contrasts:
         if candidate not in samples:
             continue
         delta, *draws = [matched(point, curve) for point, curve in
@@ -151,6 +158,42 @@ def comparison(site, curves):
                         if valid else None)
         result[name] = item
     return result
+
+
+def attendance_study(sites, site, days, actual, points, test, adaptive):
+    local, last = [], []
+    for records in sites.values():
+        lunches = [(day, False, y) for day, y in sorted(records)]
+        local.extend(p for p, _ in list(series(lunches, 60))[20:])
+        last.extend(y for _, _, y in lunches[19:-1])
+    last = np.array(last)
+    point = dict(local=np.array(local), last=last, rolling=points["mean"], ridge=points["ridge"])
+    batches = {k: calibrate(site, p, actual, corrected=True)[0] for k, p in point.items()}
+    batches["daily"] = adaptive
+    # The same daily percentage, applied to the previous count.
+    batches["dailyLast"] = daily(site, last * 20, actual, test)
+    point["dailyLast"] = last
+
+    def period(mask):
+        scores, curves = {}, {}
+        for name, prep in batches.items():
+            delta = prep[mask] - actual[mask, None]
+            assert np.isfinite(delta).all()
+            curves[name] = np.stack([np.maximum(delta, 0), np.maximum(-delta, 0)], axis=-1)
+            position = np.searchsorted(DENSE, 4) if name.startswith("daily") else RATIOS.index(4)
+            over, under = curves[name][:, position].mean(axis=0)
+            mae = np.abs(point.get(name, points["mean"])[mask]-actual[mask]).mean()
+            scores[name] = dict(mae=round(float(mae), 4), pinball=round(float((over+4*under)/5), 4),
+                                waste=round(float(over), 4), short=round(float(under), 4))
+        comparison_data = comparison(site[mask], curves, attendance=True)
+        if not np.array_equal(mask, test):
+            for key in ("dailyLine", "dailyLastLine", "frontier"):
+                del comparison_data[key]
+        return dict(n=int(mask.sum()), start=str(min(days[mask])), end=str(max(days[mask])),
+                    scores=scores, **comparison_data)
+
+    return dict(all=period(test), before=period(test & (days < "2020-03-01")),
+                pandemic=period(test & (days >= "2020-03-01")))
 
 
 def evaluate(sites, start, ridge=False):
@@ -174,7 +217,8 @@ def evaluate(sites, start, ridge=False):
                                  [round(float(v), 3) for v in values]))
 
     score("fixed", "mean", fixed_prep[:, RATIOS.index(4)])
-    adaptive = daily(site, total, actual, test)
+    frontier = daily(site, total, actual, test)
+    adaptive = frontier[:, np.searchsorted(DENSE, COSTS)]
     score("daily", "mean", adaptive[:, np.searchsorted(COSTS, 4)])
     revised, _ = calibrate(site, base, actual, corrected=True)
     score("corrected", "mean", revised[:, RATIOS.index(4)])
@@ -189,8 +233,11 @@ def evaluate(sites, start, ridge=False):
     for name, values in policies.items():
         delta = values - actual[test, None]
         curves[name] = np.stack([np.maximum(delta, 0), np.maximum(-delta, 0)], axis=-1)
-    return dict(n=int(test.sum()), start=str(min(days[test])), end=str(max(days[test])),
+    result = dict(n=int(test.sum()), start=str(min(days[test])), end=str(max(days[test])),
                 scores=scores, **comparison(site[test], curves))
+    if ridge:
+        result["attendance"] = attendance_study(sites, site, days, actual, points, test, frontier)
+    return result
 
 
 if __name__ == "__main__":
