@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { causes, day, key, ordered, type Pantry, type Waste } from "../core";
-import { estimatedNote, weighedNote } from "../home-core";
+import {
+  addHouseholdWaste,
+  estimatedNote,
+  setClearDay,
+  weighedNote,
+} from "../home-core";
 import { local, weight, type View } from "../ui";
 import { causeLabels, commonFoods, foodInfo } from "./foods";
 
@@ -10,6 +15,10 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
   const [weighed, setWeighed] = useState(false);
   const [notice, setNotice] = useState<"saved" | "error" | "input">();
   const labels = causeLabels(t);
+  const today = day();
+  const clearToday = data.clear.includes(today);
+  const wasteToday = data.waste.some((row) => row.date === today);
+  const [clearError, setClearError] = useState(false);
   const recent = ordered(data.waste);
   const chips = [
     ...new Map(
@@ -34,7 +43,6 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
       setNotice("input");
       return;
     }
-    const today = day();
     const row: Waste = {
       id: crypto.randomUUID(),
       food: name,
@@ -43,17 +51,8 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
       cause,
       note: weighed ? weighedNote : estimatedNote,
     };
-    if (
-      save({
-        ...data,
-        waste: [row, ...data.waste],
-        pantry: from
-          ? data.pantry.map((item) =>
-              item.id === from.id ? { ...item, done: today } : item,
-            )
-          : data.pantry,
-      })
-    ) {
+    if (save(addHouseholdWaste(data, row, from?.id))) {
+      setClearError(false);
       setNotice("saved");
       if (!from) {
         setFood("");
@@ -68,6 +67,35 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
       {!from && (
         <>
           <h2>{t("記錄丟掉的食物", "Log what you threw away")}</h2>
+          {!wasteToday && (
+            <div className="home-day-result">
+              {clearToday && (
+                <p role="status">
+                  {t("今天已記錄零剩食。", "Zero waste logged for today.")}
+                </p>
+              )}
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => {
+                  const next = setClearDay(data, today, !clearToday);
+                  if (next && save(next)) {
+                    setClearError(false);
+                    setNotice(undefined);
+                  } else setClearError(true);
+                }}
+              >
+                {clearToday
+                  ? t("復原今天的零剩食", "Undo zero-waste entry")
+                  : t("今天沒有丟掉食物", "Nothing thrown away today")}
+              </button>
+              {clearError && (
+                <p className="error" role="alert">
+                  {t("儲存失敗，請再試一次。", "Save failed. Try again.")}
+                </p>
+              )}
+            </div>
+          )}
           <div className="home-actions">
             {chips.map((name) => (
               <button
@@ -77,7 +105,10 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
                 aria-pressed={key(name) === key(food)}
                 onClick={() => {
                   setFood(name);
-                  setGrams("");
+                  const preset =
+                    foodInfo(name)?.grams ??
+                    recent.find((row) => key(row.food) === key(name))?.grams;
+                  setGrams(preset ? String(preset) : "");
                   setWeighed(false);
                   setNotice(undefined);
                 }}
@@ -225,8 +256,8 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
           </summary>
           <p className="text-sm mt-2">
             {t(
-              "這些是本頁設定的粗估起點：一碗熟飯 160 克、一拳切好的高麗菜 80 克、一顆去殼蛋 50 克、一顆蘋果可食部分 180 克、一片麵包 30 克。半份除以二，兩份乘以二。餐具和食物大小會變，請按實際重量修改。",
-              "These are rough starting values chosen for this page: 160 g for a bowl of cooked rice, 80 g for a fist of chopped cabbage, 50 g for a shelled egg, 180 g for an apple’s edible portion, and 30 g for a slice of bread. Half and double portions scale from those values. Edit the grams to match your serving.",
+              "預設為粗估：熟飯 160 克／碗、高麗菜 80 克／拳、去殼蛋 50 克／顆、蘋果可食部分 180 克／顆、麵包 30 克／片。可改成實際克數。",
+              "Rough defaults: cooked rice 160 g per bowl, chopped cabbage 80 g per fist, shelled egg 50 g each, edible apple 180 g each and bread 30 g per slice. Edit the grams to match your serving.",
             )}
           </p>
         </details>

@@ -8,6 +8,7 @@ import {
   shoppingPlan,
 } from "../home-core";
 import { local, num, weight, type View } from "../ui";
+import { foodInfo } from "./foods";
 
 export function HomeReminders({
   t,
@@ -87,68 +88,6 @@ export function Shopping({ t, data, save }: View) {
     <>
       <section className="card space-y-4">
         <h2>{t("下次購物清單", "Next shopping list")}</h2>
-        <p>
-          {t(
-            `規則式建議使用前 ${purchaseWeeks} 個完整週，至少要有 ${minPurchaseWeeks} 週採買。至少 ${minCauseDays} 天記下沒煮就丟的同種食材，才會用剩食調低採買量。`,
-            `Rule-based suggestions use the last ${purchaseWeeks} complete weeks and require purchases in at least ${minPurchaseWeeks} of them. Only never-cooked waste can lower buying, after logs on ${minCauseDays} days for that food.`,
-          )}
-        </p>
-        <p className="text-sm">
-          {t(
-            `以平常 ${data.household.people} 人、每週在家吃 ${data.household.meals} 餐為基準。前四週假定人數和餐數相同。若平常餐數為零，維持原比例。`,
-            `Usual week: ${data.household.people} people and ${data.household.meals} meals at home. The same routine is assumed for all past weeks. If the usual meal count is zero, the scale stays at 1.`,
-          )}
-        </p>
-        <p className="text-sm">
-          {t(
-            "庫存以整批計算，已過食用期限的批次不扣。建議買量四捨五入到整克，最低為零。",
-            "Stock counts whole batches and skips those past their use-by date. List suggestions round to whole grams, with a minimum of zero.",
-          )}
-        </p>
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (valid)
-              setStatus(
-                save({ ...data, household: next }) ? "saved" : "failed",
-              );
-          }}
-        >
-          <div className="home-fields">
-            <label>
-              {t("下週人數", "People next week")}
-              <input
-                type="number"
-                required
-                min="1"
-                max="50000"
-                value={people}
-                onChange={(event) => {
-                  setPeople(event.target.value);
-                  setStatus(undefined);
-                }}
-              />
-            </label>
-            <label>
-              {t("下週在家吃幾餐", "Meals at home next week")}
-              <input
-                type="number"
-                required
-                min="0"
-                max="21"
-                value={meals}
-                onChange={(event) => {
-                  setMeals(event.target.value);
-                  setStatus(undefined);
-                }}
-              />
-            </label>
-          </div>
-          <button type="submit" className="secondary">
-            {t("設為平常人數和餐數", "Save as usual routine")}
-          </button>
-        </form>
         {!valid && (
           <p className="error" role="alert">
             {t(
@@ -165,41 +104,77 @@ export function Shopping({ t, data, save }: View) {
             )}
           </p>
         )}
-        {list.map((row) => (
-          <div key={row.name} className="home-plan-row">
-            <div>
-              <h3>{local(row.food, t)}</h3>
-              <p className="text-sm">
-                {next.meals === 0
+        {list.map((row) => {
+          const food = foodInfo(row.food);
+          const countable = food?.food === "Eggs" || food?.food === "Apple";
+          const pieces = countable
+            ? Math.max(1, Math.round(row.buy / food.grams))
+            : 0;
+          const buy = !row.buy
+            ? t("這次先不用買", "Skip this purchase")
+            : pieces
+              ? t(
+                  `建議買約 ${pieces} 顆（${weight(row.buy)}）`,
+                  `Buy about ${pieces} ${food?.food === "Eggs" ? (pieces === 1 ? "egg" : "eggs") : pieces === 1 ? "apple" : "apples"} (${weight(row.buy)})`,
+                )
+              : t(
+                  `建議買約 ${weight(row.buy)}`,
+                  `Buy about ${weight(row.buy)}`,
+                );
+          const reason =
+            next.meals === 0
+              ? t("下週沒有安排在家用餐。", "No meals at home are planned.")
+              : row.buy === 0
+                ? t(
+                    `家中還有 ${weight(row.atHome)}，足夠這次使用。`,
+                    `The ${weight(row.atHome)} at home covers this trip.`,
+                  )
+                : row.deduction > 0 && row.atHome > 0
                   ? t(
-                      `${row.records} 筆採買、分布在 ${row.weeks} 週。下週在家吃 0 餐，建議買 0 克。`,
-                      `${row.records} purchases across ${row.weeks} weeks. With 0 meals at home next week, buy 0 g.`,
+                      `每週約有 ${weight(row.deduction)} 沒用就丟，家中還有 ${weight(row.atHome)}。`,
+                      `About ${weight(row.deduction)} a week went unused, and ${weight(row.atHome)} is still at home.`,
                     )
-                  : t(
-                      `${row.records} 筆採買、分布在 ${row.weeks} 週（週平均 ${num(row.average, 2)} 克），減去 ${num(row.deduction, 2)} 克（${row.unusedDays} 天共記下 ${num(row.unused)} 克沒煮就丟），乘 ${num(row.scale, 4)}，以週平均上下 25% 為限得到 ${num(row.adjusted, 2)} 克，再扣家中 ${num(row.atHome)} 克，建議買 ${num(row.buy)} 克。`,
-                      `${row.records} purchases over ${row.weeks} weeks (mean ${num(row.average, 2)} g) minus ${num(row.deduction, 2)} g (${num(row.unused)} g never cooked across ${row.unusedDays} days), scaled by ${num(row.scale, 4)} and capped within 25% of the mean, gives ${num(row.adjusted, 2)} g before subtracting ${num(row.atHome)} g at home, so buy ${num(row.buy)} g.`,
-                    )}
-              </p>
+                  : row.deduction > 0
+                    ? t(
+                        `每週約有 ${weight(row.deduction)} 沒用就丟。`,
+                        `About ${weight(row.deduction)} a week went unused.`,
+                      )
+                    : row.atHome > 0
+                      ? t(
+                          `已扣掉家中現有的 ${weight(row.atHome)}。`,
+                          `This accounts for the ${weight(row.atHome)} already at home.`,
+                        )
+                      : t(
+                          `依平常採買量與下週用餐安排估算。`,
+                          `Based on your usual purchases and next week’s meals.`,
+                        );
+          return (
+            <div key={row.name} className="home-plan-row">
+              <div>
+                <h3>{local(row.food, t)}</h3>
+                <b className="home-buy">{buy}</b>
+                <p className="text-sm">{reason}</p>
+              </div>
+              <label>
+                {t("清單重量（克）", "List grams")}
+                <input
+                  aria-label={t(
+                    `${local(row.food, t)} 清單重量（克）`,
+                    `${local(row.food, t)} list grams`,
+                  )}
+                  value={row.quantity}
+                  type="number"
+                  min="0"
+                  max={Number.MAX_SAFE_INTEGER}
+                  onChange={(event) => {
+                    setChanges({ ...changes, [row.name]: event.target.value });
+                    setStatus(undefined);
+                  }}
+                />
+              </label>
             </div>
-            <label>
-              {t("清單重量（克）", "List grams")}
-              <input
-                aria-label={t(
-                  `${local(row.food, t)} 清單重量（克）`,
-                  `${local(row.food, t)} list grams`,
-                )}
-                value={row.quantity}
-                type="number"
-                min="0"
-                max={Number.MAX_SAFE_INTEGER}
-                onChange={(event) => {
-                  setChanges({ ...changes, [row.name]: event.target.value });
-                  setStatus(undefined);
-                }}
-              />
-            </label>
-          </div>
-        ))}
+          );
+        })}
         {list.length > 0 && (
           <div className="home-actions">
             <button
@@ -265,6 +240,88 @@ export function Shopping({ t, data, save }: View) {
         {status === "copied" && (
           <p role="status">{t("已複製購物清單。", "Shopping list copied.")}</p>
         )}
+        <details className="home-shopping-details">
+          <summary>{t("下週用餐安排", "Next week’s meals")}</summary>
+          <p className="text-sm my-2">
+            {t(
+              `基準是 ${data.household.people} 人、每週在家吃 ${data.household.meals} 餐。`,
+              `Your usual routine is ${data.household.people} people and ${data.household.meals} meals at home a week.`,
+            )}
+          </p>
+          <form
+            className="space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (valid)
+                setStatus(
+                  save({ ...data, household: next }) ? "saved" : "failed",
+                );
+            }}
+          >
+            <div className="home-fields">
+              <label>
+                {t("下週人數", "People next week")}
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  max="50000"
+                  value={people}
+                  onChange={(event) => {
+                    setPeople(event.target.value);
+                    setStatus(undefined);
+                  }}
+                />
+              </label>
+              <label>
+                {t("下週在家吃幾餐", "Meals at home next week")}
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  max="21"
+                  value={meals}
+                  onChange={(event) => {
+                    setMeals(event.target.value);
+                    setStatus(undefined);
+                  }}
+                />
+              </label>
+            </div>
+            <button type="submit" className="secondary">
+              {t("設為平常人數和餐數", "Save as usual routine")}
+            </button>
+          </form>
+        </details>
+        <details className="home-shopping-details">
+          <summary>{t("計算方式", "How this is calculated")}</summary>
+          <p className="text-sm my-2">
+            {t(
+              `規則式建議採用前 ${purchaseWeeks} 個完整週，至少要有 ${minPurchaseWeeks} 週採買。同種食物至少記下 ${minCauseDays} 天沒煮就丟才扣減。以採買週平均為基準，按人數及在家用餐餐數調整，最多增減 25%。平常餐數為零時，倍率用 1。最後扣除未過期的整批庫存。`,
+              `This rule uses the previous ${purchaseWeeks} complete weeks and needs purchases in at least ${minPurchaseWeeks} of them. Unused food is deducted after ${minCauseDays} logged dates for that food. The usual purchase average is scaled by people and home meals, with changes limited to 25%. With zero usual meals, the scale is 1. Eligible stock is counted by whole batches.`,
+            )}
+          </p>
+          <p className="text-sm my-2">
+            {t(
+              "小於 500 克以 50 克為一級，500 克起以 100 克為一級。仍需少量時至少建議 50 克。",
+              "Round to the nearest 50 g below 500 g or 100 g from 500 g. Any positive need below the first step is shown as at least 50 g.",
+            )}
+          </p>
+          {list.map((row) => (
+            <p className="text-sm my-2" key={row.name}>
+              <b>{local(row.food, t)}</b> ·{" "}
+              {next.meals === 0
+                ? t(
+                    "下週在家用餐 0 餐 → 買 0 克。",
+                    "0 meals at home next week → buy 0 g.",
+                  )
+                : t(
+                    `${row.records} 筆採買、分布在 ${row.weeks} 週。週平均 ${num(row.average, 4)} 克扣 ${num(row.deduction, 4)} 克（${row.unusedDays} 天共記下 ${num(row.unused)} 克未使用），乘 ${num(row.scale, 4)}。限幅後 ${num(row.adjusted, 4)} 克，扣庫存 ${num(row.atHome)} 克，取非負值 ${num(row.needed, 4)} 克，再取整為 ${num(row.buy)} 克。`,
+                    `${row.records} purchases across ${row.weeks} weeks. Start with ${num(row.average, 4)} g/week, subtract ${num(row.deduction, 4)} g (${num(row.unused)} g unused across ${row.unusedDays} days), then multiply by ${num(row.scale, 4)}. After the cap, ${num(row.adjusted, 4)} g minus ${num(row.atHome)} g in stock gives ${num(row.needed, 4)} g after flooring at zero, rounded to ${num(row.buy)} g.`,
+                  )}
+            </p>
+          ))}
+        </details>
       </section>
       <HomeReminders t={t} data={data} />
     </>
