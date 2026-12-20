@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { HandHeart, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Partner, Space, Surplus } from "./core";
 import {
   avoidUnconfirmed,
@@ -290,6 +290,218 @@ export function Rescue({ t, data, save }: View) {
     </p>
   ) : null;
 
+  const isActive = (item: Surplus) =>
+    item.status === "open" || item.status === "reserved";
+  const active = data.surplus.filter(isActive);
+  const finished = data.surplus.filter((item) => !isActive(item));
+  function listing(item: Surplus) {
+    const partner = partnerFor(item);
+    const decision = plan.decisions.get(item.id);
+    const suggested = plan.assignment.get(item.id);
+    const active = isActive(item);
+    const problems = active ? safetyIssues(item, now) : [];
+    const timeLeft = Date.parse(item.useBy) - now;
+    const expired = problems.includes("expired");
+    type Choice =
+      "collect" | "note" | "checks" | "edit" | "undo" | "discard" | "remove";
+    const choices: Choice[] =
+      item.status === "reserved"
+        ? [
+            ...(partner && !problems.length
+              ? (["collect", "note"] as const)
+              : []),
+            "undo",
+            "discard",
+          ]
+        : [
+            ...(expired ? [] : (["checks"] as const)),
+            "edit",
+            "discard",
+            "remove",
+          ];
+    // Show only what moves this item forward. The rest sits under More actions.
+    const main: Choice[] = expired
+      ? ["discard"]
+      : item.status === "reserved"
+        ? problems.length
+          ? ["undo"]
+          : choices.filter((c) => c === "collect" || c === "note")
+        : problems.length
+          ? problems.every((x) => x === "checks")
+            ? ["checks"]
+            : ["edit"]
+          : [];
+    const names: Record<Choice, string> = {
+      collect: t("記錄取件", "Record collection"),
+      note: t("備註與標籤", "Note and label"),
+      checks: t("更新食安確認", "Update safety checks"),
+      edit: t("編輯登記", "Edit listing"),
+      undo: t("取消預留", "Undo reservation"),
+      discard: t("記錄丟棄", "Record discard"),
+      remove: t("登記錯誤，移除", "Remove mistaken listing"),
+    };
+    const action = (choice: Choice) => (
+      <button
+        key={choice}
+        className={choice === main[0] ? "primary" : "secondary"}
+        onClick={() =>
+          choice === "undo"
+            ? replace(
+                item,
+                [{ ...item, status: "open", partner: null }],
+                t("已取消預留。", "Reservation undone."),
+              )
+            : open({ type: choice, item })
+        }
+      >
+        {names[choice]}
+      </button>
+    );
+    return (
+      <article key={item.id} tabIndex={-1} className="card rescue-item">
+        <div className="rescue-item-head">
+          <div>
+            <h3>{local(item.food, t)}</h3>
+            <p className="rescue-muted">
+              {weight(item.collected ?? item.grams)} ·{" "}
+              {storageNames(t)[item.storage]}
+            </p>
+          </div>
+          <span className="tag">{statusNames(t)[item.status]}</span>
+        </div>
+        <p>
+          {t("食用期限", "Use by")} {stamp(item.useBy)}
+          <br />
+          {t("過敏原", "Allergens")} · {allergens(item, t)}
+        </p>
+        {partner && <p className="rescue-muted">{local(partner.name, t)}</p>}
+        {active && problems.length > 0 && (
+          <p className="error">
+            {problems.map((reason) => reasonName(reason, t)).join(" · ")}
+          </p>
+        )}
+        {active && timeLeft > 0 && timeLeft <= shortMinutes * 60_000 && (
+          <p className="rescue-warning">
+            {t("食用期限將至。", "Less than 30 minutes until use-by.")}
+          </p>
+        )}
+        {item.status === "open" && (
+          <>
+            {suggested && (
+              <div className="rescue-suggestion">
+                <strong>
+                  {t("建議", "Suggested")} · {local(suggested.partner.name, t)}
+                </strong>
+                <CandidateDetails t={t} candidate={suggested} />
+                <button
+                  className="primary"
+                  onClick={() => reserve(item, suggested.partner)}
+                >
+                  {t("預留給此夥伴", "Reserve for this partner")}
+                </button>
+              </div>
+            )}
+            {decision && !suggested && !problems.length && (
+              <p className="rescue-muted">
+                {decision.choices.length
+                  ? t(
+                      "共同方案將容量分配給其他餘食。",
+                      "The joint plan allocates capacity to other items.",
+                    )
+                  : t(
+                      "目前沒有符合條件的夥伴。",
+                      "No eligible partner right now.",
+                    )}
+              </p>
+            )}
+            {decision &&
+              (decision.choices.some((c) => c !== suggested) ||
+                decision.rejected.length > 0) && (
+                <details className="rescue-details">
+                  <summary>
+                    {t("查看其他夥伴及原因", "Other partners and reasons")}
+                  </summary>
+                  {decision.choices
+                    .filter((c) => c !== suggested)
+                    .map((choice) => (
+                      <div className="rescue-option" key={choice.partner.id}>
+                        <strong>{local(choice.partner.name, t)}</strong>
+                        <CandidateDetails t={t} candidate={choice} />
+                        <button
+                          className="secondary"
+                          onClick={() => reserve(item, choice.partner)}
+                        >
+                          {t(
+                            "改為預留給此夥伴",
+                            "Reserve for this partner instead",
+                          )}
+                        </button>
+                      </div>
+                    ))}
+                  {decision.rejected.map(({ partner, reasons, allergens }) => (
+                    <div className="rescue-option" key={partner.id}>
+                      <strong>{local(partner.name, t)}</strong>
+                      <p className="rescue-muted">
+                        {reasons
+                          .map((reason) =>
+                            reason === "manual" && avoidUnconfirmed(partner)
+                              ? t(
+                                  "夥伴的避開清單未確認，須人工核對",
+                                  "Partner's avoid list is unconfirmed. Manual review needed",
+                                )
+                              : reasonName(reason, t),
+                          )
+                          .join(" · ")}
+                        {allergens.length > 0 &&
+                          " (" +
+                            allergens
+                              .map((term) => allergenLabel(term, t))
+                              .join(", ") +
+                            ")"}
+                      </p>
+                      {reasons.length === 1 && reasons[0] === "manual" && (
+                        <button
+                          className="secondary"
+                          onClick={() =>
+                            open({ type: "manual", item, partner })
+                          }
+                        >
+                          {t("人工核對後預留", "Review allergens manually")}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </details>
+              )}
+          </>
+        )}
+        {active && (
+          <>
+            {main.length > 0 && (
+              <div className="rescue-actions">{main.map(action)}</div>
+            )}
+            <details className="rescue-more">
+              <summary>{t("更多動作", "More actions")}</summary>
+              <div className="rescue-actions rescue-item-actions">
+                {choices.filter((c) => !main.includes(c)).map(action)}
+              </div>
+            </details>
+          </>
+        )}
+        {item.status === "collected" &&
+          item.closed &&
+          taipeiDay(Date.parse(item.closed)) === taipeiDay(now) && (
+            <button
+              className="secondary justify-self-start"
+              onClick={() => open({ type: "correct", item })}
+            >
+              {t("更正取件重量", "Correct collected weight")}
+            </button>
+          )}
+      </article>
+    );
+  }
+
   return (
     <div
       className="rescue"
@@ -300,50 +512,25 @@ export function Rescue({ t, data, save }: View) {
       }}
     >
       <section className="card rescue-intro">
-        <div className="rescue-intro-body">
-          <div className="rescue-icon" aria-hidden="true">
-            <HandHeart size={22} />
+        <dl className="rescue-metrics">
+          <div>
+            <dt>{t("已取件", "Collected")}</dt>
+            <dd>{kg(totals.collected)}</dd>
           </div>
           <div>
-            <h2>{t("未供應餘食", "Unserved food")}</h2>
-            <p>
-              {t(
-                "僅在這部裝置上記錄。請自行聯絡附近夥伴，系統不會自動傳送。",
-                "Records stay on this device. Contact nearby partners yourself. Nothing is sent automatically.",
-              )}
-            </p>
+            <dt>{t("回報人數", "People reported")}</dt>
+            <dd>{num(totals.people)}</dd>
           </div>
-        </div>
+          <div>
+            <dt>{t("已丟棄", "Discarded")}</dt>
+            <dd>{kg(totals.discarded)}</dd>
+          </div>
+        </dl>
         <button className="primary" onClick={() => open({ type: "list" })}>
           <Plus size={16} />
           {t("新增餘食", "List food")}
         </button>
       </section>
-      <section
-        className="rescue-metrics"
-        aria-label={t("交接統計", "Handover totals")}
-      >
-        <div className="card">
-          <div className="rescue-muted">{t("已取件重量", "Collected")}</div>
-          <strong>{kg(totals.collected)}</strong>
-        </div>
-        <div className="card">
-          <div className="rescue-muted">
-            {t("夥伴回報人數", "People reported")}
-          </div>
-          <strong>{num(totals.people)}</strong>
-        </div>
-        <div className="card">
-          <div className="rescue-muted">{t("已丟棄重量", "Discarded")}</div>
-          <strong>{kg(totals.discarded)}</strong>
-        </div>
-      </section>
-      <p className="rescue-muted">
-        {t(
-          "回報人數可能重複。取件不代表已食用。",
-          "Partner counts may repeat. Collection does not indicate consumption.",
-        )}
-      </p>
       {notice && (
         <p className="soft" role="status">
           {notice}
@@ -361,11 +548,9 @@ export function Rescue({ t, data, save }: View) {
             </h2>
             <p className="rescue-muted">
               {t(
-                "規則式最佳化優先分配最多重量，再比較適合度。預計行車 ",
-                "Rule-based optimization maximizes weight, then suitability. Travel at ",
+                "請自行聯絡夥伴，系統不會傳送任何資料。",
+                "Contact partners yourself. Nothing is sent for you.",
               )}
-              {travelKph} {t("公里／小時，另加", "km/h plus")} {bufferMinutes}{" "}
-              {t("分鐘緩衝。時刻為台灣時間。", "min buffer. Taiwan time.")}
             </p>
             {!plan.exact && (
               <p className="rescue-muted">
@@ -384,257 +569,18 @@ export function Rescue({ t, data, save }: View) {
               )}
             </p>
           )}
-          {data.surplus.map((item) => {
-            const partner = partnerFor(item);
-            const decision = plan.decisions.get(item.id);
-            const suggested = plan.assignment.get(item.id);
-            const active = item.status === "open" || item.status === "reserved";
-            const problems = active ? safetyIssues(item, now) : [];
-            const timeLeft = Date.parse(item.useBy) - now;
-            return (
-              <article key={item.id} tabIndex={-1} className="card rescue-item">
-                <div className="rescue-item-head">
-                  <div>
-                    <h3>{local(item.food, t)}</h3>
-                    <p className="rescue-muted">
-                      {weight(item.collected ?? item.grams)} ·{" "}
-                      {storageNames(t)[item.storage]}
-                    </p>
-                  </div>
-                  <span className="tag">{statusNames(t)[item.status]}</span>
-                </div>
-                <p>
-                  {t("食用期限", "Use by")} {stamp(item.useBy)}
-                  <br />
-                  {t("過敏原", "Allergens")} · {allergens(item, t)}
-                </p>
-                {partner && (
-                  <p className="rescue-muted">{local(partner.name, t)}</p>
-                )}
-                {active && problems.length > 0 && (
-                  <p className="error">
-                    {problems
-                      .map((reason) => reasonName(reason, t))
-                      .join(" · ")}
-                  </p>
-                )}
-                {active &&
-                  timeLeft > 0 &&
-                  timeLeft <= shortMinutes * 60_000 && (
-                    <p className="rescue-warning">
-                      {t(
-                        "食用期限將至。",
-                        "Less than 30 minutes until use-by.",
-                      )}
-                    </p>
-                  )}
-                {item.status === "open" && (
-                  <>
-                    {suggested && (
-                      <div className="rescue-suggestion">
-                        <strong>
-                          {t("建議", "Suggested")} ·{" "}
-                          {local(suggested.partner.name, t)}
-                        </strong>
-                        <CandidateDetails t={t} candidate={suggested} />
-                        <button
-                          className="primary"
-                          onClick={() => reserve(item, suggested.partner)}
-                        >
-                          {t("預留給此夥伴", "Reserve for this partner")}
-                        </button>
-                      </div>
-                    )}
-                    {decision && !suggested && !problems.length && (
-                      <p className="rescue-muted">
-                        {decision.choices.length
-                          ? t(
-                              "共同方案將容量分配給其他餘食。",
-                              "The joint plan allocates capacity to other items.",
-                            )
-                          : t(
-                              "目前沒有符合條件的夥伴。",
-                              "No eligible partner right now.",
-                            )}
-                      </p>
-                    )}
-                    {decision &&
-                      (decision.choices.some((c) => c !== suggested) ||
-                        decision.rejected.length > 0) && (
-                        <details className="rescue-details">
-                          <summary>
-                            {t(
-                              "查看其他夥伴及原因",
-                              "Other partners and reasons",
-                            )}
-                          </summary>
-                          {decision.choices
-                            .filter((c) => c !== suggested)
-                            .map((choice) => (
-                              <div
-                                className="rescue-option"
-                                key={choice.partner.id}
-                              >
-                                <strong>{local(choice.partner.name, t)}</strong>
-                                <CandidateDetails t={t} candidate={choice} />
-                                <button
-                                  className="secondary"
-                                  onClick={() => reserve(item, choice.partner)}
-                                >
-                                  {t(
-                                    "改為預留給此夥伴",
-                                    "Reserve for this partner instead",
-                                  )}
-                                </button>
-                              </div>
-                            ))}
-                          {decision.rejected.map(
-                            ({ partner, reasons, allergens }) => (
-                              <div className="rescue-option" key={partner.id}>
-                                <strong>{local(partner.name, t)}</strong>
-                                <p className="rescue-muted">
-                                  {reasons
-                                    .map((reason) =>
-                                      reason === "manual" &&
-                                      avoidUnconfirmed(partner)
-                                        ? t(
-                                            "夥伴的避開清單未確認，須人工核對",
-                                            "Partner's avoid list is unconfirmed. Manual review needed",
-                                          )
-                                        : reasonName(reason, t),
-                                    )
-                                    .join(" · ")}
-                                  {allergens.length > 0 &&
-                                    " (" +
-                                      allergens
-                                        .map((term) => allergenLabel(term, t))
-                                        .join(", ") +
-                                      ")"}
-                                </p>
-                                {reasons.length === 1 &&
-                                  reasons[0] === "manual" && (
-                                    <button
-                                      className="secondary"
-                                      onClick={() =>
-                                        open({ type: "manual", item, partner })
-                                      }
-                                    >
-                                      {t(
-                                        "人工核對後預留",
-                                        "Review allergens manually",
-                                      )}
-                                    </button>
-                                  )}
-                              </div>
-                            ),
-                          )}
-                        </details>
-                      )}
-                  </>
-                )}
-                {active && (
-                  <div className="rescue-actions rescue-item-actions">
-                    {item.status === "open" && (
-                      <>
-                        <button
-                          className="secondary"
-                          onClick={() => open({ type: "edit", item })}
-                        >
-                          {t("編輯登記", "Edit listing")}
-                        </button>
-                        <button
-                          className="secondary"
-                          onClick={() => open({ type: "remove", item })}
-                        >
-                          {t("登記錯誤，移除", "Remove mistaken listing")}
-                        </button>
-                      </>
-                    )}
-                    {item.status === "open" &&
-                      !problems.includes("expired") && (
-                        <button
-                          className="secondary"
-                          onClick={() => open({ type: "checks", item })}
-                        >
-                          {t("更新食安確認", "Update safety checks")}
-                        </button>
-                      )}
-                    {item.status === "reserved" && (
-                      <>
-                        {partner && !problems.length && (
-                          <>
-                            <button
-                              className="primary"
-                              onClick={() => open({ type: "collect", item })}
-                            >
-                              {t("記錄取件", "Record collection")}
-                            </button>
-                            <button
-                              className="secondary"
-                              onClick={() => open({ type: "note", item })}
-                            >
-                              {t("備註與標籤", "Note and label")}
-                            </button>
-                          </>
-                        )}
-                        <button
-                          className="secondary"
-                          onClick={() =>
-                            replace(
-                              item,
-                              [{ ...item, status: "open", partner: null }],
-                              t("已取消預留。", "Reservation undone."),
-                            )
-                          }
-                        >
-                          {t("取消預留", "Undo reservation")}
-                        </button>
-                      </>
-                    )}
-                    <button
-                      className="secondary"
-                      onClick={() => open({ type: "discard", item })}
-                    >
-                      {t("記錄丟棄", "Record discard")}
-                    </button>
-                  </div>
-                )}
-                {item.status === "collected" &&
-                  item.closed &&
-                  taipeiDay(Date.parse(item.closed)) === taipeiDay(now) && (
-                    <button
-                      className="secondary justify-self-start"
-                      onClick={() => open({ type: "correct", item })}
-                    >
-                      {t("更正取件重量", "Correct collected weight")}
-                    </button>
-                  )}
-              </article>
-            );
-          })}
+          {active.map(listing)}
+          {finished.length > 0 && (
+            <details className="card rescue-more rescue-finished">
+              <summary>
+                {t("已完成", "Finished")} · {finished.length}
+              </summary>
+              <div className="rescue-list">{finished.map(listing)}</div>
+            </details>
+          )}
         </section>
         <section className="card rescue-partners">
           <h2>{t("收取夥伴", "Receiving partners")}</h2>
-          {data.partners.some((p) => p.id.startsWith("rescue-")) && (
-            <p className="rescue-muted">
-              {t(
-                "示範資料使用虛構的新竹地區夥伴及模擬交接。",
-                "Demo records use fictional Hsinchu-area partners and simulated handovers.",
-              )}
-            </p>
-          )}
-          <p className="rescue-muted">
-            {t(
-              "請勿儲存受助者個資。聯絡方式請使用學校既有名冊。",
-              "Keep beneficiary details out of PlateWise. Use your school's existing contact directory.",
-            )}
-          </p>
-          <p className="rescue-muted">
-            {t(
-              "每日容量按台灣日曆日計算，扣除今天實取重量及全部尚未完成的預留。",
-              "Daily capacity follows the Taiwan calendar. Today's collected weight and all outstanding reservations use this capacity.",
-            )}
-          </p>
           <button
             className="secondary"
             onClick={() => open({ type: "partner" })}
@@ -652,16 +598,24 @@ export function Rescue({ t, data, save }: View) {
               (item) => item.partner === partner.id,
             );
             return (
-              <div className="rescue-option" key={partner.id}>
-                <strong>{local(partner.name, t)}</strong>
+              <details className="rescue-partner" key={partner.id}>
+                <summary>
+                  <strong>{local(partner.name, t)}</strong>
+                  <span className="rescue-muted">
+                    {t("今日可收", "Can take today")}{" "}
+                    {weight(
+                      Math.max(
+                        0,
+                        remainingCapacity(data.surplus, partner, now),
+                      ),
+                    )}
+                    {avoidUnconfirmed(partner) &&
+                      " · " + t("避開清單未確認", "Avoid list unconfirmed")}
+                  </span>
+                </summary>
                 <p className="rescue-muted">
                   {kindNames(t)[partner.kind]} · {num(partner.km, 2)} km ·{" "}
                   {weight(partner.capacity)} {t("／日", "per day")}
-                  <br />
-                  {t("今日剩餘", "Remaining today")} ·{" "}
-                  {weight(
-                    Math.max(0, remainingCapacity(data.surplus, partner, now)),
-                  )}
                   <br />
                   {partner.storage
                     .map((type) => storageNames(t)[type])
@@ -714,11 +668,48 @@ export function Rescue({ t, data, save }: View) {
                     </span>
                   )}
                 </div>
-              </div>
+              </details>
             );
           })}
         </section>
       </div>
+      <details className="card rescue-more">
+        <summary>{t("配對方式與規則", "How matching works")}</summary>
+        <div className="rescue-list rescue-muted">
+          <p>
+            {t(
+              `先讓最多重量有去處，再比適合度（時間、距離、容量、公平）。行車以 ${travelKph} 公里／小時估算，另加 ${bufferMinutes} 分鐘緩衝。時刻為台灣時間。`,
+              `Plans place the most weight first, then compare suitability: time, distance, fit and fairness. Travel is estimated at ${travelKph} km/h plus a ${bufferMinutes} min buffer. Times are in Taiwan time.`,
+            )}
+          </p>
+          <p>
+            {t(
+              "每日容量扣除今天已取件的重量與所有未完成的預留。",
+              "Daily capacity is reduced by today’s collections and all open reservations.",
+            )}
+          </p>
+          <p>
+            {t(
+              "回報人數可能重複。取件不代表已食用。",
+              "Reported people may be counted twice. Collected does not mean eaten.",
+            )}
+          </p>
+          <p>
+            {t(
+              "紀錄只在這部裝置。請勿輸入受助者個資，聯絡方式用學校既有名冊。",
+              "Records stay on this device. Leave out personal details of people receiving food and use your school’s own contact list.",
+            )}
+          </p>
+          {data.partners.some((p) => p.id.startsWith("rescue-")) && (
+            <p>
+              {t(
+                "示範夥伴與交接都是虛構的。",
+                "Demo partners and handovers are fictional.",
+              )}
+            </p>
+          )}
+        </div>
+      </details>
       {dialog && (
         <Modal
           t={t}
@@ -1034,18 +1025,27 @@ function ManualConfirmation({ t }: { t: T }) {
 
 function CandidateDetails({ t, candidate }: { t: T; candidate: Candidate }) {
   return (
-    <p className="rescue-muted rescue-score">
-      {t("預計抵達", "Estimated arrival")} {stamp(candidate.eta)} ·{" "}
-      {candidate.margin} {t("分鐘餘裕", "min to spare")}
-      <br />
-      {num(candidate.partner.km, 2)} km · {weight(candidate.available)}{" "}
-      {t("可收取", "available")} · {weight(candidate.recent)}{" "}
-      {t("近 7 天已收取", "collected in the last 7 days")}
-      <br />
-      {t("適合度", "Suitability")} {candidate.score}/100 · {t("時間", "Time")}{" "}
-      {candidate.points.time} + {t("距離", "Distance")}{" "}
-      {candidate.points.distance} + {t("容量", "Fit")} {candidate.points.fit} +{" "}
-      {t("公平性", "Fairness")} {candidate.points.fairness}
-    </p>
+    <div className="rescue-muted rescue-score">
+      <p>
+        {t("預計", "Arrives")} {stamp(candidate.eta).slice(11)} ·{" "}
+        {candidate.margin} {t("分鐘餘裕", "min to spare")} ·{" "}
+        {num(candidate.partner.km, 2)} km
+      </p>
+      <details className="rescue-more">
+        <summary>
+          {t("適合度", "Suitability")} {candidate.score}/100
+        </summary>
+        <p>
+          {t("時間", "Time")} {candidate.points.time} + {t("距離", "Distance")}{" "}
+          {candidate.points.distance} + {t("容量", "Fit")}{" "}
+          {candidate.points.fit} + {t("公平性", "Fairness")}{" "}
+          {candidate.points.fairness}
+          <br />
+          {weight(candidate.available)} {t("可收取", "available")} ·{" "}
+          {weight(candidate.recent)}{" "}
+          {t("近 7 天已收取", "collected in the last 7 days")}
+        </p>
+      </details>
+    </div>
   );
 }
