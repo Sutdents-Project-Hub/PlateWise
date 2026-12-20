@@ -1,7 +1,14 @@
-import { assess, type Finding } from "./review/findings";
+import {
+  assess,
+  controls,
+  eventOnly,
+  controlGroups,
+  type Finding,
+} from "./review/findings";
 import { useState } from "react";
 import {
   compare,
+  weighed,
   key,
   totals,
   day,
@@ -10,7 +17,7 @@ import {
   type Trial as Plan,
   type Meal,
 } from "./core";
-import { local, num, weight, type T, type View } from "./ui";
+import { learn, local, num, weight, type T, type View } from "./ui";
 
 function Legacy({ meals, t }: { meals: Meal[]; t: T }) {
   const [action, select] = useState("");
@@ -54,7 +61,6 @@ function Comparison({
   return (
     <div className="grid md:grid-cols-2 gap-5 mt-4 items-start">
       <div>
-        {" "}
         <p className="mt-3">
           {t(
             "每一餐配對試行前最近一次相同菜單、相同活動條件且未標示措施的午餐。對照餐不重複使用。",
@@ -136,24 +142,77 @@ function Comparison({
   );
 }
 
+learn([["紅燒豆腐", "Braised tofu"]]);
+const actions = (t: T) => ({
+  event: t(
+    "活動日備餐前再確認人數",
+    "Recheck attendance before event-day prep",
+  ),
+  portion: t("提供大小份，可續餐", "Offer two portion sizes with refills"),
+  time: t("午餐提早五分鐘開始", "Start lunch five minutes earlier"),
+  supply: t("分批烹調，保留備料", "Cook in batches with reserves"),
+});
+function title(plan: Plan, t: T) {
+  const [prefix, code, id] = plan.action.split(":");
+  const labels = actions(t);
+  if (prefix === "pw" && Object.hasOwn(labels, code))
+    return [
+      labels[code as keyof typeof labels],
+      plan.dish && local(plan.dish, t),
+      "#" + id,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  // Older registrations embedded the label in the language used at signup.
+  const en = actions((_, english) => english),
+    zh = actions((chinese) => chinese);
+  for (const name of Object.keys(labels) as (keyof typeof labels)[]) {
+    if (
+      [en[name], zh[name]].some((label) =>
+        plan.action.startsWith(label + " · "),
+      )
+    ) {
+      return [
+        labels[name],
+        plan.dish && local(plan.dish, t),
+        plan.action.match(/#[a-f0-9]+$/)?.[0],
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    }
+  }
+  return local(plan.action, t);
+}
 export function Proposal({
   items,
   data,
   t,
   save,
-}: View & { items: Finding[] }) {
+  simulated,
+  cutoff,
+}: View & { items: Finding[]; cutoff: string }) {
   const [index, pick] = useState(0);
   const [failed, error] = useState(false);
   const f = items[index] ?? items[0];
   const dish = f?.dish ? local(f.dish, t) : t("全餐", "Whole lunch");
-  const action =
+  const code =
     f?.kind === "event"
-      ? t("活動日備餐前再確認人數", "Recheck attendance before event-day prep")
+      ? "event"
       : f?.cause === "portion"
-        ? t("提供大小份，可續餐", "Offer two portion sizes with refills")
+        ? "portion"
         : f?.kind === "plate"
-          ? t("午餐提早五分鐘開始", "Start lunch five minutes earlier")
-          : t("分批烹調，保留備料", "Cook in batches with reserves");
+          ? "time"
+          : "supply";
+  const action = actions(t)[code];
+  const start = day(data.meals.some((m) => m.date === day()) ? 1 : 0);
+  const groups = controlGroups(
+    controls(data.meals, {
+      action: "pw:" + code + ":",
+      dish: f?.dish ?? null,
+      start,
+    }),
+  );
+  const available = groups.flat().length;
   return (
     <section className="card">
       <div className="row flex-wrap">
@@ -188,16 +247,21 @@ export function Proposal({
           </h3>
           <p>
             {f.kind === "event"
-              ? t("活動日與一般日未供應量", "Unserved on event vs regular days")
+              ? t("每人未供應量中位數", "Median unserved per diner")
               : f.kind === "plate"
-                ? t("近期與前期餐盤剩食", "Plate waste, recent vs prior")
-                : t("近期與前期未供應量", "Unserved, recent vs prior")}{" "}
-            ·{" "}
-            <b>
-              {num(f.current)} / {num(f.previous)}{" "}
-              {t("公克／人（中位數）", "g per diner (median)")}
-            </b>
+                ? t("每人餐盤剩食中位數", "Median plate waste per diner")
+                : t("每人未供應量中位數", "Median unserved per diner")}
           </p>
+          <b className="text-sm">
+            {num(f.current)} g{" "}
+            {f.kind === "event"
+              ? t("活動日", "on event days")
+              : t("近期", "recently")}{" "}
+            {t("對比", "vs")} {num(f.previous)} g{" "}
+            {f.kind === "event"
+              ? t("一般日", "on regular days")
+              : t("前期", "previously")}
+          </b>
           <details className="my-2 text-sm">
             <summary>
               {f.strong
@@ -216,14 +280,14 @@ export function Proposal({
             ))}
             <p>
               {t(
-                "以中位數差乘用餐人次估計，最高為實際重量。活動日比較至少回看最近 28 餐（若有）。置換檢定已校正多重比較。關聯無法證明因果。",
-                "Excess uses the median gap times diners, capped at recorded weight. Event comparisons look back at least 28 lunches when available. Permutation tests adjust for multiple comparisons. Associations cannot establish cause.",
+                "每週比較最近兩期各七餐，活動日回看 28 餐。以中位數差乘人數估計，上限為實際重量。置換檢定只校正單次檢討的多重比較，重複檢討仍可能誤報。關聯無法證明因果。",
+                "We compare two seven-lunch periods weekly, using up to 28 lunches for events. Excess is the median gap times diners, capped at recorded waste. Permutation tests adjust for multiple comparisons within one review. Repeated reviews can raise false alarms. Association does not establish cause.",
               )}
             </p>
           </details>
           <details key={action + dish}>
             <summary className="font-bold text-sm text-[var(--forest)]">
-              {t("設定五餐試行目標", "Plan a five-lunch trial")}
+              {t("設定十餐試行目標", "Plan a 10-lunch trial")}
             </summary>
             <form
               className="mt-2"
@@ -235,8 +299,7 @@ export function Proposal({
                 const id = crypto.randomUUID();
                 const trial: Plan = {
                   id,
-                  action:
-                    action + " · " + dish.slice(0, 40) + " #" + id.slice(0, 6),
+                  action: "pw:" + code + ":" + id.slice(0, 8),
                   cause:
                     f.cause === "portion"
                       ? "portion"
@@ -244,16 +307,57 @@ export function Proposal({
                         ? "time"
                         : "supply",
                   dish: f.dish,
-                  start: day(data.meals.some((m) => m.date === day()) ? 1 : 0),
+                  start,
                   created: day(),
                   target,
-                  lunches: 5,
+                  lunches: 10,
                   note: "",
                   closed: null,
                 };
                 error(!save({ ...data, trials: [trial, ...data.trials] }));
               }}
             >
+              <p>
+                <b>
+                  {t("可用對照餐", "Eligible controls")} · {available}
+                </b>{" "}
+                {code === "event" && t("僅計活動日。", "Event days only.")}
+              </p>
+              <p>
+                {t(
+                  "前 14 餐中，菜單和活動狀態相同且未採取措施的對照餐與試行餐各需至少兩餐。",
+                  "Each menu and event group needs at least two untreated controls from the prior 14 lunches and two trial lunches.",
+                )}
+              </p>
+              {groups.length > 0 && (
+                <details>
+                  <summary>{t("可比較的菜單", "Comparable menus")}</summary>
+                  {groups.map((group) => (
+                    <p key={group[0].id}>
+                      {group.length} ×{" "}
+                      {group[0].event
+                        ? t("活動日", "Event day")
+                        : t("一般日", "Regular day")}{" "}
+                      ·{" "}
+                      {group[0].dishes.map((d) => local(d.name, t)).join(", ")}
+                    </p>
+                  ))}
+                </details>
+              )}
+              {available < 2 && (
+                <p className="error">
+                  {t(
+                    "請先累積足夠的對照餐。",
+                    "Log more comparable lunches first.",
+                  )}
+                </p>
+              )}
+              <p>
+                {t(
+                  "以同菜單、各餐獨立、14 餐對照、10 餐試行模擬。若實際減少一成，約 27% 的試行能看出差異，減少兩成則約 81%。實際結果可能不同。",
+                  "In simulations with 14 controls and 10 independent trial lunches on one menu, we detected a 10% reduction 27% of the time and a 20% reduction 81% of the time. Actual results vary.",
+                )}
+              </p>
               <label>
                 {t(
                   "預期全餐每人剩食減少百分比（1 至 90）",
@@ -262,10 +366,9 @@ export function Proposal({
                 <input name="target" type="number" required min="1" max="90" />
               </label>
               <p>
-                {t("開始日期", "Starts")}{" "}
-                {day(data.meals.some((m) => m.date === day()) ? 1 : 0)}
+                {t("開始日期", "Starts")} {start}
               </p>
-              <button className="primary mt-2">
+              <button disabled={available < 2} className="primary mt-2">
                 {t("登記並開始", "Register trial")}
               </button>
               {failed && (
@@ -278,10 +381,13 @@ export function Proposal({
         </>
       )}
       <small className="block mt-3">
-        {t(
-          "以自身紀錄進行統計與規則分析",
-          "Statistics and rules on your own records",
-        )}
+        {t("每週檢討截至", "Weekly review through")} {cutoff} ·{" "}
+        {simulated
+          ? t("模擬紀錄", "Simulated records")
+          : t(
+              "以自身紀錄進行統計與規則分析",
+              "Statistics and rules on your own records",
+            )}
       </small>
     </section>
   );
@@ -299,49 +405,65 @@ export function Trial(props: View) {
   const registered = new Set(list.map((x) => key(x.action)));
   const legacy = (
     <Legacy
-      meals={data.meals.filter((m) => !registered.has(key(m.action)))}
+      meals={weighed(data.meals).filter((m) => !registered.has(key(m.action)))}
       t={t}
     />
   );
   if (!current) return legacy;
-  const { count, result } = assess(data.meals, current);
+  const { count, result, unmarked } = assess(data.meals, current);
   const verdict = {
-    worked: t("有效", "Worked"),
-    worse: t("變差", "Worse"),
-    unclear: t("變化不明顯", "No clear change"),
-    insufficient: t("資料不足", "Not enough data"),
+    lower: t("每人剩食比之前少", "Lower than before"),
+    higher: t("每人剩食比之前多", "Higher than before"),
+    unclear: t("差異不明顯", "No clear difference"),
+    shortage: t("缺餐比例增加", "Shortages were more frequent"),
+    insufficient: t("可比較餐次不足", "Not enough comparable lunches"),
   };
+  const estimate = result?.estimate;
   return (
     <>
-      <section className="card" key={current.id}>
+      <section key={current.id} className="card reviewTrial">
         <div className="row flex-wrap">
-          <h2>{t("試行追蹤", "Trial review")}</h2>
+          <h2>
+            {t("試行", "Trial")} · {title(current, t)}
+          </h2>
           <span className="tag">
             {count} / {current.lunches} {t("餐", "lunches")}
           </span>
         </div>
-        <select
-          aria-label={t("選擇試行", "Choose trial")}
-          value={current.id}
-          onChange={(e) => select(e.target.value)}
-        >
-          {list.map((x) => (
-            <option key={x.id} value={x.id}>
-              {local(x.action, t)} {x.closed ? t("（已結束）", "(closed)") : ""}
-            </option>
-          ))}
-        </select>
-        <p className="mt-2">
-          {current.start} ·{" "}
-          {t("全餐每人剩食減量目標", "Whole-lunch reduction per diner")}{" "}
-          {current.target}%
-        </p>
-        {!result && !current.closed && (
+        {list.length > 1 && (
+          <select
+            aria-label={t("選擇試行", "Choose trial")}
+            value={current.id}
+            onChange={(e) => select(e.target.value)}
+          >
+            {list.map((x) => (
+              <option key={x.id} value={x.id}>
+                {title(x, t)} {x.closed ? t("（已結束）", "(closed)") : ""}
+              </option>
+            ))}
+          </select>
+        )}
+        {!result && (
+          <p>
+            {current.start} · {t("目標減量", "Reduction target")}{" "}
+            {current.target}%{" "}
+            {eventOnly(current) && t("只計活動日", "Event days only")}
+          </p>
+        )}
+        {!result && current.included && (
+          <p className="error">
+            {t(
+              "固定餐次中有資料缺漏或不符合條件，請檢查原始午餐紀錄。",
+              "A fixed lunch is missing or no longer eligible. Check the original lunch records.",
+            )}
+          </p>
+        )}
+        {!result && !current.closed && !current.included && (
           <>
             <p>
               {t(
-                "從開始日算起，只計入措施名稱相同的午餐。完成後再比較。",
-                "Only lunches with this intervention from the start date count. Results appear after the last planned lunch.",
+                "從開始日算起，只計入已秤重且符合措施與指定菜色的午餐。完成後再比較。",
+                "Count weighed lunches from the start date with this intervention and any specified dish. Results appear after the last planned lunch.",
               )}
             </p>
             <button
@@ -356,12 +478,19 @@ export function Trial(props: View) {
                       ? ""
                       : day(),
                   people: 0,
-                  event: false,
+                  event: eventOnly(current),
                   short: false,
                   weather: null,
                   pending: false,
                   votes: votes(),
-                  dishes: [{ ...freshDish(), name: current.dish ?? "" }],
+                  dishes: [
+                    {
+                      ...freshDish(),
+                      plate: NaN,
+                      unserved: NaN,
+                      name: current.dish ?? "",
+                    },
+                  ],
                 })
               }
             >
@@ -371,42 +500,85 @@ export function Trial(props: View) {
         )}
         {result && (
           <>
-            <h3 className="mt-3">
-              {verdict[result.verdict]} ·{" "}
-              {result.reached === null
-                ? t("無法評估目標", "Target unavailable")
-                : result.reached
-                  ? t("達標", "Target reached")
-                  : t("未達標", "Target missed")}
-            </h3>
-            {result.bounds && (
+            <div className="flex flex-wrap items-center gap-2 my-1">
+              <h3>
+                {verdict[result.verdict]} ·{" "}
+                {result.reached === null
+                  ? t("目標無法評估", "Target unavailable")
+                  : result.reached
+                    ? t("達標", "Target met")
+                    : t("未達標", "Target missed")}
+              </h3>
+              <span className="tag">{t("觀察結果", "Observational")}</span>
+              {props.simulated && (
+                <span className="tag">{t("模擬", "Simulated")}</span>
+              )}
+            </div>
+            {estimate ? (
               <p>
-                <b>
-                  {num(totals(result.after).per - totals(result.before).per, 2)}{" "}
-                  {t("公克／人", "g per diner")}
-                </b>{" "}
-                ·{" "}
+                {t("每人剩食", "Waste per diner")} {num(estimate.baseline)} →{" "}
+                {num(estimate.current)} g · {t("目標減量", "Reduction target")}{" "}
+                {current.target}% · {t("缺餐", "Shortages")}{" "}
+                {totals(result.before).short}/{result.before.length} →{" "}
+                {totals(result.after).short}/{count}
+              </p>
+            ) : (
+              <p>
                 {t(
-                  "配對差異的 95% 自助法區間",
-                  "95% paired bootstrap interval",
-                )}{" "}
-                [{result.bounds.map((x) => num(x, 2)).join(", ")}]{" "}
-                {t("公克／人", "g per diner")}
+                  "每種菜單和活動狀態在試行前後各需至少兩餐。",
+                  "Each menu and event group needs two or more lunches both before and during the trial.",
+                )}
               </p>
             )}
-            <p>
-              {t(
-                "僅比較最先完成的預定餐次。缺餐增加視為變差，未完全配對則資料不足。",
-                "Only the first planned lunches count. More shortages count as worse. Missing pairs mean insufficient evidence.",
+            <details>
+              <summary>{t("比較方法與日期", "Comparison and dates")}</summary>
+              <p>
+                {t(
+                  "試行前 14 餐中，依菜單和活動狀態分組比較所有未標措施的餐次。先算各餐每人剩食，再按試行各組餐次占比加權。相鄰午餐可能相關，無法證明因果。",
+                  "We use untreated lunches from the prior 14, grouped by menu and event. Daily grams per diner are weighted by the trial mix. Nearby lunches may be correlated. This comparison cannot establish cause.",
+                )}
+              </p>
+              {estimate && (
+                <p>
+                  {t("平均差異", "Mean difference")}{" "}
+                  {num(estimate.difference, 2)} {t("公克／人", "g per diner")} ·{" "}
+                  {t("Welch t 95% 區間", "95% Welch t interval")} [
+                  {estimate.bounds.map((x) => num(x, 2)).join(", ")}]
+                </p>
               )}
-            </p>
-            <Comparison {...result} t={t} />
+              <table className="text-sm w-full">
+                <tbody>
+                  {[result.before, result.after].map((group, i) => (
+                    <tr key={i}>
+                      <th className="pr-3 text-left">
+                        {i ? t("試行", "Trial") : t("對照", "Before")} (
+                        {group.length})
+                      </th>
+                      <td>{group.map((m) => m.date).join(", ")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {current.included && (
+                <p>
+                  {t(
+                    "納入的餐次已固定，重量更正仍會更新結果。",
+                    "Included lunches are fixed. Correcting weights still updates the result.",
+                  )}
+                </p>
+              )}
+            </details>
           </>
         )}
+        <small>
+          {t("期間未標示措施的午餐", "Untagged lunches during the trial")} ·{" "}
+          {unmarked}
+        </small>
         {current.closed ? (
-          <p>
-            {t("結束日期", "Closed")} {current.closed} · {current.note}
-          </p>
+          <small>
+            {" "}
+            · {t("結束", "Closed")} {current.closed} {current.note}
+          </small>
         ) : (
           <details className="mt-3">
             <summary>{t("結束試行並備註", "Close trial with a note")}</summary>

@@ -17,7 +17,7 @@ const m = meals[0],
   v = visits[0],
   target = { ...m, date: day(1) };
 test("Validate demo records and reject impossible weights or dates", () => {
-  expect(space.parse(demo()).meals).toHaveLength(24);
+  expect(space.parse(demo()).meals).toHaveLength(40);
   for (const bad of [
     { ...m, people: 0 },
     { ...m, date: day(2) },
@@ -58,14 +58,14 @@ test("Clear a reminder after finishing the same dish at the same restaurant", ()
 test("Exclude target, future and shortage days from rolling forecasts", () => {
   expect(forecast(meals.slice(0, 2), d.name, target).result).toBeNull();
   const f = forecast(meals, d.name, m);
-  expect(f.n).toBe(23);
+  expect(f.n).toBe(39);
   expect(forecast([{ ...m, people: 1 }, ...meals.slice(1)], d.name, m)).toEqual(
     f,
   );
   expect(
     forecast([{ ...m, short: true }, ...meals.slice(1)], d.name, target).n,
-  ).toBe(23);
-  expect(f.result?.trials).toBe(18);
+  ).toBe(39);
+  expect(f.result?.trials).toBe(34);
 });
 test("Learn event patterns without subtracting plate waste from demand", () => {
   const rows = meals.map((r, i) => ({
@@ -93,7 +93,7 @@ test("Protect CSV cells and count each attendance figure once", () => {
   expect(text.split("\n")[2]).toContain(',"",');
 });
 test("Match prior controls once with the same menu and event status", () => {
-  const lunch = { ...m, event: false };
+  const lunch = { ...m, action: "Portion options", event: false };
   const rows = [
     lunch,
     { ...lunch, date: day(-2) },
@@ -102,7 +102,7 @@ test("Match prior controls once with the same menu and event status", () => {
     { ...lunch, action: "", date: day(-4), event: true },
     { ...lunch, action: "", date: day(-5), dishes: [d] },
   ];
-  const result = compare(rows, m.action);
+  const result = compare(rows, lunch.action);
   expect(result.before.map((m) => m.date)).toEqual([day(-3)]);
   expect(result.after).toEqual([lunch]);
   expect(result.skipped).toBe(1);

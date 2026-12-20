@@ -156,7 +156,7 @@ test("Bound a suspect shortage by usable portions for the same event condition",
     estimate: 15000,
     decision: { raised: true, prepare: 19000 },
   });
-  expect(f.decision!.risk).toBeCloseTo(1 / 21);
+  expect(f.decision!.risk).toBeCloseTo(1 / 37);
   history[0].event = true;
   expect(forecast(history, dish, target).result).toMatchObject({
     capped: false,
