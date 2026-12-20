@@ -199,3 +199,22 @@
     justify-content: space-between;
   }
 }
+
+.rescue-details summary {
+  min-height: 28px;
+  padding-block: 4px;
+}
+
+@media (max-width: 650px) {
+  .rescue-item-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .rescue-item-actions > button {
+    justify-content: center;
+    text-align: center;
+    min-width: 0;
+    padding-inline: 0.55rem;
+  }
+}
