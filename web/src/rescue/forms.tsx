@@ -292,7 +292,12 @@ export function ListingForm({
   // Allergens and safety checks belong to one dish. Another dish starts over.
   const subject = JSON.stringify([source, key(dish)]);
   const [original] = useState(subject);
-  const [confirmed, confirm] = useState("");
+  const [confirmed, confirm] = useState(false);
+  const [checking, check] = useState(subject);
+  if (checking !== subject) {
+    check(subject);
+    confirm(false);
+  }
   const names = (list: string[]) =>
     [...new Set(list.map((name) => local(name, t)))].join(t("、", ", "));
   const originalTime = (field: "made" | "useBy") =>
@@ -560,7 +565,7 @@ export function ListingForm({
           {t("冷藏與冷凍指引", "Cold storage guide")}
         </a>
       </p>
-      <div key={subject} onChange={() => confirm("")}>
+      <div key={subject} onChange={() => confirm(false)}>
         <AllergenFields
           t={t}
           items={subject === original ? (previous?.allergens ?? []) : []}
@@ -572,8 +577,8 @@ export function ListingForm({
           name="allergens-confirmed"
           type="checkbox"
           required
-          checked={confirmed === subject}
-          onChange={(e) => confirm(e.target.checked ? subject : "")}
+          checked={confirmed}
+          onChange={(e) => confirm(e.target.checked)}
         />
         {t(
           "已確認全部過敏原；未勾選類別且無其他項目表示未識別出過敏原。",
