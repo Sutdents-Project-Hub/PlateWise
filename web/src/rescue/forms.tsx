@@ -291,11 +291,13 @@ export function ListingForm({
       : { lunch: [], listed: [] };
   // Allergens and safety checks belong to one dish. Another dish starts over.
   const subject = JSON.stringify([source, key(dish)]);
-  const [original] = useState(subject);
   const [confirmed, confirm] = useState(false);
   const [checking, check] = useState(subject);
+  // Stays true even if the first dish comes back.
+  const [changed, change] = useState(false);
   if (checking !== subject) {
     check(subject);
+    change(true);
     confirm(false);
   }
   const names = (list: string[]) =>
@@ -366,7 +368,7 @@ export function ListingForm({
       declared: allKnown,
       made: time("made"),
       useBy: time("useBy"),
-      checks: previous?.checks ?? checks,
+      checks: previous ? (changed ? unchecked : previous.checks) : checks,
       status: "open",
       partner: null,
       collected: null,
@@ -568,7 +570,7 @@ export function ListingForm({
       <div key={subject} onChange={() => confirm(false)}>
         <AllergenFields
           t={t}
-          items={subject === original ? (previous?.allergens ?? []) : []}
+          items={changed ? [] : (previous?.allergens ?? [])}
           food
         />
       </div>
