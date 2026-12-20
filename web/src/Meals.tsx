@@ -372,18 +372,17 @@ export function Logs({ t, data, add, save }: View) {
         })}
       </section>
       {photo && (
-        <PhotoLab
-          t={t}
-          data={data}
-          save={save}
-          add={add}
-          close={() => setPhoto(false)}
-        />
+        <PhotoLab t={t} data={data} save={save} close={() => setPhoto(false)} />
       )}
     </>
   );
 }
-function PhotoLab({ data, t, save, close }: View & { close: () => void }) {
+function PhotoLab({
+  data,
+  t,
+  save,
+  close,
+}: Pick<View, "data" | "t" | "save"> & { close: () => void }) {
   const [id, select] = useState(data.meals[0].id),
     [f, pick] = useState<number[]>([]),
     [msg, say] = useState(""),

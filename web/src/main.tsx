@@ -136,7 +136,7 @@ function App() {
     ["lab", t("研究", "Lab"), t("研究", "Lab"), FlaskConical],
   ] as const;
   const add = (m?: Meal) => edit(m);
-  const props = { t, data, save, add };
+  const props = { t, data, simulated, save, add };
   const title: Record<Page, string> = {
     overview: t("校園總覽", "Campus overview"),
     log: t("午餐紀錄", "Lunch log"),

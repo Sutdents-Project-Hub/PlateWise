@@ -159,8 +159,16 @@ export const space = z
             model: z.boolean(),
             // Suggested preparation after the shortage/waste trade-off.
             prepare: z.int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+            // Interval for grams taken, frozen when the forecast was saved.
+            lower: z.int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+            upper: z.int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
           })
-          .refine((p) => p.created <= p.date),
+          .refine((p) => p.created <= p.date)
+          .refine(
+            (p) =>
+              (p.lower === undefined) === (p.upper === undefined) &&
+              (p.lower ?? 0) <= (p.upper ?? 0),
+          ),
       )
       .max(10000)
       .default([]),

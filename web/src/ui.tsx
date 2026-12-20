@@ -11,6 +11,7 @@ export type Page =
 export type View = {
   t: T;
   data: Space;
+  simulated: boolean;
   save: (next: Space) => boolean;
   add: (m?: Meal) => void;
 };

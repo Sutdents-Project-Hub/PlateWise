@@ -78,3 +78,20 @@ test("Accept bundled demo data and reject inconsistent surplus", () => {
     }).success,
   ).toBe(false);
 });
+test("Keep a saved forecast interval complete and ordered", () => {
+  const p = {
+    date: day(1),
+    created: day(),
+    people: 10,
+    event: false,
+    dish: "Rice",
+    expected: 100,
+    model: false,
+  };
+  const ok = (extra: object) =>
+    space.safeParse({ ...demo(), predictions: [{ ...p, ...extra }] }).success;
+  expect(ok({})).toBe(true);
+  expect(ok({ lower: 80, upper: 120 })).toBe(true);
+  expect(ok({ lower: 80 })).toBe(false);
+  expect(ok({ lower: 120, upper: 80 })).toBe(false);
+});
