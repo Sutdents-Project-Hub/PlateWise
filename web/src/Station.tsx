@@ -3,6 +3,7 @@ import { ordered, sum, type Reading, type Meal } from "./core";
 import { Empty, local, weight, type View } from "./ui";
 import { apply, readings } from "./station/apply";
 import { available, detector, listen, type Input } from "./station/scale";
+import { ModelPanel } from "./vision/ModelPanel";
 import { Camera, type Recognise } from "./station/Camera";
 
 type Props = View & { recognise?: Recognise };
@@ -420,6 +421,18 @@ function Session({
             "Rule-based capture needs a rise of 10 g and 0.6 s steady. Add in steps or remove to zero. Fast additions can merge. Slow pours may split or be missed. Disconnect before changing bins, then tare again.",
           )}
         </p>
+      )}
+      {recognise && (
+        <div className="space-y-2">
+          <h3>{t("菜名建議（選填）", "Dish suggestions (optional)")}</h3>
+          <p>
+            {t(
+              "只比對支援的菜單品項。略過下載仍可偵測餐盤及手動選菜。",
+              "Matches supported menu items only. Skip the model to detect trays and select dishes manually.",
+            )}
+          </p>
+          <ModelPanel t={t} />
+        </div>
       )}
       <Camera t={t} recognise={recognise} menu={menu} choose={choose} />
     </>

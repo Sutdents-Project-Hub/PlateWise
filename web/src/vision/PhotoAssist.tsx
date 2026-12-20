@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { learn, local, num, type T } from "../ui";
 import { features, pixels, predictShare } from "../research/predict";
-import { available, bytes } from "./assets";
+import { predictPair, useModel, type PairResult } from "./client";
+import { ModelPanel } from "./ModelPanel";
 import catalog from "./dishes.json";
 import type { PickResult } from "./predict";
 
 learn(catalog.names.map(([zh, en]) => [zh, en]));
 type Props = { t: T; menu: string[]; onPick: (result: PickResult) => void };
-type Result = PickResult & { candidates: string[]; supported: number };
-type Status = "idle" | "loading" | "ready" | "failed";
-
 function PhotoInput({
   t,
   label,
@@ -87,114 +85,51 @@ function Assistant({ t, menu, onPick }: Props) {
     undefined,
   ]);
   const [grams, setGrams] = useState("");
-  const [online, setOnline] = useState(navigator.onLine);
-  const [cached, setCached] = useState(false);
-  const [status, setStatus] = useState<Status>("idle");
-  const [progress, setProgress] = useState(0);
-  const [device, setDevice] = useState("");
+  const { status } = useModel();
+  const ready = status === "ready";
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
   const [busy, setBusy] = useState(false),
     [invalid, setInvalid] = useState(false);
-  const [result, setResult] = useState<Result>(),
+  const [result, setResult] = useState<PairResult>(),
     [selected, select] = useState<string | null>(null);
-  const worker = useRef<Worker | null>(null);
   const [before, after] = photos;
-  const pending = useRef<File[] | null>(null);
   const gramsInvalid = grams !== "" && !(+grams >= 0.01 && +grams <= 1e8);
-  const loading = status === "loading",
-    ready = status === "ready";
-  useEffect(() => {
-    const update = () => setOnline(navigator.onLine);
-    window.addEventListener("online", update);
-    window.addEventListener("offline", update);
-    available()
-      .then(setCached)
-      .catch(() => setCached(false));
-    return () => {
-      worker.current?.terminate();
-      window.removeEventListener("online", update);
-      window.removeEventListener("offline", update);
-    };
-  }, []);
-  function stop(failed = false) {
-    worker.current?.terminate();
-    worker.current = null;
-    pending.current = null;
-    setStatus(failed ? "failed" : "idle");
-    available()
-      .then(setCached)
-      .catch(() => setCached(false));
-    setBusy(false);
-  }
-  function load(wasmOnly = false) {
-    setProgress(0);
-    setStatus("loading");
-    try {
-      const w = new Worker(new URL("./worker.ts", import.meta.url), {
-        type: "module",
-      });
-      worker.current = w;
-      w.onerror = () => {
-        if (worker.current === w) stop(true);
-      };
-      w.onmessage = ({ data }) => {
-        if (worker.current !== w) return;
-        if (data.error) {
-          if (data.retryOnCpu && !wasmOnly) {
-            w.terminate();
-            load(true);
-          } else stop(true);
-          return;
-        }
-        if (data.progress !== undefined)
-          setProgress(Math.min(100, data.progress));
-        if (data.ready) {
-          setDevice(data.ready);
-          setStatus("ready");
-          setCached(true);
-          if (pending.current) w.postMessage({ photos: pending.current, menu });
-        }
-        if (data.result) {
-          pending.current = null;
-          setDevice(data.device);
-          setBusy(false);
-          setResult(data.result);
-          select(data.result.dish);
-        }
-      };
-      w.postMessage({ load: true, wasmOnly });
-    } catch {
-      stop(true);
-    }
-  }
   async function run(vision: boolean) {
     if (!before || !after) return;
     setInvalid(false);
     setBusy(true);
     setResult(undefined);
     select(null);
+    const controller = new AbortController();
+    pending.current = controller;
     try {
       const x = features(await pixels(before), await pixels(after));
+      if (controller.signal.aborted) return;
       if (x[44] === 0) throw Error();
-      if (vision) {
-        if (!worker.current) return;
-        pending.current = [before, after];
-        worker.current.postMessage({ photos, menu });
-        return;
+      const prediction = vision
+        ? await predictPair([before, after], menu, controller.signal)
+        : {
+            share: predictShare(x),
+            dish: null,
+            low: null,
+            high: null,
+            candidates: [],
+            supported: 0,
+          };
+      if (!controller.signal.aborted) {
+        setResult(prediction);
+        select(prediction.dish);
       }
-      setResult({
-        share: predictShare(x),
-        dish: null,
-        low: null,
-        high: null,
-        candidates: [],
-        supported: 0,
-      });
     } catch {
-      setInvalid(true);
+      if (!controller.signal.aborted) setInvalid(true);
+    } finally {
+      if (pending.current === controller) {
+        pending.current = null;
+        setBusy(false);
+      }
     }
-    setBusy(false);
   }
-  const size = Math.ceil(bytes / 1e6);
   const unsure = t("不確定", "Not sure");
   return (
     <div className="soft grid gap-3 min-w-0">
@@ -272,35 +207,9 @@ function Assistant({ t, menu, onPick }: Props) {
                 "Matches supported menu items only.",
               )
             : t("比對 32 種常見食物。", "Matches 32 common foods.")}{" "}
-          {ready
-            ? device.toUpperCase()
-            : t(
-                "首次從 Hugging Face 與 jsDelivr 下載，之後可離線使用。",
-                "Downloads from Hugging Face and jsDelivr once for offline use.",
-              )}
         </small>
-        {!online && !cached && !ready && (
-          <p role="status">
-            {t(
-              "目前離線，仍可用顏色估算。",
-              "Offline. You can still estimate by colour.",
-            )}
-          </p>
-        )}
-        {status === "failed" && (
-          <p className="error" role="alert">
-            {t(
-              "模型無法使用。請檢查網路、儲存空間或照片大小後重試。",
-              "Model unavailable. Check your connection, storage or photo size and retry.",
-            )}
-          </p>
-        )}
-        {loading ? (
-          <label aria-live="polite">
-            {t("載入中", "Loading")} {progress}%
-            <progress className="w-full" max={100} value={progress} />
-          </label>
-        ) : ready ? (
+        <ModelPanel t={t} />
+        {ready && (
           <button
             type="button"
             className="primary"
@@ -309,23 +218,18 @@ function Assistant({ t, menu, onPick }: Props) {
           >
             {t("辨識並估算", "Identify and estimate")}
           </button>
-        ) : (
-          <button
-            type="button"
-            className="primary"
-            disabled={busy || (!online && !cached)}
-            onClick={() => load()}
-          >
-            {cached
-              ? t("載入已快取模型", "Load cached model")
-              : t(`下載模型（${size} MB）`, `Download model (${size} MB)`)}
-          </button>
         )}
-        {busy && <p role="status">{t("估算中…", "Estimating…")}</p>}
-        {(loading || (busy && ready)) && (
-          <button type="button" className="secondary" onClick={() => stop()}>
-            {t("取消", "Cancel")}
-          </button>
+        {busy && (
+          <>
+            <p role="status">{t("估算中…", "Estimating…")}</p>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => pending.current?.abort()}
+            >
+              {t("取消估算", "Cancel estimate")}
+            </button>
+          </>
         )}
       </div>
       {result && result.share !== null && (
@@ -349,6 +253,14 @@ function Assistant({ t, menu, onPick }: Props) {
               </span>
             )}
           </output>
+          {result.low !== null && (
+            <p>
+              {t(
+                "剩下 10% 到 90% 之間時，模型較不準，請自行確認。",
+                "Check partial portions carefully because estimates are less accurate between 10% and 90% left.",
+              )}
+            </p>
+          )}
           {result.low !== null && (
             <>
               <p>

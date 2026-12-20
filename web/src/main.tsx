@@ -26,6 +26,7 @@ import {
 import { cn, Modal, type Page, type T } from "./ui";
 import { Overview } from "./Overview";
 import { Feedback, Logs, MealForm } from "./Meals";
+import { recognise } from "./vision/client";
 import { Station } from "./Station";
 import { Plan } from "./Plan";
 import { Rescue } from "./Rescue";
@@ -36,11 +37,6 @@ import { homeDemo } from "./home-core";
 import "@fontsource-variable/manrope";
 import "./style.css";
 const Research = lazy(() => import("./Research"));
-const SupplyEvidence = lazy(() =>
-  import("./supply/SupplyEvidence").then((m) => ({
-    default: m.SupplyEvidence,
-  })),
-);
 const key = (mode: string) => "platewise.v1." + mode;
 const freshDemo = (): Space => ({
   ...demo(),
@@ -268,17 +264,14 @@ function App() {
           {
             overview: <Overview {...props} go={navigate} />,
             log: <Logs {...props} />,
-            station: <Station {...props} />,
+            station: <Station {...props} recognise={recognise} />,
             feedback: <Feedback {...props} />,
             forecast: <Plan {...props} />,
             rescue: <Rescue {...props} />,
             home: <Home {...props} />,
             lab: (
               <Suspense fallback={<p>{t("載入中", "Loading…")}</p>}>
-                <>
-                  <Research t={t} />
-                  <SupplyEvidence t={t} />
-                </>
+                <Research t={t} />
               </Suspense>
             ),
           }[page]

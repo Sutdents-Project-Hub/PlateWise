@@ -11,7 +11,6 @@ import {
   totals,
 } from "../src/core";
 import { forecast } from "../src/forecast";
-import { classify } from "../src/photo";
 const { meals, visits } = demo();
 const m = meals[0],
   d = m.dishes[0],
@@ -93,16 +92,6 @@ test("Protect CSV cells and count each attendance figure once", () => {
   expect(text).toContain("'=1+1");
   expect(text.split("\n")[2]).toContain(',"",');
 });
-test("Limit photo matching to the menu and require confirmation for ambiguity", () => {
-  const s = [
-    { name: "A", features: [1, 0] },
-    { name: "B", features: [0, 1] },
-  ];
-  expect(classify(s, [1, 0], ["A", "B"]).clear).toBe(true);
-  expect(classify(s, [0.5, 0.5], ["A", "B"]).clear).toBe(false);
-  expect(classify(s, [1, 0], ["B"]).clear).toBe(false);
-});
-
 test("Match prior controls once with the same menu and event status", () => {
   const lunch = { ...m, event: false };
   const rows = [
@@ -137,4 +126,9 @@ test("Restore legacy backups and reject duplicate dish forecasts", () => {
     space.safeParse({ ...old, predictions: [p, { ...p, dish: " rice " }] })
       .success,
   ).toBe(false);
+});
+
+test("Legacy backups retain their histogram samples after the teaching UI is removed", () => {
+  const samples = [{ name: "Rice", features: Array(64).fill(1 / 64) }];
+  expect(space.parse({ ...demo(), samples }).samples).toEqual(samples);
 });

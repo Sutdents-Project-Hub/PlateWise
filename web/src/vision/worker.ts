@@ -13,7 +13,8 @@ import {
 } from "./predict";
 
 type Command =
-  | { load: true; wasmOnly?: boolean }
+  | { load: true; wasmOnly?: boolean; cacheOnly?: boolean }
+  | { image: ImageBitmap; menu: string[] }
   | { photos: [File, File]; menu: string[]; head?: Head };
 type Device = "webgpu" | "wasm";
 type Model = Awaited<ReturnType<typeof create>>;
@@ -25,12 +26,13 @@ const create = (device: Device) =>
   });
 let model: Model, device: Device;
 let retryOnCpu = false;
-async function load(wasmOnly = false) {
+async function load(wasmOnly = false, cacheOnly = false) {
   const cache = await caches.open(cacheName);
   let loaded = 0,
     percent = -1;
   const read = async ({ url, size, hash }: (typeof assets)[number]) => {
     const cached = await cache.match(url);
+    if (cacheOnly && !cached) throw Error("Cache miss");
     const response =
       cached ??
       (await fetch(url, {
@@ -91,8 +93,9 @@ async function load(wasmOnly = false) {
   return device;
 }
 
-async function encode(file: File) {
-  const bitmap = await createImageBitmap(file);
+async function encode(source: File | ImageBitmap) {
+  const bitmap =
+    source instanceof File ? await createImageBitmap(source) : source;
   try {
     const { width, height } = bitmap;
     if (width * height > 32000000) throw Error("Photo too large");
@@ -111,7 +114,12 @@ async function encode(file: File) {
 self.onmessage = async ({ data }: MessageEvent<Command>) => {
   try {
     if ("load" in data) {
-      self.postMessage({ ready: await load(data.wasmOnly) });
+      self.postMessage({ ready: await load(data.wasmOnly, data.cacheOnly) });
+      return;
+    }
+    if ("image" in data) {
+      const { dish, score } = recognize(await encode(data.image), data.menu);
+      self.postMessage({ result: { dish, score }, device });
       return;
     }
     const pair = async () => {

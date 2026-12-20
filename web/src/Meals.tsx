@@ -1,6 +1,6 @@
 import dishes from "./research/dishes.json";
 import { useState } from "react";
-import { Camera, Check, ChevronRight, Plus, Scale, Trash2 } from "lucide-react";
+import { Check, ChevronRight, Plus, Scale, Trash2 } from "lucide-react";
 import {
   day,
   key,
@@ -14,7 +14,6 @@ import {
   type Meal,
   type Reason,
 } from "./core";
-import { classify, fingerprint } from "./photo";
 import { validListingTotals } from "./rescue-core";
 import { Modal, Empty, num, weight, local, why, type View } from "./ui";
 
@@ -384,8 +383,7 @@ export function MealForm({
     </Modal>
   );
 }
-export function Logs({ t, data, add, save }: View) {
-  const [photo, setPhoto] = useState(false);
+export function Logs({ t, data, add }: View) {
   if (!data.meals.length) return <Empty t={t} add={add} />;
   return (
     <>
@@ -394,10 +392,6 @@ export function Logs({ t, data, add, save }: View) {
           <h2>
             {t("午餐紀錄", "Lunch log")} · {data.meals.length}
           </h2>
-          <button className="secondary" onClick={() => setPhoto(true)}>
-            <Camera />
-            {t("照片實驗室", "Photo lab")}
-          </button>
         </div>
         <p>
           {t(
@@ -441,121 +435,7 @@ export function Logs({ t, data, add, save }: View) {
           );
         })}
       </section>
-      {photo && (
-        <PhotoLab t={t} data={data} save={save} close={() => setPhoto(false)} />
-      )}
     </>
-  );
-}
-function PhotoLab({
-  data,
-  t,
-  save,
-  close,
-}: Pick<View, "data" | "t" | "save"> & { close: () => void }) {
-  const [id, select] = useState(data.meals[0].id),
-    [f, pick] = useState<number[]>([]),
-    [msg, say] = useState(""),
-    [label, setLabel] = useState("");
-  const menu = data.meals.find((m) => m.id === id)!.dishes.map((d) => d.name);
-  const { scores, clear } = classify(data.samples, f, menu);
-  return (
-    <Modal t={t} title={t("菜單照片實驗室", "Menu photo lab")} close={close}>
-      <p>
-        {t(
-          "用不同菜色的單品照建立範例，再拍新照片比對。只存色彩分布，不存原圖。相似度並非準確率，請人工確認。",
-          "Teach with single-dish photos, then compare a new one. Only color features are saved. Similarity is not accuracy. Verify manually.",
-        )}
-      </p>
-      <label className="my-3">
-        {t("比對菜單", "Menu")}
-        <select
-          value={id}
-          onChange={(e) => {
-            select(e.target.value);
-            setLabel("");
-          }}
-        >
-          {data.meals.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.date}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p>
-        {data.samples.length} / 500 {t("個範例", "examples")}
-      </p>
-      <input
-        aria-label={t("餐點照片", "Photo")}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        onChange={async (e) => {
-          const file = e.target.files?.[0];
-          if (!file) return;
-          e.target.value = "";
-          say("");
-          setLabel("");
-          pick([]);
-          try {
-            pick(await fingerprint(file));
-          } catch {
-            say(
-              t(
-                "請使用小於 12 MB 的 JPG、PNG 或 WebP。",
-                "Use JPG, PNG or WebP up to 12 MB.",
-              ),
-            );
-          }
-        }}
-      />
-      {f.length > 0 && (
-        <>
-          <h3 className="mt-4">
-            {clear
-              ? t("建議", "Suggestion") + " · " + local(scores[0].name, t)
-              : t("樣本不足或相似，請手動選擇", "Uncertain or too few samples")}
-          </h3>
-          <p>
-            {scores
-              .slice(0, 3)
-              .map((s) => local(s.name, t) + " " + num(s.score * 100) + "%")
-              .join(" · ")}
-          </p>
-          <label className="my-3">
-            {t("實際菜色", "Actual dish")}
-            <select value={label} onChange={(e) => setLabel(e.target.value)}>
-              <option value="">
-                {t("未確認或不在菜單", "Unconfirmed / not listed")}
-              </option>
-              {menu.map((d) => (
-                <option key={d} value={d}>
-                  {local(d, t)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            className="primary"
-            disabled={!label || data.samples.length >= 500}
-            onClick={() => {
-              if (
-                save({
-                  ...data,
-                  samples: [...data.samples, { name: label, features: f }],
-                })
-              ) {
-                pick([]);
-                say(t("範例已加入", "Example saved"));
-              } else say(t("儲存失敗", "Save failed"));
-            }}
-          >
-            {t("加入本機範例", "Save example")}
-          </button>
-        </>
-      )}
-      <p role="status">{msg}</p>
-    </Modal>
   );
 }
 export function Feedback({ t, data, save, add }: View) {
