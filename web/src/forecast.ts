@@ -1,5 +1,5 @@
 import { key, ordered, sum, type Meal } from "./core";
-import { decide } from "./supply/decision";
+import { decide, type Miss } from "./supply/decision";
 type Context = Pick<Meal, "date" | "people" | "event"> & {
   weather?: Meal["weather"];
   menu?: string[];
@@ -8,6 +8,10 @@ type Context = Pick<Meal, "date" | "people" | "event"> & {
   // One prior-only headcount for each historical service. Omit in manual mode.
   predicted?: ReadonlyMap<string, number>;
 };
+// Every estimate learns from 60 lunches, is chosen on the 60 scores before it
+// and gets its buffer from the 60 errors before it. Three windows rebuild each
+// of those past estimates exactly as it was made.
+const WINDOW = 60;
 type Row = Context & { taken: number; prepared: number; short: boolean };
 const mean = (a: number[]) => sum(a) / a.length;
 export const inputs = [
@@ -62,7 +66,7 @@ function predict(rows: Row[], target: Context, input: Input) {
   return Math.max(0, base + slope * (x - center));
 }
 export function forecast(meals: Meal[], dish: string, target: Context) {
-  const history = ordered(
+  const served = ordered(
     meals.filter((m) => !m.pending && m.date < target.date),
   )
     .flatMap((m) => {
@@ -78,16 +82,20 @@ export function forecast(meals: Meal[], dish: string, target: Context) {
           ]
         : [];
     })
-    .slice(0, 60)
     .reverse();
-  const rows = history.filter((r) => !r.short);
-  const n = rows.length,
-    short = history.length - n;
+  const rows = served.filter((r) => !r.short).slice(-3 * WINDOW);
+  const total = rows.length;
+  const recent = rows.slice(-WINDOW);
+  const n = recent.length;
+  const shortages = served.filter(
+    (r) => r.short && (total < WINDOW || r.date > recent[0].date),
+  );
+  const short = shortages.length;
   if (n < 3 || target.people < 1) return { n, short, result: null };
-  const counts = rows.map((r) => r.people);
+  const counts = recent.map((r) => r.people);
   const min = Math.min(...counts),
     max = Math.max(...counts);
-  const latest = rows[n - 1].date;
+  const latest = recent[n - 1].date;
   const age = (Date.parse(target.date) - Date.parse(latest)) / 86400000;
   const support = {
     min,
@@ -98,74 +106,71 @@ export function forecast(meals: Meal[], dish: string, target: Context) {
     blocked: age > 180 || target.people < min / 2 || target.people > max * 2,
   };
   if (support.blocked) return { n, short, support, result: null };
+  // One entry per lunch, empty when the candidate had no estimate.
   const scores = inputs.map((input) => ({
     input,
-    gain: 0,
-    count: 0,
-    reference: 0,
-    wins: 0,
+    trials: [] as ({ gain: number; reference: number } | null)[],
   }));
-  const errors: number[] = [];
+  const errors: Miss[] = [];
   // Predict first, then update candidate scores and signed calibration errors.
-  function step(i: number, next: Context, actual?: number, grams?: number) {
-    const past = rows.slice(0, i),
+  function step(i: number, next: Context, actual?: Row) {
+    const past = rows.slice(Math.max(0, i - WINDOW), i),
       baseline = mean(past.map((r) => r.taken));
     let selected: Input | null = null,
       best = 0,
       estimate = baseline;
     for (const s of scores) {
       const prediction = predict(past, next, s.input);
-      if (prediction === undefined) continue;
-      if (
-        s.count >= 10 &&
-        s.gain > 0.15 * s.reference &&
-        s.wins >= 0.65 * s.count &&
-        s.gain > best
-      ) {
-        best = s.gain;
-        selected = s.input;
-        estimate = prediction;
+      if (prediction !== undefined) {
+        const tried = s.trials.slice(-WINDOW).filter((x) => x !== null);
+        const gain = sum(tried.map((x) => x.gain));
+        if (
+          tried.length >= 10 &&
+          gain > 0.15 * sum(tried.map((x) => x.reference)) &&
+          tried.filter((x) => x.gain > 0).length >= 0.65 * tried.length &&
+          gain > best
+        ) {
+          best = gain;
+          selected = s.input;
+          estimate = prediction;
+        }
       }
-      if (actual !== undefined && i >= 5) {
-        s.count++;
-        const reference = Math.abs(actual - baseline) * next.people;
-        const gain = reference - Math.abs(actual - prediction) * next.people;
-        s.reference += reference;
-        s.gain += gain;
-        if (gain > 0) s.wins++;
+      if (actual && i >= 5) {
+        const loss = (x: number) => Math.abs(actual.taken - x) * actual.people;
+        const reference = loss(baseline);
+        s.trials.push(
+          prediction === undefined
+            ? null
+            : { gain: reference - loss(prediction), reference },
+        );
       }
     }
-    if (actual !== undefined) {
-      // In automatic mode the residual is a single whole-lunch error.
-      errors.push(
-        grams !== undefined
-          ? grams - Math.round(estimate * next.people)
-          : actual - estimate,
-      );
-    }
+    if (actual)
+      errors.push({
+        people: actual.people - next.people,
+        taken: actual.taken - estimate,
+      });
     return { selected, estimate: Math.round(estimate * next.people) };
   }
-  for (let i = 3; i < n; i++) {
+  for (let i = 3; i < total; i++) {
     const row = rows[i];
-    if (!target.predicted) step(i, row, row.taken);
-    else {
-      const people = target.predicted.get(row.date);
-      if (people) {
-        const grams = Math.round(row.taken * row.people);
-        step(i, { ...row, people }, grams / people, grams);
-      }
-    }
+    // Automatic mode replays the headcount estimated before each lunch.
+    const people = target.predicted
+      ? target.predicted.get(row.date)
+      : row.people;
+    if (people) step(i, { ...row, people }, row);
   }
-  const { selected, estimate } = step(n, target);
-  const bound = history
-    .filter((r) => r.short && r.event === target.event)
+  const { selected, estimate } = step(total, target);
+  const misses = errors.slice(-WINDOW);
+  const bound = shortages
+    .filter((r) => r.event === target.event)
     .sort((a, b) => b.taken - a.taken)[0];
   // Limit one censored observation to one quarter above the largest
   // uncensored serving in the same context (all usable rows if unseen).
-  const comparable = rows.filter((r) => r.event === target.event);
+  const comparable = recent.filter((r) => r.event === target.event);
   const cap =
     1.25 *
-    Math.max(...(comparable.length ? comparable : rows).map((r) => r.taken));
+    Math.max(...(comparable.length ? comparable : recent).map((r) => r.taken));
   const floor = Math.min(bound?.taken ?? 0, cap);
   return {
     n,
@@ -175,20 +180,19 @@ export function forecast(meals: Meal[], dish: string, target: Context) {
       floorDate: bound?.date,
       capped: !!bound && bound.taken > cap,
       estimate,
-      errorCount: errors.length,
+      errorCount: misses.length,
       selected,
       useModel: selected !== null,
       trials: Math.max(0, n - 5),
-      unseen: !rows.some((m) => m.event === target.event),
-      usual: mean(rows.map((r) => r.prepared)) * target.people,
+      unseen: !recent.some((m) => m.event === target.event),
+      usual: mean(recent.map((r) => r.prepared)) * target.people,
       decision: decide(
         estimate,
         target.people,
-        errors,
+        misses,
         floor,
         target.ratio,
         target.batch,
-        target.predicted ? "grams" : "perDiner",
       ),
     },
   };

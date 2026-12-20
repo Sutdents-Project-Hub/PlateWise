@@ -19,7 +19,7 @@ Reset the demo data before each take (Data settings → Reset demo data).
 
 | Claim | Evidence | Do not say |
 | --- | --- | --- |
-| The attendance estimate and buffer left 4.8 fewer portions per site-day than the last count plus a percentage retuned daily, at equal shortfall (95% interval 2.1 to 8.7) | Simulation on 10,136 Swedish site-days at 34 sites, averaging 103 diners. Gains are uneven, with a median of 1.2 portions per site and 3.1 on average without the most influential site. The comparison was chosen after seeing earlier results. | PlateWise cut waste at a school, or predicts attendance much better than the last count |
+| At equal average shortfall, the app’s preparation rule left 4.8 fewer portions per site-day than the last count plus a percentage retuned daily (95% interval 2.1 to 8.8), and 2.2 fewer than the last count with the same buffer (0.5 to 5.0) | Simulation on 10,136 Swedish site-days at 34 sites, averaging 101 diners and assuming every diner takes the same portion. Gains are uneven, with site medians of 1.2 and 0.3 portions. The comparisons were chosen after seeing earlier results. | PlateWise cut waste at a school, or predicts attendance much better than the last count |
 | Leftover share from two photos has a mean error of 9.4 points, down from 19.4 with color features | 514 Indonesian photo pairs, whole dishes held out | It works on Taiwanese trays, or replaces a scale |
 | A trial without a real change is judged lower about 2.5% of the time | Our simulation with independent lunches and one menu | Trial results prove cause |
 | Rescue applies every hard limit before ranking | Automated tests, including comparison with exhaustive search | The app guarantees food safety |
@@ -33,7 +33,7 @@ The HLA Eco-OS 3.0 handoff is a separate archive. Its ZIP comment contains `17ed
 | --- | --- | --- | --- |
 | Decision | Household buying, cooking and ordering | School portions and unserved food, repeat restaurant visits | How much to prepare, what to change next, who can take the surplus, what to buy |
 | Inputs | Photo or manual food record, waste category | Weighed dish totals, attendance, votes, prior visits, Taiwan menu index | Adds scale sessions, weather, partners, purchases and on-device photo estimates |
-| Evidence | Household history and footprint | Rolling local forecasts, simulated lunches, held-out public benchmarks | Adds registered trials with intervals, calibrated shortage risk and a matched-shortfall simulation |
+| Evidence | Household history and footprint | Rolling local forecasts, simulated lunches, held-out public benchmarks | Adds registered trials with intervals, shortage risk from past errors and a matched-shortfall simulation |
 | Scope | Household shopping lists and food advice | Local offline school prototype | Campus, surplus handover and household in one offline app |
 
 Use the following from the PlateWise root to inspect change history without replacing your files.

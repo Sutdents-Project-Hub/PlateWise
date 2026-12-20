@@ -1,8 +1,16 @@
 import { num, type T } from "../ui";
 import evidence from "./evidence.json";
 
-const { frontier, localVsLast, ratios, n, sites, scores, dailyLastLine } =
-  evidence.sweden.attendance.all;
+const {
+  frontier,
+  localVsLast,
+  localVsBufferedLast,
+  ratios,
+  n,
+  sites,
+  scores,
+  dailyLastLine,
+} = evidence.sweden.attendance.all;
 const x = (short: number) => 30 + short * 30;
 const y = (left: number) => 174 - left * 3.5;
 
@@ -21,17 +29,21 @@ export function SupplyEvidence({ t }: { t: T }) {
   ] as const;
   const difference = num(-localVsLast.delta, 1);
   const shortage = num(scores.local.short, 2);
-  const interval = [...localVsLast.ci]
-    .reverse()
-    .map((v) => num(-v, 1))
-    .join(t(" 至 ", " to "));
+  const interval = ({ ci }: { ci: number[] }) =>
+    [...ci]
+      .reverse()
+      .map((v) => num(-v, 1))
+      .join(t(" 至 ", " to "));
+  const medians = [localVsLast, localVsBufferedLast].map((c) =>
+    num(-c.sites.median, 1),
+  );
   return (
     <section className="card">
       <h2>{t("瑞典備餐模擬", "Swedish preparation simulation")}</h2>
       <p className="mt-2">
         {t(
-          `同樣平均缺 ${shortage} 份時，App 的人數預估加緩衝，比「上一餐人數加每日調整的比例」少剩 ${difference} 份（95% 區間 ${interval}）。`,
-          `At the same ${shortage} portions short per site-day, the app’s attendance estimate and buffer left ${difference} fewer portions than the last count plus a percentage retuned daily (95% interval ${interval}).`,
+          `同樣平均缺 ${shortage} 份時，App 的人數預估加緩衝，比「上一餐人數加每日調整的比例」少剩 ${difference} 份（95% 區間 ${interval(localVsLast)}）。若上一餐人數也加同樣的緩衝，少剩 ${num(-localVsBufferedLast.delta, 1)} 份（${interval(localVsBufferedLast)}）。`,
+          `At the same ${shortage} portions short per site-day, the app’s attendance estimate and buffer left ${difference} fewer portions than the last count plus a percentage retuned daily (95% interval ${interval(localVsLast)}). Against the last count with the same buffer it left ${num(-localVsBufferedLast.delta, 1)} fewer (${interval(localVsBufferedLast)}).`,
         )}
       </p>
       <figure className="max-w-lg mx-auto my-4">
@@ -125,8 +137,8 @@ export function SupplyEvidence({ t }: { t: T }) {
       </figure>
       <p className="text-sm">
         {t(
-          `瑞典 ${sites} 站共 ${num(n)} 個供餐日，以餐盤數估算需求，事後分析，以內插法對齊缺口。多數餐廳差距較小，中位數約 1.2 份。未實測減廢。`,
-          `Sweden, ${num(n)} site-days at ${sites} sites. Plate counts proxy demand. Post hoc comparison at interpolated shortfalls. Most sites gained less, with a median near 1.2 portions. Waste reduction was not measured.`,
+          `瑞典 ${sites} 站共 ${num(n)} 個供餐日，以餐盤數估算需求，假設每人取用量相同。事後分析，以內插法對齊缺口。多數餐廳差距較小，兩種比較的中位數為 ${medians.join(" 和 ")} 份。未實測減廢。`,
+          `Sweden, ${num(n)} site-days at ${sites} sites. Plate counts proxy demand, with equal portions per diner. Post hoc comparisons at interpolated shortfalls. Most sites gained less, with medians of ${medians.join(" and ")} portions. Waste reduction was not measured.`,
         )}{" "}
         <a className="underline" href="https://doi.org/10.17632/4zr5dwnbbv.2">
           Malefors · CC BY-NC 3.0

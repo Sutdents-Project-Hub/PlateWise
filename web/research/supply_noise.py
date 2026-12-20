@@ -64,5 +64,28 @@ for(const n of [8,12,20,30,60]){
   }
   console.log(n,{selected,risk:risk/1500,short,covered,autoRisk:autoRisk/1500,autoShort,autoCovered,dinersCovered})
 }
+// Crowd sizes that differ threefold: regular lunches of 60, events of 180.
+seed=20261220
+for(const spread of [0,6]){
+  const groups=[60,180].map(size=>({size,risk:0,short:0,covered:0}))
+  for(let j=0;j<500;j++){
+    const row=(i,event)=>{
+      const people=(event?180:60)+Math.round(spread*gaussian())
+      const prepared=Math.round(people*(150+15*gaussian()))
+      return {date:new Date(Date.UTC(2025,0,i+1)).toISOString().slice(0,10),people,event,weather:null,short:false,
+        dishes:[{name:'a',prepared,unserved:0}]}
+    }
+    const rows=Array.from({length:120},(_,i)=>row(i,i%2===1))
+    for(const g of groups){
+      const target=row(120,g.size===180), a=attendance(rows,target)
+      const q=forecast(rows,'a',{date:target.date,event:target.event,people:a.people,predicted:a.predicted,batch:1,ratio:4}).result.decision
+      const actual=target.dishes[0].prepared
+      g.risk+=q.risk/500
+      g.short+=Number(q.prepare<actual)
+      g.covered+=Number(q.lower<=actual&&actual<=q.upper)
+    }
+  }
+  console.log('groups, diner SD',spread,groups)
+}
 """)
     run(["node", tmp / "run.mjs"], check=True)

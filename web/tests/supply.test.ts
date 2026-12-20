@@ -7,7 +7,7 @@ import { replay, summarize } from "../src/supply/backtest";
 const { meals } = demo();
 const dish = meals[0].dishes[0].name;
 test("Convert per-person residuals to grams before quantiles and batch rounding", () => {
-  const errors = [-2, -1, 0, 2, 5];
+  const errors = [-2, -1, 0, 2, 5].map((taken) => ({ people: 0, taken }));
   expect(decide(1000, 10, errors, 0, 4, 25)).toEqual({
     prepare: 1050,
     raised: false,
@@ -305,5 +305,78 @@ test("Automatic calibration replays total grams, manual calibration holds attend
     lower: 200,
     upper: 2200,
     surplus: 800,
+  });
+});
+
+const lunch = (i: number, people: number, grams: number, event = false) => ({
+  ...meals[0],
+  date: day(i),
+  people,
+  event,
+  short: false,
+  pending: false,
+  action: "",
+  dishes: [{ ...meals[0].dishes[0], prepared: grams, unserved: 0, plate: 0 }],
+});
+test("Headcount errors stay in diners while appetite errors grow with the crowd", () => {
+  const same = (people: number, taken: number) =>
+    Array.from({ length: 5 }, () => ({ people, taken }));
+  // 100 g per diner. Ten more guests add 1 kg at any size.
+  expect(decide(6000, 60, same(10, 0), 0, 4, 1)?.prepare).toBe(7000);
+  expect(decide(18000, 180, same(10, 0), 0, 4, 1)?.prepare).toBe(19000);
+  expect(decide(6000, 60, same(0, 10), 0, 4, 1)?.prepare).toBe(6600);
+  expect(decide(18000, 180, same(0, 10), 0, 4, 1)?.prepare).toBe(19800);
+  expect(decide(18000, 180, same(10, 10), 0, 4, 1)?.prepare).toBe(20900);
+});
+test("Replay skips lunches that still need weighing", () => {
+  const rows = [
+    ...Array.from({ length: 10 }, (_, i) => lunch(i - 12, 100, 10000)),
+    { ...lunch(-1, 100, 50000), pending: true },
+  ];
+  const expected = replay(rows.slice(0, 10), dish, 4, 500);
+  expect(expected.length).toBeGreaterThan(0);
+  expect(replay(rows, dish, 4, 500)).toEqual(expected);
+  rows.splice(5, 0, { ...lunch(-20, 100, 50000), pending: true });
+  expect(replay(rows, dish, 4, 500)).toEqual(expected);
+});
+test("Buffers use the errors of past estimates as they were made", () => {
+  // Event days take twice as much. Once learned, errors stay small.
+  const rows = Array.from({ length: 200 }, (_, i) =>
+    lunch(i - 200, 100, i % 2 ? 20000 : 10000, i % 2 === 1),
+  );
+  for (const n of [121, 160, 200]) {
+    const past = rows.slice(0, n);
+    const target = { date: day(n - 200), event: n % 2 === 1 };
+    const { people, predicted } = attendance(past, target);
+    for (const f of [
+      forecast(past, dish, { ...target, people, predicted, ratio: 9 }),
+      forecast(past, dish, { ...target, people, ratio: 9 }),
+    ]) {
+      const q = f.result!.decision!;
+      expect(f.result!.selected).toBe("event");
+      expect(q.upper - q.lower).toBeLessThan(1000);
+      expect(q.prepare).toBeLessThanOrEqual(target.event ? 20500 : 10500);
+    }
+  }
+  // History older than three windows cannot change the result.
+  const target = { date: day(), event: false, people: 100 };
+  const odd = rows.map((m, i) => (i < 20 ? lunch(i - 200, 100, 90000) : m));
+  expect(forecast(odd, dish, target)).toEqual(forecast(rows, dish, target));
+});
+test("Name the attendance method actually used and drop ranges for old history", () => {
+  const rows = Array.from({ length: 80 }, (_, i) => ({
+    date: day(i - 80),
+    event: i < 60 && i % 2 === 1,
+    people: i < 60 && i % 2 === 0 ? 80 : 120,
+  }));
+  expect(attendance(rows, { date: day(), event: true })).toMatchObject({
+    people: 120,
+    method: "five",
+  });
+  expect(attendance(rows, { date: day(), event: false }).range).not.toBeNull();
+  expect(attendance(rows, { date: day(70), event: false })).toMatchObject({
+    range: null,
+    stale: true,
+    latest: day(-1),
   });
 });

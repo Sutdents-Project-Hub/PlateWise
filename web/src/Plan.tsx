@@ -142,7 +142,12 @@ export function Plan({ t, data, add, save, simulated }: View) {
             )}
             <p>
               {automatic
-                ? reasons[estimate.method]
+                ? estimate.stale
+                  ? t(
+                      `上次紀錄是 ${estimate.latest}，請核對人數。`,
+                      `The last lunch logged was ${estimate.latest}. Check this count.`,
+                    )
+                  : reasons[estimate.method]
                 : t(
                     "風險與區間假設輸入人數正確。",
                     "Risk and ranges assume this count is accurate.",
@@ -289,7 +294,10 @@ export function Plan({ t, data, add, save, simulated }: View) {
                             <b>{weight(Math.round(r.usual))}</b>
                           </div>
                           <div className="pair flex-wrap">
-                            {t("估計缺餐風險", "Estimated shortage risk")}
+                            {t(
+                              "缺餐風險（依過往誤差）",
+                              "Shortage risk, from past errors",
+                            )}
                             <b>
                               {r.errorCount < 20
                                 ? t("樣本不足", "Too few samples")
@@ -504,6 +512,7 @@ export function Plan({ t, data, add, save, simulated }: View) {
                         {weight(p.lower)} – {weight(p.upper)}{" "}
                         {actual !== null &&
                           !m?.short &&
+                          !m?.pending &&
                           (actual >= p.lower && actual <= p.upper
                             ? t("區間內", "In range")
                             : t("區間外", "Outside range"))}
@@ -516,6 +525,8 @@ export function Plan({ t, data, add, save, simulated }: View) {
                     t("等待午餐紀錄", "Awaiting lunch")
                   ) : actual === null ? (
                     t("菜單沒有這道菜", "Dish not served")
+                  ) : m.pending ? (
+                    t("等待秤重", "Awaiting weighing")
                   ) : m.short ? (
                     <>
                       {t(
@@ -549,8 +560,8 @@ export function Plan({ t, data, add, save, simulated }: View) {
         </p>
         <p className="mt-2">
           {t(
-            "用每人領取量乘人數，再按缺餐代價加緩衝並整批進位。缺餐日只提供下限。風險百分比至少需要 20 筆誤差。",
-            "Multiply take per diner by attendance, add a buffer based on shortage cost and round up to a batch. Shortage days set a floor only. Risk percentages need 20 errors.",
+            "用每人領取量乘人數，再按缺餐代價加緩衝並整批進位。缺餐日的菜量只當下限，人數仍會採計。風險百分比至少需要 20 筆誤差，活動日等少見情況可能偏低。",
+            "Multiply take per diner by attendance, add a buffer based on shortage cost and round up to a batch. Food taken on shortage days only sets a floor, while their headcounts still count. Risk percentages need 20 errors and can be too low for rare cases such as events.",
           )}
         </p>
       </details>

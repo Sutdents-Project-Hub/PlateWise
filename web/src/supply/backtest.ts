@@ -1,4 +1,4 @@
-import { key, ordered, type Meal } from "../core";
+import { key, ordered, weighed, type Meal } from "../core";
 import { forecast } from "../forecast";
 
 export function replay(
@@ -8,10 +8,12 @@ export function replay(
   batch: number,
 ) {
   const history = ordered(
-    meals.filter((m) => m.dishes.some((d) => key(d.name) === key(dish))),
+    weighed(meals).filter((m) =>
+      m.dishes.some((d) => key(d.name) === key(dish)),
+    ),
   );
   return history.slice(0, 30).flatMap((m, i) => {
-    const past = history.slice(i + 1, i + 61);
+    const past = history.slice(i + 1);
     if (m.short) return [];
     const decision = forecast(past, dish, {
       date: m.date,

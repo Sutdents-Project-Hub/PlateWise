@@ -87,6 +87,22 @@ def fixed(total, actual, train):
     return np.column_stack([prep(total, step) for step in np.argmin(losses, axis=0)])
 
 
+def app_buffer(records, predictions):
+    """The app's automatic preparation when every diner takes 100 g.
+
+    Mirrors src/forecast.ts and src/supply/decision.ts: scoring starts at the
+    fourth lunch, uses the last 60 headcount errors and fills 100 g batches.
+    """
+    errors = []
+    for i, ((_, _, actual), predicted) in enumerate(zip(records, predictions)):
+        past = sorted(errors[-60:])
+        n = len(past)
+        yield [predicted + max(0, past[min(n, ceil((n+1) * r / (1+r)))-1])
+               if n >= 5 else np.nan for r in DENSE]
+        if i >= 3:
+            errors.append(max(-predicted, actual-predicted))
+
+
 def calibrate(sites, point, actual, corrected=False):
     errors = defaultdict(list)
     batches = np.full((len(point), len(RATIOS)), np.nan)
@@ -145,6 +161,7 @@ def comparison(site, curves, attendance=False):
     if attendance:
         contrasts = [(k, k, "daily") for k in ("local", "last", "rolling", "ridge")]
         contrasts += [(k + "VsLast", k, "dailyLast") for k in ("local", "last")]
+        contrasts += [("localVsBufferedLast", "local", "lastDense")]
     for name, candidate, reference in contrasts:
         if candidate not in samples:
             continue
@@ -160,15 +177,37 @@ def comparison(site, curves, attendance=False):
     return result
 
 
+def by_site(site, curve, reference):
+    """Matched difference inside each site and with each site left out."""
+    ids = np.unique(site)
+    at = RATIOS.index(4)
+    def delta(rows):
+        return matched(curve[rows][:, at].mean(axis=0), reference[rows].mean(axis=0))
+    single = [d for i in ids if (d := delta(site == i)) is not None]
+    without = [(delta(site != i), i) for i in ids]
+    weakest, dropped = max(without)
+    return dict(comparable=len(single), median=round(float(np.median(single)), 4),
+                better=sum(d < 0 for d in single), leaveOneOut=round(weakest, 4),
+                droppedMean=None, dropped=dropped)
+
+
 def attendance_study(sites, site, days, actual, points, test, adaptive):
-    local, last = [], []
+    local, last, buffered = [], [], dict(local=[], last=[])
     for records in sites.values():
         lunches = [(day, False, y) for day, y in sorted(records)]
-        local.extend(p for p, _ in list(series(lunches, 60))[20:])
-        last.extend(y for _, _, y in lunches[19:-1])
-    last = np.array(last)
-    point = dict(local=np.array(local), last=last, rolling=points["mean"], ridge=points["ridge"])
+        chosen = [p or 0 for p, _ in series(lunches, 60)]
+        previous = [0] + [y for _, _, y in lunches[:-1]]
+        for name, output, values in (("local", local, chosen), ("last", last, previous)):
+            output.extend(values[20:])
+            buffered[name].extend(list(app_buffer(lunches, values))[20:])
+    local, last = np.array(local), np.array(last)
+    point = dict(local=local, last=last, rolling=points["mean"], ridge=points["ridge"])
     batches = {k: calibrate(site, p, actual, corrected=True)[0] for k, p in point.items()}
+    dense = {k: np.array(v) for k, v in buffered.items()}
+    for name, values in dense.items():
+        batches[name] = values[:, np.searchsorted(DENSE, RATIOS)]
+    batches["lastDense"] = dense["last"]
+    point["lastDense"] = last
     batches["daily"] = adaptive
     # The same daily percentage, applied to the previous count.
     batches["dailyLast"] = daily(site, last * 20, actual, test)
@@ -180,6 +219,8 @@ def attendance_study(sites, site, days, actual, points, test, adaptive):
             delta = prep[mask] - actual[mask, None]
             assert np.isfinite(delta).all()
             curves[name] = np.stack([np.maximum(delta, 0), np.maximum(-delta, 0)], axis=-1)
+            if name == "lastDense":
+                continue
             position = np.searchsorted(DENSE, 4) if name.startswith("daily") else RATIOS.index(4)
             over, under = curves[name][:, position].mean(axis=0)
             mae = np.abs(point.get(name, points["mean"])[mask]-actual[mask]).mean()
@@ -189,6 +230,20 @@ def attendance_study(sites, site, days, actual, points, test, adaptive):
         if not np.array_equal(mask, test):
             for key in ("dailyLine", "dailyLastLine", "frontier"):
                 del comparison_data[key]
+        else:
+            rows = site[mask]
+            for key, reference in (("localVsLast", "dailyLast"), ("localVsBufferedLast", "lastDense")):
+                detail = by_site(rows, curves["local"], curves[reference])
+                detail["droppedMean"] = round(float(actual[mask][rows == detail.pop("dropped")].mean()), 1)
+                comparison_data[key]["sites"] = detail
+            gap = np.abs(local-actual)[mask] - np.abs(last-actual)[mask]
+            _, index, sizes = np.unique(rows, return_inverse=True, return_counts=True)
+            sums = np.bincount(index, gap)
+            draws = np.random.default_rng(20261220).integers(len(sizes), size=(2000, len(sizes)))
+            comparison_data["maeVsLast"] = dict(
+                delta=round(float(gap.mean()), 4), better=int((sums < 0).sum()),
+                ci=np.percentile(sums[draws].sum(axis=1)/sizes[draws].sum(axis=1), [2.5, 97.5]).round(4).tolist())
+            comparison_data["meanDiners"] = round(float(actual[mask].mean()), 1)
         return dict(n=int(mask.sum()), start=str(min(days[mask])), end=str(max(days[mask])),
                     scores=scores, **comparison_data)
 

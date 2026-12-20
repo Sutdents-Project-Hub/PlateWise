@@ -52,7 +52,10 @@ export function attendance(meals: Lunch[], target: Target) {
       ];
       const best =
         losses.length >= 10 ? totals.indexOf(Math.min(...totals)) : 0;
-      method = methods[best];
+      const thin =
+        (methods[best] === "weekday" && same.length < 2) ||
+        (methods[best] === "event" && like.length < 3);
+      method = thin ? "five" : methods[best];
       people = options[best];
       if (i < rows.length) {
         const actual = rows[i].people;
@@ -73,12 +76,16 @@ export function attendance(meals: Lunch[], target: Target) {
     sorted.length >= 5
       ? sorted[Math.ceil(0.8 * (sorted.length + 1)) - 1]
       : null;
+  // The forecast also calls history stale after 60 days.
+  const latest = rows.at(-1)?.date;
+  const stale =
+    !!latest && Date.parse(target.date) - Date.parse(latest) > 60 * 86400000;
   const range =
-    radius === null
+    radius === null || stale
       ? null
       : {
           low: Math.max(1, result.people - radius),
           high: result.people + radius,
         };
-  return { ...result, range, predicted };
+  return { ...result, range, predicted, latest, stale };
 }

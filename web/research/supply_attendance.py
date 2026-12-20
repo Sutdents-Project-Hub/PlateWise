@@ -2,6 +2,7 @@
 from collections import defaultdict
 from datetime import date
 import json
+from math import ceil
 from pathlib import Path
 import sys
 
@@ -52,6 +53,22 @@ def tune(rows):
                 if i >= 25 and records[i][0] >= "2017-01-01":
                     errors.append(abs(prediction-records[i][2]))
         print(window, len(errors), sum(errors)/len(errors))
+    # Buffer form at 4:1. Power 0 keeps errors in diners, 1 scales with the crowd.
+    for power in (0, .5, 1):
+        loss = total = 0
+        for records in groups.values():
+            errors = []
+            for i, (p, _) in enumerate(series(records, 60)):
+                day, _, actual = records[i]
+                if i >= 25 and day >= "2017-01-01":
+                    past = sorted(errors[-60:])
+                    rank = min(len(past), ceil(.8*(len(past)+1)))
+                    prep = ceil(round(p + max(0, past[rank-1]*p**power), 6))
+                    loss += max(prep-actual, 4*(actual-prep)) / 5
+                    total += 1
+                if i >= 3:
+                    errors.append((actual-p)/p**power)
+        print("buffer", power, total, round(loss/total, 4))
 
 
 if __name__ == "__main__":
