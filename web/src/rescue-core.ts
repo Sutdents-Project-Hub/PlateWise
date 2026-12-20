@@ -256,6 +256,7 @@ export function similarDishes(
         .filter(
           (row) =>
             row.id !== previous?.id &&
+            !(previous && batchOf(row) === batchOf(previous)) &&
             taipeiDay(Date.parse(row.made)) === today &&
             (source === null || row.meal !== source),
         )
@@ -263,6 +264,14 @@ export function similarDishes(
     ),
   };
 }
+
+// Older splits only show their origin in the id.
+const batchOf = (row: Surplus) =>
+  row.batch ?? row.id.replace(/(~rest\d{0,3})+$/, "");
+const splitFrom = (item: Surplus) => ({
+  batch: batchOf(item),
+  parent: item.id,
+});
 
 export function nearDuplicate(
   rows: Surplus[],
@@ -273,6 +282,7 @@ export function nearDuplicate(
   return rows.some(
     (row) =>
       row.id !== item.id &&
+      batchOf(row) !== batchOf(item) &&
       alternateNames(row.food).some((name) => names.has(key(name))) &&
       Math.abs(Date.parse(row.made) - Date.parse(item.made)) <= 60 * minute,
   );
@@ -649,6 +659,7 @@ export function collect(
   if (grams === item.grams) return [completed];
   const remainder: Surplus = {
     ...item,
+    ...splitFrom(item),
     id: remainderId,
     grams: item.grams - grams,
     status: "open",
@@ -709,7 +720,7 @@ export function correctCollection(
     return null;
   const remainders = data.surplus.filter(
     (row) =>
-      isSplitOf(row.id, item.id) &&
+      (row.parent ? row.parent === item.id : isSplitOf(row.id, item.id)) &&
       row.status === "open" &&
       row.meal === item.meal &&
       row.food === item.food &&
@@ -727,6 +738,7 @@ export function correctCollection(
   else if (returned > 0)
     reopened.push({
       ...item,
+      ...splitFrom(item),
       id: freeSplitId(data.surplus, item.id),
       grams: returned,
       status: "open",

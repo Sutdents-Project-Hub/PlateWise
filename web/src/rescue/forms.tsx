@@ -289,6 +289,10 @@ export function ListingForm({
           selected?.meal.id ?? null,
         )
       : { lunch: [], listed: [] };
+  // Allergens and safety checks belong to one dish. Another dish starts over.
+  const subject = JSON.stringify([source, key(dish)]);
+  const [original] = useState(subject);
+  const [confirmed, confirm] = useState("");
   const names = (list: string[]) =>
     [...new Set(list.map((name) => local(name, t)))].join(t("、", ", "));
   const originalTime = (field: "made" | "useBy") =>
@@ -345,6 +349,9 @@ export function ListingForm({
       return;
     }
     const row: Surplus = {
+      ...(previous?.batch
+        ? { batch: previous.batch, parent: previous.parent }
+        : {}),
       id: previous?.id ?? crypto.randomUUID(),
       meal: selected?.meal.id ?? null,
       food,
@@ -553,16 +560,33 @@ export function ListingForm({
           {t("冷藏與冷凍指引", "Cold storage guide")}
         </a>
       </p>
-      <AllergenFields t={t} items={previous?.allergens ?? []} food />
+      <div key={subject} onChange={() => confirm("")}>
+        <AllergenFields
+          t={t}
+          items={subject === original ? (previous?.allergens ?? []) : []}
+          food
+        />
+      </div>
       <label className="choice">
-        <input name="allergens-confirmed" type="checkbox" required />
+        <input
+          name="allergens-confirmed"
+          type="checkbox"
+          required
+          checked={confirmed === subject}
+          onChange={(e) => confirm(e.target.checked ? subject : "")}
+        />
         {t(
           "已確認全部過敏原；未勾選類別且無其他項目表示未識別出過敏原。",
           "I checked the full list. Leaving all categories and other entries empty means none were identified.",
         )}
       </label>
       {!previous && (
-        <Checks key={storage} t={t} storage={storage} initial={unchecked} />
+        <Checks
+          key={subject + storage}
+          t={t}
+          storage={storage}
+          initial={unchecked}
+        />
       )}
       {previous && (
         <p className="rescue-muted">

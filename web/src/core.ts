@@ -113,6 +113,9 @@ const surplus = z
     collected: grams.nullable(),
     people: z.int().min(0).max(50000).nullable(),
     closed: stamp.nullable(),
+    // Split weight keeps its first listing and the collection it came from.
+    batch: text.optional(),
+    parent: text.optional(),
   })
   .refine((x) => x.made < x.useBy)
   .refine((x) => x.collected === null || x.collected <= x.grams)

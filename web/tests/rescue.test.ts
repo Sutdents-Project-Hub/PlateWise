@@ -861,3 +861,51 @@ describe("third rescue review", () => {
     ).toBeNull();
   });
 });
+
+describe("split batches", () => {
+  const p = partner("p", { capacity: 1500 });
+  it("keeps every partial collection correctable, however long the chain", () => {
+    let data = {
+      ...empty(),
+      partners: [p],
+      surplus: [
+        item("6f0c3c52-5a47-4a7e-9b41-0d4f3a1f2b77", {
+          grams: 1000,
+          status: "reserved",
+          partner: p.id,
+        }),
+      ],
+    };
+    for (let step = 0; step < 8; step++) {
+      const held = data.surplus.find((row) => row.status === "reserved")!;
+      const rows = collect(data, held, now, 100, 0, "row-" + step)!;
+      data = {
+        ...data,
+        surplus: data.surplus.flatMap((row) => (row === held ? rows : [row])),
+      };
+      expect(space.safeParse(data).success).toBe(true);
+      const fixed = correctCollection(data, rows[0], now, 110)!;
+      expect(fixed).not.toBeNull();
+      expect(mass(fixed)).toBe(1000);
+      data.surplus = data.surplus.map((row) =>
+        row.status === "open"
+          ? { ...row, checks: confirmed, status: "reserved", partner: p.id }
+          : row,
+      );
+    }
+  });
+  it("does not call the rest of a batch a duplicate, but still flags another one", () => {
+    const held = item("held", {
+      grams: 1400,
+      status: "reserved",
+      partner: p.id,
+    });
+    const data = { ...empty(), partners: [p], surplus: [held] };
+    const [done, rest] = collect(data, held, now, 600, 0, "rest")!;
+    expect(nearDuplicate([done, rest], { ...rest, grams: 700 })).toBe(false);
+    const { batch, parent, ...old } = rest;
+    expect([batch, parent]).toEqual(["held", "held"]);
+    expect(nearDuplicate([done], { ...old, id: "held~rest" })).toBe(false);
+    expect(nearDuplicate([done, rest], { ...old, id: "other" })).toBe(true);
+  });
+});
