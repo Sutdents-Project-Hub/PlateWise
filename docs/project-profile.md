@@ -15,6 +15,6 @@
 | Component | web/ · Vite · pnpm · specified |
 | Quality gates | lint, typecheck, test, build |
 
-Students and cafeteria staff can study unserved food, plate waste and demand. Individuals can record meals out. Public benchmarks support classroom experiments. Vite enables a static offline app without cloud credentials. Python runs only during optional research.
+Students and cafeteria staff can weigh unserved food and plate waste, plan preparation, register trials and hand over surplus. Households can track purchases, waste and meals out. Public benchmarks support classroom experiments. Vite enables a static offline app without cloud credentials. Python runs only during optional research.
 
 Local records stay separate from simulated meals. Anonymous feedback may include repeat votes. Staff must review quantities. School trials and competition eligibility remain unconfirmed.

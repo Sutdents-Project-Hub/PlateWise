@@ -2,15 +2,29 @@
 
 PlateWise runs as a Vite, React and TypeScript offline PWA under `web/`. It has no server, remote database, runtime prediction API or Compose service.
 
-## Local records
+## Records and storage
 
-- **core.ts** validates one lunch per date, positive diner counts and integer grams. Unserved food plus plate waste cannot exceed preparation. Per-diner metrics divide total waste by total attendance. Missing factors suppress affected cost or carbon estimates. Dining reminders use the latest record per normalized restaurant and dish name.
-- **main.tsx** separates demo and live records by origin and localStorage key. An empty workspace can restore a matching JSON backup. Legacy backups default to an empty forecast list. CSV exports repeat neither attendance nor votes after the first dish of each meal. Storage and votes are editable on the device.
-- **Trial.tsx** groups meals by intervention. Match each to the nearest unused untreated lunch before the intervention began with identical menu and event status. Compare grams per diner and shortages. Selection and attendance changes limit causal interpretation.
+- **core.ts** defines every stored record with Zod. One lunch per date, positive diner counts and integer grams. Unserved food plus plate waste cannot exceed preparation. A lunch marked pending stays out of every result until its waste is weighed. Missing factors suppress cost or carbon estimates.
+- **main.tsx** separates demo and live records by localStorage key and refuses to write over changes from another tab. Backups restore only into an empty workspace of the same mode. Restored surplus reservations are checked again and reopened if no longer valid. Pages other than Overview and Lunch log load as separate chunks, fetched right after startup. A page that fails to load shows a reload button.
+- Storage is editable on the device and has no accounts. Use separate devices or browser profiles for cafeteria and household records.
 
-## Forecasts and photos
+## Features
 
-- **forecast.ts** uses up to 60 earlier records for the same dish, excluding shortages after selecting the window. It predicts grams served per diner from prepared minus unserved mass. At least three usable records are required. After five records, rolling tests compare the historical mean with ridge regression using relative attendance, weekday and event status. The penalty is 1 with an unpenalized intercept. Use ridge only when at least three tests show lower mean absolute error and the event condition has been observed. These tests select a method. Independent future meals are needed to estimate performance.
-- **Plan.tsx** stores a first prediction for today or later before the corresponding lunch. Enter expected diners and inspect the absolute difference from observed servings after logging. Shortages obscure unmet demand. Staff make the final supply decision.
-- **photo.ts** compares a central 64-bin RGB histogram with locally confirmed menu examples. A suggestion requires at least two sampled candidate classes, intersection of at least 0.65 and lead of at least 0.12. This uncalibrated similarity cannot measure weight. Raw photos are discarded.
-- **Research.tsx** loads a separate, read-only [public study](../web/research/README.md). Finnish coefficients replay published days. Sweden contributes aggregate counts and scores only. Independent photo regression estimates leftover share from two images processed locally. A measured starting weight is required for grams. No result enters the lunch log or alters supply decisions. Lunch autocomplete and Lab search share 500 original dish names from Taiwan. External source links require network access.
+| Area | Files | Rule |
+| --- | --- | --- |
+| Weighing station | `Station.tsx`, `station/` | Log an increase of at least 10 g after three or more steady samples over 1.2 seconds. Warn when an increase stays unrecorded for 4.5 seconds. A drop resets the baseline. Readings change a lunch only after staff apply them. |
+| Weekly review | `Overview.tsx`, `review/findings.ts` | Compare two seven-lunch periods with permutation tests, adjusted for the comparisons in one review. Report nothing when no pattern passes. |
+| Trials | `Trial.tsx`, `review/findings.ts` | Register the change, target and start date first. Compare 10 tagged lunches with untreated lunches among the prior 14, within the same menu and event group, using a weighted Welch interval. Fix the included lunches at completion. Later weight corrections still count. |
+| Preparation | `forecast.ts`, `Plan.tsx`, `supply/` | Predict the amount taken per diner, then add a buffer from past errors for the chosen cost of running short. See [SUPPLY.md](../web/research/SUPPLY.md). |
+| Rescue | `Rescue.tsx`, `rescue-core.ts`, `rescue/` | Apply hard limits first (allergens, storage, time left, pickup window, daily capacity). Then optimize matched weight and suitability jointly. Search is exact up to 12 listings and approximate above that. Unrecognized allergen text needs manual confirmation at reservation and at handover. |
+| Household | `Home.tsx`, `home-core.ts`, `home/`, `Dining.tsx` | Track remaining grams per purchase. Suggest amounts from up to four complete weeks, including weeks without a purchase. Dining reminders use the latest order per dish and branch within 28 days. |
+| Photos | `vision/` | Estimate leftover share from two photos and suggest dish names on the device. Results fill an editable field and never save by themselves. See [VISION.md](../web/research/VISION.md). |
+| Lab | `Research.tsx`, `research/`, `supply/SupplyEvidence.tsx` | Read-only [public study](../web/research/README.md), separate from local records. |
+
+## Limits built into the design
+
+- Trial results are observational. In simulations with one fixed menu and independent lunches, 2.5% of trials without a real change were judged lower. That rose to 5.0% and 11.2% when neighboring lunches had a correlation of 0.2 and 0.5. Ten lunches detect a 10% reduction about 27% of the time and a 20% reduction about 81% of the time.
+- Shortage flags apply to a whole lunch, so demand that was never served stays hidden.
+- The scale detector can merge fast additions, split slow pours or mistake long hand pressure for food. It has been tested with simulated serial data only.
+- Rescue storage limits are conservative application rules. They do not certify food as safe.
+- Photo estimates are weakest for partly eaten portions, with a mean error of about 17 points. Scales remain the record of truth.

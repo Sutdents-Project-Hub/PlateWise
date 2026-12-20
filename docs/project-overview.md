@@ -3,15 +3,26 @@
 ## Pilot design
 
 1. Agree on the menu, measurement permission and feasible portion changes with staff. Mark unobservable quantities as missing outside the log. Skip meals when the two waste streams cannot be separated.
-2. Record date, actual diners, events and shortages. Tare containers and weigh each prepared dish, unserved food and plate leftovers in cooked grams. Never allocate mixed waste to dishes by guesswork.
-3. Leave the intervention blank during baseline. Try one change at a time, such as offering two first portions with refills. Keep its name consistent. Track feedback, refills and shortages alongside waste. Staff remain in control.
+2. Use the weighing station or a kitchen scale. Record date, actual diners, events and shortages. Tare containers and weigh each prepared dish, unserved food and plate leftovers in cooked grams. Never allocate mixed waste to dishes by guesswork.
+3. Log at least 14 lunches without an intervention. Register one change at a time from the weekly finding, with a target and start date, before serving it. Pick that trial in the lunch form on each trial day. The comparison opens after 10 tagged and weighed lunches and needs at least two lunches per menu and event group on both sides. Staff remain in control.
 4. Save forecasts before service. Use matching dish names afterward. Report matched and unmatched counts, per-diner waste and shortages. Keep zero-waste days and unfavorable results. Attendance, menu and event differences can affect comparisons.
-5. Document the source and weight basis for prices and carbon factors. Estimated waste burden cannot establish savings without comparable procurement records.
+5. List surplus only after staff check temperature, time and allergens. Follow school and local food rules. The app records a handover and does not certify food.
+6. Document the source and weight basis for prices and carbon factors. Estimated waste burden cannot establish savings without comparable procurement records.
 
 ## Verification
 
 Run the [web checks](../web/README.md). In a fresh local workspace enter 50 diners, 5,000 g prepared, 500 g unserved and 1,000 g plate waste. Expect 1.5 kg total waste, 30% and 30 g per diner. Changing plate waste to 4,900 g must block saving. Save a demo forecast, log the same dish on its target day and inspect the error. Check that demo and live records remain separate after reload.
 
-Earlier Chromium checks exercised lunch entry, feedback, menu samples, reminders and clearing them, CSV export, JSON restoration, offline writes and a simulated next-day comparison. The public-data version adds tests of forecast replay, weighted error summaries, photo features, exported trees and menu suggestions. Chromium checks covered English defaults, remembered Chinese, offline Lab reload, input validation, dish search, a real image pair and Lab layout at widths from 320 to 1,360 pixels. See [model validation](../web/research/README.md) for the separate held-out experiments.
+### Checked in Chromium on simulated data
 
-No physical phone, Safari, concurrent multi-user workflow, scale integration or local school impact has been verified. The paired-image experiment does not measure the accuracy of the lunch log's color matching.
+- Registering a trial, choosing it in the lunch form and reading it back in both languages.
+- A pending lunch, from simulated scale capture and undo through applied totals to completion. Renaming a dish keeps its readings.
+- Reserving surplus, exporting a backup and restoring it. A reservation that no longer fits the partner's capacity returns to open with a notice. A damaged backup is rejected.
+- Opening every page offline after the first visit.
+- Layout without sideways scrolling at 360 and 1,280 pixels.
+
+Automated tests cover calculations, matching, storage rules, scale parsing and detection. See [model validation](../web/research/README.md) for held-out experiments.
+
+### Not verified
+
+Physical scales, a real camera in a cafeteria, WebGPU hardware, Safari, Firefox, physical phones, screen readers, printing, several people editing at once, updates from older installed versions, real surplus handovers and any school impact.
