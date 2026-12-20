@@ -192,8 +192,8 @@ function falseAlarm(t: T, event: boolean) {
         "Event-day trials raise more false alarms. Their controls are the same high days that prompted the trial, and such days often fall back on their own. In simulations, a change with no effect was judged lower at least 12% of the time, compared with 2.5% for other trials.",
       )
     : t(
-        "誤判率：模擬中，措施沒有效果卻被判為較少的機率，各餐互不相關約 2.5%，相鄰餐輕度相關約 5%，中度相關約 11%。",
-        "In simulations, false alarms (no real effect, still judged lower) came up about 2.5% of the time with unrelated lunches, 5% with mildly related neighbors and 11% with moderately related ones.",
+        "誤判率：模擬中，措施沒有效果卻被判為較少的機率，各餐互不相關約 2.5%，相鄰餐輕度相關約 5%，中度相關約 12%。",
+        "In simulations, false alarms (no real effect, still judged lower) came up about 2.5% of the time with unrelated lunches, 5% with mildly related neighbors and 12% with moderately related ones.",
       );
 }
 function Skipped({
