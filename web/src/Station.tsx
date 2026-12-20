@@ -22,10 +22,9 @@ import { ModelPanel } from "./vision/ModelPanel";
 import { Camera, type Recognise } from "./station/Camera";
 
 import {
-  noteId,
   readNotes,
   receiptKey,
-  removeNote,
+  removeNotes,
   SETTLE,
   settling,
   subscribe,
@@ -172,7 +171,8 @@ function Session({
   } | null>(null);
   const [division, setDivision] = useState(1);
   const pending = useRef<Note | null>(null);
-  const mine = useRef(0);
+  // Warnings from this weighing station. Taring clears only these.
+  const mine = useRef(new Set<string>());
   const [skipped, skip] = useState(0);
   const [booked, book] = useState(0);
   const waitingSince = useRef<number | null>(null);
@@ -250,14 +250,10 @@ function Session({
     say("");
   }
   const target = { meal: meal.id, dish, kind };
-  // A review or new tare in another tab ends this pending capture too.
+  // Someone reviewed this unsaved weight in another tab.
   useLayoutEffect(() => {
-    if (!detect.current) return;
-    const note = notes.find((n) => noteId(n) === noteId(target));
-    if (
-      note?.at !== pending.current?.at ||
-      note?.reason !== pending.current?.reason
-    ) {
+    const own = pending.current;
+    if (detect.current && own && !notes.some((n) => n.id === own.id)) {
       reset();
       say(
         t(
@@ -285,12 +281,20 @@ function Session({
     reset();
   }
   function warn(reason: Note["reason"]) {
-    const note = { ...target, reason, at: Date.now() };
+    const note = {
+      ...target,
+      id: crypto.randomUUID(),
+      reason,
+      at: Date.now(),
+    };
+    mine.current.add(note.id);
     writeNote(simulated, note);
     return note;
   }
   function halt(reason: Note["reason"]) {
+    const early = pending.current;
     warn(reason);
+    if (early) removeNotes(simulated, [early.id]);
     reset();
   }
   function choose(name: string) {
@@ -340,8 +344,15 @@ function Session({
   }
   function tick(now: number) {
     if (detect.current) follow(detect.current.tick(now));
-    if (!hold.current || now - hold.current.since < 10000) return;
-    if (hold.current.goal === "finish") return halt("unsaved");
+    expire(now);
+  }
+  // Give up on a tare or finish that never held still.
+  function expire(now: number) {
+    if (!hold.current || now - hold.current.since < 10000) return false;
+    if (hold.current.goal === "finish") {
+      halt("unsaved");
+      return true;
+    }
     reset();
     say(
       t(
@@ -349,6 +360,7 @@ function Session({
         "The scale didn’t settle, so it wasn’t tared. Try again.",
       ),
     );
+    return true;
   }
   function begin(empty: number, now: number) {
     reset();
@@ -356,10 +368,18 @@ function Session({
     show(empty);
     if (source !== "manual")
       detect.current = detector(empty, source === "scale" ? division : 1, now);
-    // Leave a weighing that is still settling in another tab alone.
-    const note = readNotes(simulated).find((n) => noteId(n) === noteId(target));
-    if (note && (note.at === mine.current || !settling(note)))
-      removeNote(simulated, target);
+    removeNotes(
+      simulated,
+      readNotes(simulated)
+        .filter(
+          (n) =>
+            mine.current.has(n.id) &&
+            n.meal === meal.id &&
+            n.dish === dish &&
+            n.kind === kind,
+        )
+        .map((n) => n.id),
+    );
     arm(true);
     say(t("已歸零", "Tared"));
   }
@@ -400,6 +420,7 @@ function Session({
     reject(null);
     settled(input.stable);
     show(input.grams);
+    if (expire(now)) return;
     const held = hold.current?.still.push(input, now) ?? null;
     if (held !== null && hold.current?.goal === "tare") return begin(held, now);
     const bin = detect.current;
@@ -410,9 +431,8 @@ function Session({
     if (view.unrecorded(input.grams)) {
       waitingSince.current ??= now;
       pending.current ??= warn("unsaved");
-      mine.current = pending.current.at;
     } else if (pending.current) {
-      removeNote(simulated, target, pending.current);
+      removeNotes(simulated, [pending.current.id]);
       pending.current = null;
       waitingSince.current = null;
       markOverdue(false);
@@ -431,9 +451,7 @@ function Session({
     reject({ line, needsUnit });
   }
   function lost() {
-    const armed = !!detect.current;
-    if (armed) warn("link");
-    detect.current = null;
+    if (detect.current) halt("link");
     disconnect();
     say(
       t(
@@ -445,13 +463,16 @@ function Session({
   useLayoutEffect(() => {
     handler.current = { receive, unreadable, lost, tick, leave };
   });
-  useLayoutEffect(
-    () => () => {
+  useLayoutEffect(() => {
+    // Reloading or closing the tab skips React's cleanup.
+    const hide = () => handler.current.leave();
+    window.addEventListener("pagehide", hide);
+    return () => {
+      window.removeEventListener("pagehide", hide);
       port.current?.abort();
-      handler.current.leave();
-    },
-    [],
-  );
+      hide();
+    };
+  }, []);
   function disconnect() {
     port.current?.abort();
     connect("off");
@@ -676,18 +697,12 @@ function Session({
       {notes
         .filter((n) => n.meal === meal.id)
         .map((n) => {
-          const current = noteId(n) === noteId(target);
-          if (n.at !== mine.current && settling(n)) return null;
-          if (
-            current &&
-            n.reason === "unsaved" &&
-            pending.current?.at === n.at &&
-            !overdue
-          )
-            return null;
+          const current = n.id === pending.current?.id;
+          if (!mine.current.has(n.id) && settling(n)) return null;
+          if (current && !overdue) return null;
           return (
             <div
-              key={noteId(n)}
+              key={n.id}
               role="alert"
               className="space-y-2 rounded-2xl border border-red-300 bg-red-50 p-3"
             >
@@ -712,7 +727,7 @@ function Session({
                 className="secondary"
                 onClick={() => {
                   if (current) reset();
-                  removeNote(simulated, n, n);
+                  removeNotes(simulated, [n.id]);
                 }}
               >
                 {t("已核對", "Reviewed")}

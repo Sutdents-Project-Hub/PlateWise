@@ -272,49 +272,80 @@ it("delivers lines in wire order for every packet split", () => {
   }
 });
 
+const fakeStorage = (map: Map<string, string>) => ({
+  get length() {
+    return map.size;
+  },
+  key: (i: number) => [...map.keys()][i] ?? null,
+  getItem: (k: string) => map.get(k) ?? null,
+  setItem: (k: string, v: string) => void map.set(k, v),
+  removeItem: (k: string) => void map.delete(k),
+});
+const warning = (id: string, at = 1) =>
+  ({
+    id,
+    meal: "m0",
+    dish: "Rice",
+    kind: "plate",
+    reason: "unsaved",
+    at,
+  }) as const;
 it("clears demo warnings and receipts without touching live notes", async () => {
-  const { clearNotes, writeNote, readNotes } =
-    await import("../src/station/notes");
-  const local = new Map(),
-    session = new Map();
-  const storage = (map: Map<string, string>) => ({
-    getItem: (k: string) => map.get(k),
-    setItem: (k: string, v: string) => map.set(k, v),
-    removeItem: (k: string) => map.delete(k),
-  });
-  vi.stubGlobal("localStorage", storage(local));
-  vi.stubGlobal("sessionStorage", storage(session));
+  const local = new Map<string, string>(),
+    session = new Map<string, string>();
+  vi.stubGlobal("localStorage", fakeStorage(local));
+  vi.stubGlobal("sessionStorage", fakeStorage(session));
   try {
+    const { clearNotes, writeNote, readNotes } =
+      await import("../src/station/notes");
     session.set("platewise-station-demo", "{}");
-    const note = {
-      meal: "m0",
-      dish: "Rice",
-      kind: "plate",
-      reason: "unsaved",
-      at: 1,
-    } as const;
-    for (const demo of [true, false]) writeNote(demo, note);
+    for (const demo of [true, false]) writeNote(demo, warning("a"));
     clearNotes(true);
     expect(readNotes(true)).toEqual([]);
     expect(session.size).toBe(0);
-    expect(readNotes(false)).toEqual([note]);
-    local.set("platewise.station.v1.live", "broken");
+    expect(readNotes(false)).toEqual([warning("a")]);
+    for (const k of local.keys()) local.set(k, "broken");
     expect(readNotes(false)).toEqual([]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+it("keeps each weighing's warning, even when storage is full", async () => {
+  const local = new Map<string, string>(),
+    session = new Map<string, string>();
+  const working = fakeStorage(local);
+  vi.stubGlobal("localStorage", working);
+  vi.stubGlobal("sessionStorage", fakeStorage(session));
+  try {
+    let notes = await import("../src/station/notes");
+    const ids = () => notes.readNotes(true).map((n) => n.id);
+    // Two tabs weigh the same dish. Ending one leaves the other's warning.
+    notes.writeNote(true, warning("a", 1));
+    notes.writeNote(true, warning("b", 2));
+    notes.removeNotes(true, ["b"]);
+    expect(ids()).toEqual(["a"]);
     vi.stubGlobal("localStorage", {
-      ...storage(local),
+      ...working,
+      get length() {
+        return local.size;
+      },
       setItem() {
-        throw Error();
+        throw Error("full");
       },
     });
-    writeNote(true, note);
-    expect(readNotes(true)).toEqual([note]);
+    notes.writeNote(true, warning("c", 3));
     // A reload loses memory but still finds the warning.
     vi.resetModules();
-    const fresh = await import("../src/station/notes");
-    expect(fresh.readNotes(true)).toEqual([note]);
-    fresh.clearNotes(true);
-    expect(fresh.readNotes(true)).toEqual([]);
-    clearNotes(true);
+    notes = await import("../src/station/notes");
+    expect(ids()).toEqual(["a", "c"]);
+    // Reviewing the older one works although nothing can be written.
+    notes.removeNotes(true, ["a"]);
+    expect(ids()).toEqual(["c"]);
+    // Storage works again: a newer warning survives reviewing the old one.
+    vi.stubGlobal("localStorage", working);
+    notes.writeNote(true, warning("d", 4));
+    notes.removeNotes(true, ["c"]);
+    expect(ids()).toEqual(["d"]);
   } finally {
     vi.unstubAllGlobals();
   }
@@ -391,7 +422,7 @@ it("conserves weight on seeded noisy traces with additions, removals, swaps, bad
 });
 
 it("only waits on other tabs' fresh unsaved weight", () => {
-  const note = { meal: "m", dish: "d", kind: "plate", at: 1000 } as const;
+  const note = warning("a", 1000);
   expect(settling({ ...note, reason: "unsaved" }, 5000)).toBe(true);
   expect(settling({ ...note, reason: "unsaved" }, 5500)).toBe(false);
   expect(settling({ ...note, reason: "link" }, 1001)).toBe(false);
@@ -408,6 +439,11 @@ it("takes a tare only from readings that hold still", () => {
   expect(push(400, 3000)).toBe(400);
   still.clear();
   expect(push(400, 4000)).toBeNull();
+  // One reading after a silence proves nothing.
+  push(400, 4100);
+  expect(push(400, 7500)).toBeNull();
+  push(400, 8100);
+  expect(push(400, 8700)).toBe(400);
 });
 it("is unsure after silence or a lift, and sure again once steady", () => {
   const bin = detector(400);

@@ -51,6 +51,9 @@ export function steady(division = 1) {
         samples = [];
         return null;
       }
+      // Silence says nothing about the weight, so start over.
+      const last = samples.at(-1);
+      if (last && now - last.at > 3000) samples = [];
       samples.push({ grams, at: now });
       while (samples.length > 3 && now - samples[1].at >= 1200) samples.shift();
       let low = grams,
