@@ -28,7 +28,7 @@ export function Plan({ t, data, add, save, simulated }: View) {
       ? { high, rain }
       : null;
   const labels = {
-    event: t("活動", "event"),
+    event: t("活動日", "event status"),
     attendance: t("人數", "attendance"),
     weekday: t("星期", "weekday"),
     menu: t("搭配菜色", "menu"),
@@ -136,8 +136,8 @@ export function Plan({ t, data, add, save, simulated }: View) {
       <div className="hint">
         <CircleAlert />
         {t(
-          "估計的是領取量。誤差來自過去餐次，請由供餐人員確認備餐量並保留餘裕。",
-          "Estimates food taken. Errors are historical. Staff must review quantities and allow a buffer.",
+          "風險與區間假設預計人數正確。請由供餐人員確認備餐量並保留餘裕。",
+          "Risk and ranges assume accurate attendance. Staff must review quantities and allow a buffer.",
         )}
       </div>
       {!valid || !menu.length ? (
@@ -156,6 +156,7 @@ export function Plan({ t, data, add, save, simulated }: View) {
                 result: r,
                 n,
                 short,
+                support,
               } = forecast(data.meals, k, {
                 people,
                 event,
@@ -173,10 +174,24 @@ export function Plan({ t, data, add, save, simulated }: View) {
                 <section className="card" key={k}>
                   <div className="row">
                     <h2>{local(label, t)}</h2>
-                    <span className="tag">
-                      {n} {t("餐可用", "meals")}
-                    </span>
                   </div>
+                  {support?.outside && (
+                    <p className="error">
+                      {t(
+                        `超出過往用餐人數（${support.min} 至 ${support.max} 人）。`,
+                        `Outside historical attendance (${support.min} to ${support.max} diners).`,
+                      )}
+                    </p>
+                  )}
+                  {support?.stale && (
+                    <p className="error">
+                      {t(
+                        "資料過舊，最近可用日期",
+                        "Stale history. Last usable date",
+                      )}{" "}
+                      · {support.latest}
+                    </p>
+                  )}
                   {r ? (
                     <>
                       {q && (
@@ -194,26 +209,46 @@ export function Plan({ t, data, add, save, simulated }: View) {
                             )}
                             <b>{weight(Math.round(r.usual))}</b>
                           </div>
-                          <div className="pair">
-                            {t("預估剩餘", "Expected surplus")}
-                            <b>{weight(Math.round(q.surplus))}</b>
-                          </div>
-                          <div className="pair">
+                          <div className="pair flex-wrap">
                             {t("估計缺餐風險", "Estimated shortage risk")}
-                            <b>{num(100 * q.risk)}%</b>
+                            <b>
+                              {n < 23
+                                ? t("樣本不足", "Too few samples")
+                                : q.raised
+                                  ? t(
+                                      "缺餐紀錄影響，需確認",
+                                      "Check shortage history",
+                                    )
+                                  : num(100 * q.risk) + "%"}
+                            </b>
                           </div>
+                          <p className="mt-3">
+                            {q.raised
+                              ? t(
+                                  `因 ${r.floorDate} 缺餐而提高備餐量。`,
+                                  `Raised after a shortage on ${r.floorDate}.`,
+                                )
+                              : r.selected
+                                ? t(
+                                    `依過往誤差暫採「${labels[r.selected]}」估算。`,
+                                    `Using ${labels[r.selected]} reduced past errors.`,
+                                  )
+                                : t(
+                                    "依過往每人平均領取量和預計人數估算。",
+                                    "Based on average take per diner and expected attendance.",
+                                  )}
+                          </p>
+                          {r.capped && (
+                            <p className="error">
+                              {t(
+                                `${r.floorDate} 缺餐紀錄的影響已受限，請核對人數與重量。`,
+                                `Shortage floor capped for ${r.floorDate}. Check diners and weight.`,
+                              )}
+                            </p>
+                          )}
                         </>
                       )}
-                      <div className="pair">
-                        {t("預測領取量", "Expected take")}
-                        <b>{weight(r.estimate)}</b>
-                      </div>
-                      {q ? (
-                        <p>
-                          {t("約 80% 領取量區間", "Approx. 80% range for take")}{" "}
-                          · {weight(q.lower)} – {weight(q.upper)}
-                        </p>
-                      ) : (
+                      {!q && (
                         <p>
                           {t(
                             "需 8 餐未缺餐紀錄才能估計區間與備餐量。",
@@ -221,66 +256,99 @@ export function Plan({ t, data, add, save, simulated }: View) {
                           )}
                         </p>
                       )}
-                      <p className="mt-3">
-                        {r.selected
-                          ? t(
-                              "回測改善（嶺迴歸）",
-                              "Lower past error (ridge)",
-                            ) +
-                            " · " +
-                            labels[r.selected]
-                          : t(
-                              "人均值（規則式）",
-                              "Per-diner mean (rule-based)",
-                            )}
-                      </p>
-                      <p>
-                        {t("未使用", "Ignored")} ·{" "}
-                        {inputs
-                          .filter((i) => i !== r.selected)
-                          .map((i) => labels[i])
-                          .join(t("、", ", "))}
-                      </p>
-                      {recorded ? (
-                        <p className="mt-3">
-                          {t("已保存首次預測", "First estimate saved")} ·{" "}
-                          {weight(recorded.expected)}
+                      <details className="mt-3">
+                        <summary className="min-h-10 py-2 cursor-pointer">
+                          {t("查看與儲存預測", "View forecast and save")}
+                        </summary>
+                        <p>
+                          {n} {t("餐可用", "usable meals")}
                         </p>
-                      ) : (
-                        !data.meals.some((m) => m.date === date) && (
-                          <button
-                            className="secondary mt-4"
-                            onClick={() =>
-                              fail(
-                                !save({
-                                  ...data,
-                                  predictions: [
-                                    {
-                                      date,
-                                      created: day(),
-                                      people,
-                                      event,
-                                      dish: label,
-                                      expected: Math.round(r.estimate),
-                                      model: r.useModel,
-                                      ...(q
-                                        ? {
-                                            prepare: q.prepare,
-                                            lower: q.lower,
-                                            upper: q.upper,
-                                          }
-                                        : {}),
-                                    },
-                                    ...data.predictions,
-                                  ],
-                                }),
-                              )
-                            }
-                          >
-                            {t("保存首次預測", "Save first estimate")}
-                          </button>
-                        )
-                      )}
+                        {q && (
+                          <div className="pair">
+                            {t("預估剩餘", "Expected surplus")}
+                            <b>{weight(Math.round(q.surplus))}</b>
+                          </div>
+                        )}
+                        <div className="pair">
+                          {t("預測領取量", "Expected take")}
+                          <b>{weight(r.estimate)}</b>
+                        </div>
+                        {q && (
+                          <p>
+                            {t(
+                              "約 80% 領取量區間（假設人數正確）",
+                              "Approx. 80% take range assuming accurate attendance",
+                            )}{" "}
+                            · {weight(q.lower)} – {weight(q.upper)}
+                          </p>
+                        )}
+                        <p className="mt-3">
+                          {r.selected
+                            ? t("暫採嶺迴歸", "Provisional ridge input") +
+                              " · " +
+                              labels[r.selected]
+                            : t(
+                                "人均值（規則式）",
+                                "Per-diner mean (rule-based)",
+                              )}
+                        </p>
+                        <p>
+                          {t("未使用", "Ignored")} ·{" "}
+                          {inputs
+                            .filter((i) => i !== r.selected)
+                            .map((i) => labels[i])
+                            .join(t("、", ", "))}
+                        </p>
+                        {recorded ? (
+                          <p className="mt-3">
+                            {t("已保存首次預測", "First estimate saved")} ·{" "}
+                            {weight(recorded.expected)}
+                          </p>
+                        ) : (
+                          !data.meals.some((m) => m.date === date) && (
+                            <button
+                              className="secondary mt-4"
+                              onClick={() =>
+                                fail(
+                                  !save({
+                                    ...data,
+                                    predictions: [
+                                      {
+                                        date,
+                                        created: day(),
+                                        people,
+                                        event,
+                                        dish: label,
+                                        expected: Math.round(r.estimate),
+                                        model: r.useModel,
+                                        ...(q
+                                          ? {
+                                              prepare: q.prepare,
+                                              lower: q.lower,
+                                              upper: q.upper,
+                                            }
+                                          : {}),
+                                      },
+                                      ...data.predictions,
+                                    ],
+                                  }),
+                                )
+                              }
+                            >
+                              {t("保存首次預測", "Save first estimate")}
+                            </button>
+                          )
+                        )}
+                        {short > 0 && (
+                          <p>
+                            {t(
+                              "缺餐日排除於校準外，風險可能低估。只參考同類活動的缺餐下限。",
+                              "Risk excludes shortages and may be low. Only matching event conditions can raise the floor.",
+                            )}{" "}
+                            × {short}
+                          </p>
+                        )}
+                      </details>
                       <Replay
                         {...{ data, simulated, t, ratio, batch, dish: k }}
                       />{" "}
@@ -293,21 +361,19 @@ export function Plan({ t, data, add, save, simulated }: View) {
                         </p>
                       )}
                     </>
+                  ) : support?.blocked ? (
+                    <p>
+                      {t(
+                        "超出可估範圍，請核對人數或補充近期紀錄。",
+                        "Estimate withheld. Check attendance or add recent records.",
+                      )}
+                    </p>
                   ) : (
                     <p className="my-4">
                       {t(
                         "資料不足，至少需要 3 次未缺餐的同菜紀錄。",
                         "Need 3 previous lunches with this dish and no shortage.",
                       )}
-                    </p>
-                  )}
-                  {short > 0 && (
-                    <p className="error">
-                      {t(
-                        "缺餐日只用來設定備餐下限，風險可能低估。",
-                        "Shortages set a preparation floor only. Risk may be understated.",
-                      )}{" "}
-                      × {short}
                     </p>
                   )}
                 </section>
@@ -393,8 +459,8 @@ export function Plan({ t, data, add, save, simulated }: View) {
         <h2>{t("這些數字怎麼來？", "How it works")}</h2>
         <p className="mt-2">
           {t(
-            "用備餐量減去未供應量，再除以人數。最近 60 餐逐日比較，至少三次測試後只用比人均值改善最多的一項。以過去人均誤差估算區間與風險，零風險估計也可能缺餐。依成本比例選分位數，不低於預測和缺餐日最高人均領取量換算值。",
-            "Divide prepared minus unserved by diners. Across the last 60 servings, use only the input with the greatest error reduction over the mean after at least three trials. Past errors per diner give the range and risk. Even a 0% estimate can miss shortages. The cost ratio sets a quantile, floored at forecast take and the highest shortage-day take scaled to diners.",
+            "以備餐量減未供應量，再除以人數。最近 60 餐中，至少測試 10 次、勝率達 65% 且誤差降低超過 15% 才採用單一特徵。依缺餐代價選擇誤差分位數，向上取整。缺餐下限最多為可用紀錄最高人均領取量的 1.25 倍。少於 20 筆誤差不顯示風險百分比。",
+            "Divide prepared minus unserved by diners. In the last 60 servings, an input needs 10 trials, at least 65% wins and over 15% less error. Shortage cost sets the error quantile. Round up to a batch. The shortage floor is capped at 1.25 times peak usable take per diner. Risk percentages need 20 errors.",
           )}
         </p>
         <p className="mt-2">

@@ -7,12 +7,12 @@ const y = (left: number) => 174 - left * 3.5;
 
 export function SupplyEvidence({ t }: { t: T }) {
   const names = {
-    fixed: t("固定比例", "Fixed %"),
+    daily: t("逐站調整", "Daily site %"),
     rolling: t("滾動緩衝", "Rolling"),
     ridge: t("嶺迴歸＋緩衝", "Ridge + buffer"),
   };
   const curves = [
-    { key: "fixed", color: "#81451d", dash: "5 3", symbol: "■" },
+    { key: "daily", color: "#81451d", dash: "5 3", symbol: "■" },
     { key: "rolling", color: "#15543f", dash: undefined, symbol: "●" },
     { key: "ridge", color: "#414788", dash: "2 2", symbol: "▲" },
   ] as const;
@@ -27,8 +27,8 @@ export function SupplyEvidence({ t }: { t: T }) {
       <h2>{t("瑞典備餐模擬", "Swedish preparation simulation")}</h2>
       <p className="mt-2">
         {t(
-          `每站每日平均缺 ${shortage} 份時，4:1 滾動緩衝比固定比例少剩 ${difference} 份（95% 區間 ${interval}）。`,
-          `At ${shortage} portions short per site-day, the 4:1 rolling buffer left ${difference} fewer portions than a matched fixed percentage (95% interval ${interval}).`,
+          `每站每日平均缺 ${shortage} 份時，4:1 滾動緩衝比各站每日依歷史重選比例少剩 ${difference} 份（95% 區間 ${interval}）。`,
+          `At ${shortage} portions short per site-day, the 4:1 rolling buffer left ${difference} fewer portions than a percentage updated daily at each site (95% interval ${interval}).`,
         )}
       </p>
       <figure className="max-w-lg mx-auto my-4">
@@ -77,13 +77,16 @@ export function SupplyEvidence({ t }: { t: T }) {
                 stroke={c.color}
                 strokeDasharray={c.dash}
                 strokeWidth="2"
-                points={frontier[c.key]
+                points={(c.key === "daily"
+                  ? evidence.sweden.dailyLine
+                  : frontier[c.key]
+                )
                   .map(([w, s]) => x(s) + "," + y(w))
                   .join(" ")}
               />
               {frontier[c.key].map(([w, s], i) => (
                 <g key={i} transform={`translate(${x(s)} ${y(w)})`}>
-                  {c.key === "fixed" ? (
+                  {c.key === "daily" ? (
                     <rect x="-3.5" y="-3.5" width="7" height="7" />
                   ) : c.key === "ridge" ? (
                     <path d="M0 -5L4 3H-4Z" />
@@ -117,8 +120,8 @@ export function SupplyEvidence({ t }: { t: T }) {
       </figure>
       <p className="text-sm">
         {t(
-          `瑞典 ${sites} 站共 ${num(n)} 個供餐日，以餐盤數估算需求，固定比例以線性內插對齊缺口。未實測減廢或天氣影響。芬蘭僅 20 日，樣本太小。`,
-          `Sweden, ${num(n)} site-days at ${sites} sites. Plate counts proxy demand. Fixed percentages are matched by linear interpolation. Waste reduction and weather effects were not measured. Finland's 20 days are too few for inference.`,
+          `瑞典 ${sites} 站共 ${num(n)} 個供餐日，以餐盤數估算需求，逐站比較為事後分析，用內插法對齊缺口。未實測減廢或天氣影響。芬蘭僅 20 日，樣本太小。`,
+          `Sweden, ${num(n)} site-days at ${sites} sites. Plate counts proxy demand. This post hoc comparison matches shortfalls by interpolation. Waste reduction and weather effects were not measured. Finland's 20 days are too few for inference.`,
         )}{" "}
         <a className="underline" href="https://doi.org/10.17632/4zr5dwnbbv.2">
           Malefors · CC BY-NC 3.0

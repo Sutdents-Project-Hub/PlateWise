@@ -1,4 +1,4 @@
-import { key, ordered, sum, type Meal } from "../core";
+import { key, ordered, type Meal } from "../core";
 import { forecast } from "../forecast";
 
 export function replay(
@@ -12,12 +12,10 @@ export function replay(
   );
   return history.slice(0, 30).flatMap((m, i) => {
     const past = history.slice(i + 1, i + 61);
-    const recent = past.slice(0, 5);
-    if (!recent.length || m.short) return [];
-    const people = Math.round(sum(recent.map((r) => r.people)) / recent.length);
+    if (m.short) return [];
     const decision = forecast(past, dish, {
       date: m.date,
-      people,
+      people: m.people,
       event: m.event,
       menu: m.dishes.map((d) => d.name),
       ratio,
@@ -40,4 +38,27 @@ export function replay(
       },
     ];
   });
+}
+
+export function summarize(rows: ReturnType<typeof replay>, ratio: number) {
+  return rows.reduce(
+    (a, r) => ({
+      prepared: a.prepared + r.prepared,
+      prepare: a.prepare + r.prepare,
+      logged: a.logged + r.unserved,
+      left: a.left + r.left,
+      missing: a.missing + r.missing,
+      loss: a.loss + r.left + ratio * r.missing,
+      worse: a.worse + Number(r.worse),
+    }),
+    {
+      prepared: 0,
+      prepare: 0,
+      logged: 0,
+      left: 0,
+      missing: 0,
+      loss: 0,
+      worse: 0,
+    },
+  );
 }

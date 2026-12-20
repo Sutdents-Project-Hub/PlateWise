@@ -23,7 +23,8 @@ export function decide(
   const samples = errors
     .map((e) => Math.max(0, expected + e * people))
     .sort((a, b) => a - b);
-  const quantile = samples[Math.ceil(n * (ratio / (ratio + 1))) - 1];
+  const quantile =
+    samples[Math.min(n, Math.ceil((n + 1) * (ratio / (ratio + 1)))) - 1];
   const prepare =
     Math.ceil(Math.max(expected, quantile, floor * people) / batch) * batch;
   const radius =
@@ -31,9 +32,10 @@ export function decide(
     people;
   return {
     prepare,
+    raised: prepare > Math.ceil(Math.max(expected, quantile) / batch) * batch,
     lower: Math.max(0, Math.floor(expected - radius)),
     upper: Math.ceil(expected + radius),
     surplus: sum(samples.map((x) => Math.max(0, prepare - x))) / n,
-    risk: samples.filter((x) => x > prepare).length / n,
+    risk: (1 + samples.filter((x) => x > prepare).length) / (n + 1),
   };
 }
