@@ -1,0 +1,48 @@
+.hero.reviewHero {
+  margin-top: 0;
+  padding: 24px;
+  align-self: start;
+}
+.hero.reviewHero img {
+  width: 39%;
+  height: 66%;
+}
+.reviewHero .stats > div {
+  padding-right: 14px;
+}
+.reviewHero .stats > div + div {
+  padding-left: 14px;
+}
+@media (max-width: 1100px) {
+  .hero.reviewHero img {
+    height: 54%;
+    width: 36%;
+  }
+  .reviewHero .stats {
+    width: 60%;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .reviewHero .stats > div,
+  .reviewHero .stats > div + div {
+    padding: 0;
+    border: none;
+  }
+}
+@media (max-width: 560px) {
+  .hero.reviewHero {
+    padding: 16px 18px;
+  }
+  .hero.reviewHero img {
+    width: 44%;
+    height: 60%;
+  }
+  .reviewHero .stats {
+    gap: 2px;
+    width: 54%;
+  }
+  .reviewHero .stats > div {
+    flex-direction: row;
+    align-items: baseline;
+  }
+}
