@@ -1,6 +1,6 @@
 # Three-minute demo
 
-Use a clean browser profile in English. Say up front that the campus lunches are simulated and that the Lab uses separate public datasets.
+Record the app at phone size (390 × 844), in English and with a clean browser profile. Show the desktop layout for a second at the end if there is room. Say up front that the campus lunches are simulated and that the Lab uses separate public datasets.
 
 Reset the demo data before each take (Data settings → Reset demo data).
 
@@ -10,7 +10,7 @@ Reset the demo data before each take (Data settings → Reset demo data).
 | 15–45 | Weighing station | Choose Simulated, tare, add 120 g and 50 g. Two readings appear without typing. Apply them to the lunch. Say that a USB scale uses the same path and has not been tested on hardware. |
 | 45–75 | Overview | Read the weekly finding. Open **Plan a 10-lunch trial** and show the chance of detecting a real change. Then open the finished simulated trial and its interval. |
 | 75–110 | Forecast | Show the estimated attendance and its range. Tick School event and watch it change. Change the cost of running short from 4× to 9× and watch the suggestion and risk move. Explain why a shortage hides demand. |
-| 110–135 | Rescue | Open the suggested partner for sweet potato rice. Show why another partner was ruled out, then reserve. |
+| 110–135 | Rescue | Read the suggested partner for sweet potato rice. Open **Other partners and reasons** to show why one was ruled out, then reserve. |
 | 135–150 | Household | Log part of a purchase as used. Show the dining reminder for a chosen branch. |
 | 150–175 | Lab | Show the photo error table, including the weak middle range, and the Swedish simulation. |
 | 175–180 | Overview | Name the next step, one school weighing real lunches for a week. |
@@ -21,7 +21,7 @@ Reset the demo data before each take (Data settings → Reset demo data).
 | --- | --- | --- |
 | At equal average shortfall, the app’s preparation rule left 4.8 fewer portions per site-day than the last count plus a percentage retuned daily (95% interval 2.1 to 8.8), and 2.2 fewer than the last count with the same buffer (0.5 to 5.0) | Simulation on 10,136 Swedish site-days at 34 sites, averaging 101 diners and assuming every diner takes the same portion. Gains are uneven, with site medians of 1.2 and 0.3 portions. The comparisons were chosen after seeing earlier results. | PlateWise cut waste at a school, or predicts attendance much better than the last count |
 | Leftover share from two photos has a mean error of 9.4 points, down from 19.4 with color features | 514 Indonesian photo pairs, whole dishes held out | It works on Taiwanese trays, or replaces a scale |
-| A trial without a real change is judged lower about 2.5% of the time | Our simulation with independent lunches and one menu | Trial results prove cause |
+| A trial without a real change is judged lower about 2.5% of the time | Our simulation with independent lunches and one menu. Related lunches raise it to 5% or 11%, and event-day trials to 12% or more. | Trial results prove cause |
 | Rescue applies every hard limit before ranking | Automated tests, including comparison with exhaustive search | The app guarantees food safety |
 | Household, rescue and campus figures in demo mode | Simulated records | Any of them as results |
 
