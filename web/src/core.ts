@@ -129,6 +129,33 @@ const pantry = z.object({
   useBy: z.iso.date().nullable(),
   done: z.iso.date().nullable(),
 });
+// One weighing at the tray return or serving line.
+const reading = z.object({
+  id: text,
+  meal: text,
+  dish: text,
+  at: stamp,
+  grams: grams.min(1),
+  kind: z.enum(["plate", "unserved"]),
+  source: z.enum(["scale", "manual", "simulated"]),
+});
+// A change the school commits to before seeing its result.
+const trial = z
+  .object({
+    id: text,
+    action: z.string().trim().min(1).max(100),
+    dish: text.nullable(),
+    cause: z.enum(["portion", "taste", "time", "appetite", "supply", "other"]),
+    start: z.iso.date(),
+    lunches: z.int().min(3).max(60),
+    target: z.int().min(1).max(90),
+    created: date,
+    closed: date.nullable(),
+    note: z.string().trim().max(200),
+  })
+  .refine((x) => x.created <= x.start);
+export type Reading = z.infer<typeof reading>;
+export type Trial = z.infer<typeof trial>;
 export type Storage = (typeof storages)[number];
 export type Partner = z.infer<typeof partner>;
 export type Surplus = z.infer<typeof surplus>;
@@ -184,15 +211,21 @@ export const space = z
     surplus: z.array(surplus).max(5000).default([]),
     waste: z.array(waste).max(5000).default([]),
     pantry: z.array(pantry).max(2000).default([]),
+    // Days the household confirmed nothing was thrown away.
+    clear: z.array(date).max(5000).default([]),
+    readings: z.array(reading).max(20000).default([]),
+    trials: z.array(trial).max(500).default([]),
     household: z
       .object({ people: count, meals: z.int().min(0).max(21) })
       .default({ people: 4, meals: 10 }),
   })
   .refine(
     (s) =>
-      [s.partners, s.surplus, s.waste, s.pantry].every(
+      [s.partners, s.surplus, s.waste, s.pantry, s.readings, s.trials].every(
         (rows) => new Set(rows.map((r) => r.id)).size === rows.length,
       ) &&
+      new Set(s.clear).size === s.clear.length &&
+      s.waste.every((w) => !s.clear.includes(w.date)) &&
       s.surplus.every(
         (x) => !x.partner || s.partners.some((p) => p.id === x.partner),
       ),
@@ -215,6 +248,9 @@ export const empty = (): Space => ({
   surplus: [],
   waste: [],
   pantry: [],
+  clear: [],
+  readings: [],
+  trials: [],
   household: { people: 4, meals: 10 },
 });
 export function ordered<T extends { date: string }>(rows: T[]) {

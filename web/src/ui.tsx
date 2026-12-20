@@ -7,7 +7,14 @@ import type { Space, Meal } from "./core";
 export const cn = (...v: ClassValue[]) => twMerge(clsx(v));
 export type T = (zh: string, en: string) => string;
 export type Page =
-  "overview" | "log" | "feedback" | "forecast" | "rescue" | "home" | "lab";
+  | "overview"
+  | "log"
+  | "station"
+  | "feedback"
+  | "forecast"
+  | "rescue"
+  | "home"
+  | "lab";
 export type View = {
   t: T;
   data: Space;

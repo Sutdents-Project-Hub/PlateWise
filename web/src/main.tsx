@@ -26,6 +26,7 @@ import {
 import { cn, Modal, type Page, type T } from "./ui";
 import { Overview } from "./Overview";
 import { Feedback, Logs, MealForm } from "./Meals";
+import { Station } from "./Station";
 import { Plan } from "./Plan";
 import { Rescue } from "./Rescue";
 import { rescueDemo, validListingTotals } from "./rescue-core";
@@ -144,6 +145,7 @@ function App() {
   const title: Record<Page, string> = {
     overview: t("校園總覽", "Campus overview"),
     log: t("午餐紀錄", "Lunch log"),
+    station: t("秤重站", "Weighing station"),
     feedback: t("用餐回饋站", "Feedback station"),
     forecast: t("供餐預測", "Meal forecast"),
     rescue: t("餘食媒合", "Surplus rescue"),
@@ -161,7 +163,8 @@ function App() {
           <nav>
             {nav.map(([id, label, short, Icon]) => {
               const active =
-                id === page || (id === "log" && page === "feedback");
+                id === page ||
+                (id === "log" && ["station", "feedback"].includes(page));
               return (
                 <button
                   key={id}
@@ -220,9 +223,9 @@ function App() {
             {issue}
           </p>
         )}
-        {(page === "log" || page === "feedback") && (
+        {["log", "station", "feedback"].includes(page) && (
           <div className="flex gap-2">
-            {(["log", "feedback"] as const).map((id) => (
+            {(["log", "station", "feedback"] as const).map((id) => (
               <button
                 key={id}
                 className="secondary"
@@ -253,6 +256,7 @@ function App() {
           {
             overview: <Overview {...props} go={navigate} />,
             log: <Logs {...props} />,
+            station: <Station {...props} />,
             feedback: <Feedback {...props} />,
             forecast: <Plan {...props} />,
             rescue: <Rescue {...props} />,
@@ -388,7 +392,10 @@ function App() {
                     data.partners.length ||
                     data.surplus.length ||
                     data.waste.length ||
-                    data.pantry.length
+                    data.pantry.length ||
+                    data.clear.length ||
+                    data.readings.length ||
+                    data.trials.length
                   )
                 }
                 onChange={async (e) => {

@@ -95,3 +95,27 @@ test("Keep a saved forecast interval complete and ordered", () => {
   expect(ok({ lower: 80 })).toBe(false);
   expect(ok({ lower: 120, upper: 80 })).toBe(false);
 });
+test("Reject a waste-free day that also has waste, and a trial backdated after its start", () => {
+  const waste = [
+    { id: "w", date: day(), food: "a", grams: 1, cause: "unused", note: "" },
+  ];
+  const ok = (extra: object) =>
+    space.safeParse({ ...demo(), ...extra }).success;
+  expect(ok({ waste, clear: [day(-1)] })).toBe(true);
+  expect(ok({ waste, clear: [day()] })).toBe(false);
+  expect(ok({ clear: [day(), day()] })).toBe(false);
+  const trial = {
+    id: "t",
+    action: "Two sizes",
+    dish: null,
+    cause: "portion",
+    start: day(1),
+    lunches: 5,
+    target: 10,
+    created: day(),
+    closed: null,
+    note: "",
+  };
+  expect(ok({ trials: [trial] })).toBe(true);
+  expect(ok({ trials: [{ ...trial, start: day(-1) }] })).toBe(false);
+});
