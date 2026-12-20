@@ -223,6 +223,13 @@ export function Rescue({ t, data, save }: View) {
     close();
     setNow(Date.now());
     setNotice(message);
+    // Without a dialog the pressed button may vanish, so stay on its card.
+    const card = pressed.current?.closest("article");
+    if (!dialog)
+      requestAnimationFrame(() => {
+        if (!pressed.current?.isConnected)
+          (card?.isConnected ? card : heading.current)?.focus();
+      });
   }
   function replace(item: Surplus, rows: Surplus[], message: string) {
     commit(
