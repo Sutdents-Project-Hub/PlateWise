@@ -116,7 +116,7 @@ The selector and previous-count rows run the app’s own automatic rule with a c
 | 4:1 policy | MAE | Pinball | Surplus | Shortage |
 |---|---:|---:|---:|---:|
 | **Local selector + buffer (app)** | 10.685 | 4.444 | 10.605 | 2.904 |
-| Previous count + same buffer | 11.412 | 4.851 | 11.567 | 3.171 |
+| Previous count + same buffer | 11.412 | 4.850 | 11.566 | 3.171 |
 | Previous count + daily percentage | 11.412 | 5.035 | 10.058 | 3.780 |
 | Lag ridge + buffer | 13.080 | 5.138 | 15.232 | 2.614 |
 | Last 20 + buffer | 18.926 | 6.418 | 22.538 | 2.388 |

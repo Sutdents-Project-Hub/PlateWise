@@ -195,6 +195,7 @@ export function forecast(meals: Meal[], dish: string, target: Context) {
       floorDate: bound?.date,
       capped: !!bound && bound.taken > cap,
       estimate,
+      scored: misses.length,
       alike: alike.length,
       enough: alike.length >= ENOUGH,
       selected,

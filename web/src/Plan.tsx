@@ -339,8 +339,8 @@ export function Plan({ t, data, add, save, simulated }: View) {
                       {!q && (
                         <p>
                           {t(
-                            "需 8 餐未缺餐紀錄才能估計區間與備餐量。",
-                            "Need 8 shortage-free meals for a range and recommendation.",
+                            `再記錄 ${5 - r.scored} 餐未缺餐的午餐，就能估計區間與備餐量。`,
+                            `Log ${5 - r.scored} more ${r.scored === 4 ? "lunch" : "lunches"} without a shortage to get a range and recommendation.`,
                           )}
                         </p>
                       )}
@@ -563,8 +563,8 @@ export function Plan({ t, data, add, save, simulated }: View) {
         </p>
         <p className="mt-2">
           {t(
-            "用每人領取量乘人數，再按缺餐代價加緩衝並整批進位。缺餐日的菜量只當下限，人數仍會採計。風險百分比至少需要 20 餐同類紀錄（同為活動日或一般日）。",
-            "Multiply take per diner by attendance, add a buffer based on shortage cost and round up to a batch. Food taken on shortage days only sets a floor, while their headcounts still count. Risk percentages need 20 past lunches of the same kind, event or regular.",
+            "用每人領取量乘人數，再按缺餐代價加緩衝並整批進位。缺餐日的菜量只當下限，人數仍會採計。同類午餐（同為活動日或一般日）滿 20 餐後，緩衝只看同類紀錄並顯示風險百分比，建議量可能因此改變。",
+            "Multiply take per diner by attendance, add a buffer based on shortage cost and round up to a batch. Food taken on shortage days only sets a floor, while their headcounts still count. After 20 past lunches of the same kind, event or regular, the buffer uses only those and shows a risk percentage. The suggestion can shift at that point.",
           )}
         </p>
       </details>

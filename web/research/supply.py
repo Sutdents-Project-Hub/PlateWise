@@ -92,18 +92,19 @@ def app_buffer(records, predictions):
 
     Mirrors src/forecast.ts and src/supply/decision.ts: scoring starts at the
     fourth lunch, uses the last 60 headcount errors and fills 100 g batches.
-    Days when the app would withhold its estimate add no error.
+    Days when the app would withhold its estimate get no plan and add no error.
     """
     errors = []
     for i, ((day, _, actual), predicted) in enumerate(zip(records, predictions)):
-        past = sorted(e for e in errors[-60:] if e is not None)
+        seen = [c for _, _, c in records[max(0, i-60):i]]
+        withheld = bool(seen) and (
+            (date.fromisoformat(day) - date.fromisoformat(records[i-1][0])).days > 180
+            or not min(seen)/2 <= predicted <= max(seen)*2)
+        past = [] if withheld else sorted(e for e in errors[-60:] if e is not None)
         n = len(past)
         yield [predicted + max(0, past[min(n, ceil((n+1) * r / (1+r)))-1])
                if n >= 5 else np.nan for r in DENSE]
         if i >= 3:
-            seen = [c for _, _, c in records[max(0, i-60):i]]
-            gap = (date.fromisoformat(day) - date.fromisoformat(records[i-1][0])).days
-            withheld = gap > 180 or not min(seen)/2 <= predicted <= max(seen)*2
             errors.append(None if withheld else max(-predicted, actual-predicted))
 
 

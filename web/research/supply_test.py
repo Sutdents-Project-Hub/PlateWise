@@ -8,7 +8,7 @@ from supply_attendance import series
 
 import numpy as np
 
-from supply import COSTS, daily, matched
+from supply import COSTS, app_buffer, daily, matched
 
 
 class SupplyTest(unittest.TestCase):
@@ -18,6 +18,15 @@ class SupplyTest(unittest.TestCase):
         self.assertEqual(matched((22, 1.5), curve), -3)
         self.assertIsNone(matched((18, 0), curve))
         self.assertIsNone(matched((18, 4), curve))
+
+    def test_withheld_day_gets_no_plan_and_no_error(self):
+        days = [f"2025-01-0{i}" for i in range(1, 10)]
+        rows = [(d, False, 100) for d in days] + [("2025-08-01", False, 300), ("2025-08-02", False, 100)]
+        plans = list(app_buffer(rows, [100]*11))
+        self.assertTrue(np.isfinite(plans[8]).all())
+        self.assertTrue(np.isnan(plans[9]).all())
+        # The 200 extra guests on the withheld day never reach the buffer.
+        self.assertEqual(set(plans[10]), {100})
 
     def test_prior_service_only_and_site_isolation(self):
         sites = [1, 2, 1, 2, 1, 1]
