@@ -48,21 +48,43 @@ def lag_ridge(features, counts, base, days):
     return out
 
 
-def fixed(total, actual, train):
-    # Integer arithmetic implements ceil((sum/20) * (1+m)) without float drift.
-    def prep(values, step):
-        return (values * (1000+step) + 19999) // 20000
+GRID = np.arange(1001)
+COSTS = np.unique(np.r_[RATIOS, np.arange(3, 9.25, .25)])
 
+
+def prep(values, step):
+    # Exact ceil((sum/20) * (1+m)) on a 0.1 percentage point grid.
+    return (values * (1000+step) + 19999) // 20000
+
+
+def daily(site, total, actual, test):
+    """Minimize each site's cumulative past loss before observing today's count."""
+    scores = {}
+    result = np.zeros((len(total), len(COSTS)), dtype=int)
+    for i, (group, value, y) in enumerate(zip(site, total, actual)):
+        if group not in scores:
+            scores[group] = np.zeros((2, len(GRID)), dtype=np.int64)
+        over, under = scores[group]
+        options = prep(value, GRID)
+        if test[i]:
+            steps = np.argmin(over + COSTS[:, None]*under, axis=1)
+            result[i] = options[steps]
+        over += np.maximum(options-y, 0)
+        under += np.maximum(y-options, 0)
+    return result
+
+
+def fixed(total, actual, train):
     x, y = total[train], actual[train]
     losses = []
-    for step in range(1001):
+    for step in GRID:
         delta = prep(x, step) - y
         over, under = np.maximum(delta, 0).sum(), np.maximum(-delta, 0).sum()
         losses.append([over + ratio*under for ratio in RATIOS])
     return np.column_stack([prep(total, step) for step in np.argmin(losses, axis=0)])
 
 
-def calibrate(sites, point, actual):
+def calibrate(sites, point, actual, corrected=False):
     errors = defaultdict(list)
     batches = np.full((len(point), len(RATIOS)), np.nan)
     coverage = np.full(len(point), np.nan)
@@ -75,7 +97,8 @@ def calibrate(sites, point, actual):
             radius = sorted(map(abs, past))[ceil(.8*(n+1))-1]
             coverage[i] = 100 * int(abs(y-p) <= radius)
             for j, r in enumerate(RATIOS):
-                batches[i, j] = ceil(p + max(0, past[ceil(n*r/(1+r))-1]))
+                rank = min(n, ceil((n + int(corrected)) * r / (1 + r)))
+                batches[i, j] = ceil(p + max(0, past[rank-1]))
         errors[site].append(y-p)
     return batches, coverage
 
@@ -93,30 +116,39 @@ def matched(rolling, fixed_curve):
 
 
 def comparison(site, curves):
-    groups = np.unique(site)
-    totals = np.array([curves[site == g].sum(axis=0) for g in groups])
-    sizes = np.array([(site == g).sum() for g in groups])
-    avg = curves.mean(axis=0)
-    result = dict(sites=len(groups), ratios=RATIOS,
-                  frontier={name: a.round(5).tolist() for name, a in
-                            zip(("fixed", "rolling", "ridge"), avg)})
-    primary = RATIOS.index(4)
+    # Aggregate once per site. Identical draws keep each contrast paired.
+    groups, index, sizes = np.unique(site, return_inverse=True, return_counts=True)
     draws = np.random.default_rng(20261220).integers(len(groups), size=(2000, len(groups)))
-    for i, ref, name in ((1, 0, "rolling"), (2, 0, "ridge"), (2, 1, "ridgeVsRolling")):
-        if i >= len(avg):
-            break
-        delta = matched(avg[i, primary], avg[ref])
+    weights = np.array([np.bincount(row, minlength=len(groups)) for row in draws])
+    weights = np.vstack([np.ones(len(groups)), weights]) if len(groups)>1 else np.ones((1,1))
+    weights /= (weights @ sizes)[:, None]
+    samples = {}
+    for name, values in curves.items():
+        totals = np.array([values[index == i].sum(axis=0) for i in range(len(groups))])
+        samples[name] = (weights @ totals.reshape(len(groups), -1)).reshape(len(weights), -1, 2)
+    result = dict(sites=len(groups), ratios=RATIOS, frontier={})
+    for name in ("daily", "rolling", "ridge"):
+        if name in samples:
+            curve = samples[name][0]
+            if name == "daily":
+                result["dailyLine"] = curve.round(5).tolist()
+                curve = curve[np.searchsorted(COSTS, RATIOS)]
+            result["frontier"][name] = curve.round(5).tolist()
+
+    for name, candidate, reference in (
+        ("rolling", "rolling", "daily"), ("dense", "rolling", "dense"),
+        ("original", "rolling", "fixed"), ("corrected", "corrected", "daily"),
+        ("ridge", "ridge", "daily")):
+        if candidate not in samples:
+            continue
+        delta, *draws = [matched(point, curve) for point, curve in
+                         zip(samples[candidate][:, RATIOS.index(4)], samples[reference])]
         item = dict(delta=round(delta, 5) if delta is not None else None)
         if len(groups) > 1:
-            samples = []
-            for draw in draws:
-                sample = totals[draw].sum(axis=0) / sizes[draw].sum()
-                value = matched(sample[i, primary], sample[ref])
-                if value is not None:
-                    samples.append(value)
-            item.update(supported=len(samples),
-                        ci=np.percentile(samples, [2.5, 97.5]).round(4).tolist()
-                        if samples else None)
+            valid = [v for v in draws if v is not None]
+            item.update(supported=len(valid),
+                        ci=np.percentile(valid, [2.5, 97.5]).round(4).tolist()
+                        if valid else None)
         result[name] = item
     return result
 
@@ -142,14 +174,21 @@ def evaluate(sites, start, ridge=False):
                                  [round(float(v), 3) for v in values]))
 
     score("fixed", "mean", fixed_prep[:, RATIOS.index(4)])
-    policies = [fixed_prep]
-    for name, (prep, _) in predictions.items():
+    adaptive = daily(site, total, actual, test)
+    score("daily", "mean", adaptive[:, np.searchsorted(COSTS, 4)])
+    revised, _ = calibrate(site, base, actual, corrected=True)
+    score("corrected", "mean", revised[:, RATIOS.index(4)])
+    policies = dict(fixed=fixed_prep[test], daily=adaptive[test],
+                    dense=prep(total[test, None], GRID), corrected=revised[test])
+    for name, (batches, _) in predictions.items():
         score(name, name, np.ceil(points[name]))
-        score(name+"Buffered", name, prep[:, RATIOS.index(4)])
+        score(name+"Buffered", name, batches[:, RATIOS.index(4)])
         if name != "weekday":
-            policies.append(prep)
-    delta = np.stack(policies, axis=1)[test] - actual[test, None, None]
-    curves = np.stack([np.maximum(delta, 0), np.maximum(-delta, 0)], axis=-1)
+            policies["rolling" if name == "mean" else name] = batches[test]
+    curves = {}
+    for name, values in policies.items():
+        delta = values - actual[test, None]
+        curves[name] = np.stack([np.maximum(delta, 0), np.maximum(-delta, 0)], axis=-1)
     return dict(n=int(test.sum()), start=str(min(days[test])), end=str(max(days[test])),
                 scores=scores, **comparison(site[test], curves))
 
