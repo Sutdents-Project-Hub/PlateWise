@@ -3,6 +3,7 @@ import {
   controls,
   eventOnly,
   controlGroups,
+  detection,
   type Finding,
 } from "./review/findings";
 import { useState } from "react";
@@ -183,6 +184,40 @@ export function trialTitle(plan: Pick<Plan, "action" | "dish">, t: T) {
   }
   return local(plan.action, t);
 }
+// Keep in step with the simulation in tests/review.test.ts.
+function falseAlarm(t: T, event: boolean) {
+  return event
+    ? t(
+        "活動日試行較容易誤判：對照餐就是當初看起來偏多的那些餐，之後常會自然回落。模擬中，沒有效果卻被判為較少的機率至少約 12%，一般試行約 2.5%。",
+        "Event-day trials raise more false alarms. Their controls are the same high days that prompted the trial, and such days often fall back on their own. In simulations, a change with no effect was judged lower at least 12% of the time, compared with 2.5% for other trials.",
+      )
+    : t(
+        "誤判率：模擬中，措施沒有效果卻被判為較少的機率，各餐互不相關約 2.5%，相鄰餐輕度相關約 5%，中度相關約 11%。",
+        "In simulations, false alarms (no real effect, still judged lower) came up about 2.5% of the time with unrelated lunches, 5% with mildly related neighbors and 11% with moderately related ones.",
+      );
+}
+function Skipped({
+  items,
+  t,
+}: {
+  items: ReturnType<typeof assess>["skipped"];
+  t: T;
+}) {
+  return items.map(({ meal, reason }) => (
+    <p key={meal.id}>
+      {meal.date} ·{" "}
+      {reason === "before"
+        ? t(
+            "試行前同菜單、同活動狀態的餐不到兩餐",
+            "Fewer than two earlier lunches match its menu and event status",
+          )
+        : t(
+            "試行中同菜單、同活動狀態的只有這一餐",
+            "The only trial lunch with its menu and event status",
+          )}
+    </p>
+  ));
+}
 export function Proposal({
   items,
   data,
@@ -205,12 +240,16 @@ export function Proposal({
           : "supply";
   const action = actions(t)[code];
   const start = day(data.meals.some((m) => m.date === day()) ? 1 : 0);
-  const groups = controlGroups(
-    controls(data.meals, {
-      action: "pw:" + code + ":",
-      dish: f?.dish ?? null,
-      start,
-    }),
+  const pool = controls(data.meals, {
+    action: "pw:" + code + ":",
+    dish: f?.dish ?? null,
+    start,
+  });
+  const groups = controlGroups(pool);
+  const chances = detection(groups, 10)?.map((range) =>
+    range
+      .map((x) => Math.min(95, Math.max(5, Math.round(x * 20) * 5)))
+      .filter((x, i, all) => all.indexOf(x) === i),
   );
   const available = groups.flat().length;
   return (
@@ -308,6 +347,7 @@ export function Proposal({
                         : "supply",
                   dish: f.dish,
                   start,
+                  controls: pool.map((m) => m.id),
                   created: day(),
                   target,
                   lunches: 10,
@@ -325,8 +365,8 @@ export function Proposal({
               </p>
               <p>
                 {t(
-                  "前 14 餐中，菜單和活動狀態相同且未採取措施的對照餐與試行餐各需至少兩餐。",
-                  "Each menu and event group needs at least two untreated controls from the prior 14 lunches and two trial lunches.",
+                  "對照餐取自前 14 餐，登記後固定。同菜單、同活動狀態的餐，試行前後各要兩餐才能比較。能比較的試行餐不到八成就沒有結論。",
+                  "Controls come from the prior 14 lunches and stay fixed after you register. Each menu and event group needs two lunches before and two during the trial. If under 80% of trial lunches can be compared, there is no verdict.",
                 )}
               </p>
               {groups.length > 0 && (
@@ -352,12 +392,20 @@ export function Proposal({
                   )}
                 </p>
               )}
-              <p>
-                {t(
-                  "以同菜單、各餐獨立、14 餐對照、10 餐試行模擬。若實際減少一成，約 27% 的試行能看出差異，減少兩成則約 81%。實際結果可能不同。",
-                  "In simulations with 14 controls and 10 independent trial lunches on one menu, we detected a 10% reduction 27% of the time and a 20% reduction 81% of the time. Actual results vary.",
-                )}
-              </p>
+              {available >= 2 && (
+                <p>
+                  {chances
+                    ? t(
+                        `依這 ${available} 餐對照、${groups.length} 組菜單估算：真的減少一成，看得出來的機率約 ${chances[0].join(" 到 ")}%，減少兩成約 ${chances[1].join(" 到 ")}%。`,
+                        `Based on these ${available} controls in ${groups.length} ${groups.length > 1 ? "groups" : "group"}, a real 10% reduction would show about ${chances[0].join(" to ")}% of the time and a 20% reduction about ${chances[1].join(" to ")}%.`,
+                      )
+                    : t(
+                        "對照餐太少，無法估計看出差異的機率。",
+                        "Too few controls to estimate the chance of detecting a change.",
+                      )}
+                </p>
+              )}
+              <p>{falseAlarm(t, code === "event")}</p>
               <label>
                 {t(
                   "預期全餐每人剩食減少百分比（1 至 90）",
@@ -410,7 +458,17 @@ export function Trial(props: View) {
     />
   );
   if (!current) return legacy;
-  const { count, result, unmarked } = assess(data.meals, current);
+  const {
+    count,
+    result,
+    skipped,
+    reachable,
+    lost,
+    unmarked,
+    other,
+    pending,
+    omitted,
+  } = assess(data.meals, current);
   const verdict = {
     lower: t("每人剩食比之前少", "Lower than before"),
     higher: t("每人剩食比之前多", "Higher than before"),
@@ -458,6 +516,25 @@ export function Trial(props: View) {
               "A fixed lunch is missing or no longer eligible. Check the original lunch records.",
             )}
           </p>
+        )}
+        {!result && !current.closed && skipped.length > 0 && (
+          <div className="hint">
+            <div>
+              <b>
+                {t("目前無法比較的試行餐", "Trial lunches with no match yet")} ·{" "}
+                {skipped.length}
+              </b>
+              <Skipped items={skipped} t={t} />
+              {!reachable && (
+                <p className="error">
+                  {t(
+                    "沒有對照的餐已超過兩成，這次試行不會有結論。建議結束後重新登記。",
+                    "More than 20% of the planned lunches have no controls, so this trial cannot reach a verdict. Close it and register a new one.",
+                  )}
+                </p>
+              )}
+            </div>
+          </div>
         )}
         {!result && !current.closed && !current.included && (
           <>
@@ -515,6 +592,12 @@ export function Trial(props: View) {
                 <span className="tag">{t("模擬", "Simulated")}</span>
               )}
             </div>
+            <p>
+              {t(
+                `採用 ${result.used.length}／${count} 餐`,
+                `${result.used.length} of ${count} lunches compared`,
+              )}
+            </p>
             {estimate ? (
               <p>
                 {t("每人剩食", "Waste per diner")} {num(estimate.baseline)} →{" "}
@@ -526,19 +609,28 @@ export function Trial(props: View) {
             ) : (
               <p>
                 {t(
-                  "每種菜單和活動狀態在試行前後各需至少兩餐。",
-                  "Each menu and event group needs two or more lunches both before and during the trial.",
+                  "能比較的餐至少要八成。太多餐沒比到時，結果可能和整體相反。",
+                  "At least 80% must be comparable. With more left out, the result could point the wrong way.",
                 )}
               </p>
+            )}
+            {skipped.length > 0 && (
+              <details>
+                <summary>
+                  {t("未採用的餐", "Lunches left out")} · {skipped.length}
+                </summary>
+                <Skipped items={skipped} t={t} />
+              </details>
             )}
             <details>
               <summary>{t("比較方法與日期", "Comparison and dates")}</summary>
               <p>
                 {t(
-                  "試行前 14 餐中，依菜單和活動狀態分組比較所有未標措施的餐次。先算各餐每人剩食，再按試行各組餐次占比加權。相鄰午餐可能相關，無法證明因果。",
-                  "We use untreated lunches from the prior 14, grouped by menu and event. Daily grams per diner are weighted by the trial mix. Nearby lunches may be correlated. This comparison cannot establish cause.",
+                  "試行前 14 餐中，依菜單和活動狀態分組比較所有未標措施的餐次。先算各餐每人剩食，再按試行各組餐次占比加權。能比較的試行餐至少要八成，太多餐沒比到時，結果可能和整體相反。無法證明因果。",
+                  "We use untreated lunches from the prior 14, grouped by menu and event. Daily grams per diner are weighted by the trial mix. At least 80% of trial lunches must be comparable, or the result could point the wrong way. This comparison cannot establish cause.",
                 )}
               </p>
+              <p>{falseAlarm(t, eventOnly(current))}</p>
               {estimate && (
                 <p>
                   {t("平均差異", "Mean difference")}{" "}
@@ -551,7 +643,7 @@ export function Trial(props: View) {
                 <tbody>
                   {[result.before, result.after].map((group, i) => (
                     <tr key={i}>
-                      <th className="pr-3 text-left">
+                      <th className="pr-3 text-left whitespace-nowrap align-top">
                         {i ? t("試行", "Trial") : t("對照", "Before")} (
                         {group.length})
                       </th>
@@ -562,18 +654,46 @@ export function Trial(props: View) {
               </table>
               {current.included && (
                 <p>
-                  {t(
-                    "納入的餐次已固定，重量更正仍會更新結果。",
-                    "Included lunches are fixed. Correcting weights still updates the result.",
-                  )}
+                  {current.controls
+                    ? t(
+                        "對照餐和試行餐都已固定，重量更正仍會更新結果。",
+                        "Control and trial lunches are fixed. Correcting weights still updates the result.",
+                      )
+                    : t(
+                        "試行餐已固定，對照餐未固定。補登較早的午餐可能改變結果。",
+                        "Trial lunches are fixed but controls are not. Adding earlier lunches may change the result.",
+                      )}
                 </p>
               )}
             </details>
           </>
         )}
+        {lost > 0 && (
+          <p className="error">
+            {t(
+              `有 ${lost} 餐登記時的對照餐已刪除、改標或待秤，結果不含這些餐。`,
+              `Registered controls deleted, retagged or awaiting weighing: ${lost}. The result leaves them out.`,
+            )}
+          </p>
+        )}
         <small className="block">
-          {t("期間未標示措施的午餐", "Untagged lunches during the trial")} ·{" "}
-          {unmarked}
+          {eventOnly(current)
+            ? t("期間其他活動日午餐", "Other event-day lunches in this period")
+            : t("期間其他午餐", "Other lunches in this period")}
+          {t("：", ": ")}
+          {t("未標示措施", "untagged")} {unmarked} ·{" "}
+          {t("標成其他措施", "other interventions")} {other} ·{" "}
+          {t("待秤重", "awaiting weighing")} {pending}
+          {omitted > 0 && (
+            <>
+              {" · "}
+              {t(
+                "標為本試行但未計入",
+                "tagged for this trial but not counted",
+              )}{" "}
+              {omitted}
+            </>
+          )}
         </small>
         {current.closed ? (
           <small>
