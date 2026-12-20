@@ -1,0 +1,60 @@
+"""Seeded synthetic stress test using the actual local forecast and replay."""
+from pathlib import Path
+from subprocess import run
+from tempfile import TemporaryDirectory
+
+WEB = Path(__file__).resolve().parents[1]
+with TemporaryDirectory() as folder:
+    tmp = Path(folder)
+    for file in ("core", "forecast", "supply/decision", "supply/backtest"):
+        source = (WEB / f"src/{file}.ts").read_text()
+        for path in ("./core", "../core", "./supply/decision", "../forecast"):
+            source = source.replace(f'"{path}"', f'"./{Path(path).name}.ts"')
+        (tmp / f"{Path(file).name}.ts").write_text(source)
+    (tmp / "node_modules").symlink_to(WEB / "node_modules")
+    (tmp / "run.mjs").write_text("""
+import { demo } from './core.ts'
+import { forecast } from './forecast.ts'
+import { replay, summarize } from './backtest.ts'
+const meals=demo().meals.reverse()
+const dishes=meals[0].dishes.map(d=>d.name)
+const rows=dishes.flatMap(d=>replay(meals,d,4,500))
+console.log('replay',rows.length,summarize(rows,4))
+let errors=[],selected=[]
+for(const dish of dishes){
+  selected.push(forecast(meals,dish,{date:new Date(Date.parse(meals.at(-1).date)+86400000)
+  .toISOString().slice(0,10),people:100,event:false,menu:dishes}).result.selected)
+  for(const [i,m] of meals.entries()){
+    if(i<8) continue
+    const d=m.dishes.find(d=>d.name===dish)
+    const f=forecast(meals.slice(0,i),dish,{...m,menu:dishes}).result
+    errors.push(Math.abs(f.estimate-d.prepared+d.unserved))
+  }
+}
+console.log('demo',selected,errors.reduce((a,b)=>a+b)/errors.length)
+let seed=20261220
+const random=()=> (seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
+const gaussian=()=>Math.sqrt(-2*Math.log(1-random()))*Math.cos(2*Math.PI*random())
+function draw(i){
+  const date=new Date(Date.UTC(2025,0,i+1)).toISOString().slice(0,10)
+  const people=80+Math.floor(random()*41), event=random()<.35
+  const weather={high:15+random()*20,rain:random()<.5?0:random()*20}
+  const menu=random()<.5?['a']:['a','b']
+  const prepared=Math.round(people*(150+15*gaussian()))
+  return {date,people,event,weather,menu,short:false,dishes:menu.map(name=>({name,prepared,unserved:0}))}
+}
+for(const n of [8,12,20,30,60]){
+  let selected=0, risk=0, short=0, covered=0
+  for(let j=0;j<1500;j++){
+    const rows=Array.from({length:n},(_,i)=>draw(i)),target=draw(n)
+    const result=forecast(rows,'a',{...target,batch:1,ratio:4}).result
+    const q=result.decision,actual=target.dishes[0].prepared
+    selected+=Number(result.useModel)
+    risk+=q.risk
+    short+=Number(q.prepare<actual)
+    covered+=Number(q.lower<=actual&&actual<=q.upper)
+  }
+  console.log(n,{selected,risk:risk/1500,short,covered})
+}
+""")
+    run(["node", tmp / "run.mjs"], check=True)

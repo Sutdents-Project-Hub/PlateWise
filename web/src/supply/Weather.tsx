@@ -79,7 +79,7 @@ export function Weather({
   }
   return (
     <details className="mt-4">
-      <summary className="cursor-pointer">
+      <summary className="cursor-pointer min-h-10 py-2">
         {t("天氣（選填）", "Weather (optional)")}{" "}
         {fields.high &&
           fields.rain &&

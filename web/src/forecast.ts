@@ -80,7 +80,27 @@ export function forecast(meals: Meal[], dish: string, target: Context) {
   const n = rows.length,
     short = history.length - n;
   if (n < 3 || target.people < 1) return { n, short, result: null };
-  const scores = inputs.map((input) => ({ input, gain: 0, count: 0 }));
+  const counts = rows.map((r) => r.people);
+  const min = Math.min(...counts),
+    max = Math.max(...counts);
+  const latest = rows[n - 1].date;
+  const age = (Date.parse(target.date) - Date.parse(latest)) / 86400000;
+  const support = {
+    min,
+    max,
+    latest,
+    outside: target.people < min || target.people > max,
+    stale: age > 60,
+    blocked: age > 180 || target.people < min / 2 || target.people > max * 2,
+  };
+  if (support.blocked) return { n, short, support, result: null };
+  const scores = inputs.map((input) => ({
+    input,
+    gain: 0,
+    count: 0,
+    reference: 0,
+    wins: 0,
+  }));
   const errors: number[] = [];
   // Predict first, then update candidate scores and signed calibration errors.
   function step(i: number, next: Context, actual?: number) {
@@ -92,16 +112,23 @@ export function forecast(meals: Meal[], dish: string, target: Context) {
     for (const s of scores) {
       const prediction = predict(past, next, s.input);
       if (prediction === undefined) continue;
-      if (s.count >= 3 && s.gain > best) {
+      if (
+        s.count >= 10 &&
+        s.gain > 0.15 * s.reference &&
+        s.wins >= 0.65 * s.count &&
+        s.gain > best
+      ) {
         best = s.gain;
         selected = s.input;
         estimate = prediction;
       }
       if (actual !== undefined && i >= 5) {
         s.count++;
-        s.gain +=
-          (Math.abs(actual - baseline) - Math.abs(actual - prediction)) *
-          next.people;
+        const reference = Math.abs(actual - baseline) * next.people;
+        const gain = reference - Math.abs(actual - prediction) * next.people;
+        s.reference += reference;
+        s.gain += gain;
+        if (gain > 0) s.wins++;
       }
     }
     if (actual !== undefined) errors.push(actual - estimate);
@@ -109,20 +136,29 @@ export function forecast(meals: Meal[], dish: string, target: Context) {
   }
   for (let i = 3; i < n; i++) step(i, rows[i], rows[i].taken);
   const { selected, estimate } = step(n, target);
-  const floor = Math.max(
-    0,
-    ...history.filter((r) => r.short).map((r) => r.taken),
-  );
+  const bound = history
+    .filter((r) => r.short && r.event === target.event)
+    .sort((a, b) => b.taken - a.taken)[0];
+  // Limit one censored observation to one quarter above the largest
+  // uncensored serving in the same context (all usable rows if unseen).
+  const comparable = rows.filter((r) => r.event === target.event);
+  const cap =
+    1.25 *
+    Math.max(...(comparable.length ? comparable : rows).map((r) => r.taken));
+  const floor = Math.min(bound?.taken ?? 0, cap);
   return {
     n,
     short,
+    support,
     result: {
+      floorDate: bound?.date,
+      capped: !!bound && bound.taken > cap,
       estimate,
       selected,
       useModel: selected !== null,
       trials: Math.max(0, n - 5),
       unseen: !rows.some((m) => m.event === target.event),
-      usual: mean(history.map((r) => r.prepared)) * target.people,
+      usual: mean(rows.map((r) => r.prepared)) * target.people,
       decision: decide(
         estimate,
         target.people,
