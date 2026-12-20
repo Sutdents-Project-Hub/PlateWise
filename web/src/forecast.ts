@@ -1,80 +1,136 @@
 import { key, ordered, sum, type Meal } from "./core";
-type Context = { date: string; people: number; event: boolean };
-type Row = Context & { served: number };
-const mean = (v: number[]) => sum(v) / v.length;
-const features = (m: Context, avg: number) => [
-  +m.event,
-  (m.people - avg) / avg,
-  ...Array.from({ length: 7 }, (_, i) =>
-    Number(new Date(m.date + "T12:00").getDay() === i),
-  ),
-];
-// Fit grams served per diner with L2 regularization and an unpenalized intercept. Only past data informs scaling.
-function fit(rows: Row[], target: Context) {
-  const avg = mean(rows.map((r) => r.people));
-  const x = rows.map((r) => features(r, avg)),
-    y = rows.map((r) => r.served / r.people);
-  const centers = x[0].map((_, j) => mean(x.map((a) => a[j])));
-  const baseline = mean(y),
-    weights = centers.map(() => 0);
-  const errors = y.map((n) => n - baseline);
-  for (let k = 0; k < 30; k++)
-    for (let j = 0; j < weights.length; j++) {
-      const col = x.map((a) => a[j] - centers[j]);
-      const next =
-        sum(col.map((v, i) => v * (errors[i] + v * weights[j]))) /
-        (1 + sum(col.map((v) => v * v)));
-      col.forEach((v, i) => (errors[i] -= v * (next - weights[j])));
-      weights[j] = next;
+import { decide } from "./supply/decision";
+type Context = Pick<Meal, "date" | "people" | "event"> & {
+  weather?: Meal["weather"];
+  menu?: string[];
+  ratio?: number;
+  batch?: number;
+};
+type Row = Context & { taken: number; prepared: number; short: boolean };
+const mean = (a: number[]) => sum(a) / a.length;
+export const inputs = [
+  "event",
+  "weekday",
+  "attendance",
+  "high",
+  "rain",
+  "menu",
+] as const;
+type Input = (typeof inputs)[number];
+const weekday = (m: Context) => new Date(m.date).getUTCDay();
+const combination = (m: Context) => JSON.stringify(m.menu?.map(key).sort());
+
+// One ridge slope per candidate, with an unpenalized intercept. Categorical
+// contrasts ask whether the past lunch matches the target category.
+function predict(rows: Row[], target: Context, input: Input) {
+  const value = (m: Context) => {
+    switch (input) {
+      case "high":
+        return m.weather?.high;
+      case "rain":
+        return m.weather?.rain;
+      case "attendance":
+        return m.people;
+      case "event":
+        return +m.event;
+      case "menu":
+        return m.menu
+          ? Number(combination(m) === combination(target))
+          : undefined;
+      case "weekday":
+        return Number(weekday(m) === weekday(target));
     }
-  const prediction =
-    baseline +
-    sum(features(target, avg).map((v, j) => (v - centers[j]) * weights[j]));
-  return {
-    avg: baseline * target.people,
-    model: Math.max(0, prediction * target.people),
   };
+  const x = value(target);
+  if (x === undefined) return;
+  const pairs = rows.flatMap((m) => {
+    const v = value(m);
+    return v === undefined ? [] : [{ v, y: m.taken }];
+  });
+  if (pairs.length < 3) return;
+  const xs = pairs.map((p) => p.v);
+  if (x < Math.min(...xs) || x > Math.max(...xs)) return;
+  const center = mean(xs),
+    base = mean(pairs.map((p) => p.y));
+  const variance = mean(xs.map((v) => (v - center) ** 2));
+  if (!variance) return;
+  const slope =
+    sum(pairs.map((p) => (p.v - center) * (p.y - base))) /
+    ((pairs.length + 1) * variance);
+  return Math.max(0, base + slope * (x - center));
 }
 export function forecast(meals: Meal[], dish: string, target: Context) {
   const history = ordered(meals.filter((m) => m.date < target.date))
     .flatMap((m) => {
       const d = m.dishes.find((d) => key(d.name) === key(dish));
-      return d ? [{ ...m, served: d.prepared - d.unserved }] : [];
+      return d
+        ? [
+            {
+              ...m,
+              menu: m.dishes.map((d) => d.name),
+              taken: (d.prepared - d.unserved) / m.people,
+              prepared: d.prepared / m.people,
+            },
+          ]
+        : [];
     })
     .slice(0, 60)
     .reverse();
-  const rows = history.filter((m) => !m.short);
+  const rows = history.filter((r) => !r.short);
   const n = rows.length,
     short = history.length - n;
   if (n < 3 || target.people < 1) return { n, short, result: null };
-  const trials = rows.slice(5).map((r, i) => {
-    const p = fit(rows.slice(0, i + 5), r);
-    return {
-      avg: Math.abs(p.avg - r.served),
-      model: Math.abs(p.model - r.served),
-    };
-  });
-  const mae =
-    trials.length >= 3
-      ? {
-          avg: mean(trials.map((t) => t.avg)),
-          model: mean(trials.map((t) => t.model)),
-        }
-      : null;
-  const useModel =
-    !!mae && mae.model < mae.avg && rows.some((m) => m.event === target.event);
-  const estimate = fit(rows, target)[useModel ? "model" : "avg"];
-  const error = mae?.[useModel ? "model" : "avg"];
+  const scores = inputs.map((input) => ({ input, gain: 0, count: 0 }));
+  const errors: number[] = [];
+  // Predict first, then update candidate scores and signed calibration errors.
+  function step(i: number, next: Context, actual?: number) {
+    const past = rows.slice(0, i),
+      baseline = mean(past.map((r) => r.taken));
+    let selected: Input | null = null,
+      best = 0,
+      estimate = baseline;
+    for (const s of scores) {
+      const prediction = predict(past, next, s.input);
+      if (prediction === undefined) continue;
+      if (s.count >= 3 && s.gain > best) {
+        best = s.gain;
+        selected = s.input;
+        estimate = prediction;
+      }
+      if (actual !== undefined && i >= 5) {
+        s.count++;
+        s.gain +=
+          (Math.abs(actual - baseline) - Math.abs(actual - prediction)) *
+          next.people;
+      }
+    }
+    if (actual !== undefined) errors.push(actual - estimate);
+    return { selected, estimate: Math.round(estimate * next.people) };
+  }
+  for (let i = 3; i < n; i++) step(i, rows[i], rows[i].taken);
+  const { selected, estimate } = step(n, target);
+  const floor = Math.max(
+    0,
+    ...history.filter((r) => r.short).map((r) => r.taken),
+  );
   return {
     n,
     short,
     result: {
       estimate,
-      error,
-      mae,
-      useModel,
-      trials: trials.length,
+      selected,
+      useModel: selected !== null,
+      trials: Math.max(0, n - 5),
       unseen: !rows.some((m) => m.event === target.event),
+      usual: mean(history.map((r) => r.prepared)) * target.people,
+      decision: decide(
+        estimate,
+        target.people,
+        errors,
+        floor,
+        target.ratio,
+        target.batch,
+      ),
     },
   };
 }
