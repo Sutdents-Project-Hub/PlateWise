@@ -470,7 +470,12 @@ export function Trial(props: View) {
     omitted,
   } = assess(data.meals, current);
   const verdict = {
-    lower: t("每人剩食比之前少", "Lower than before"),
+    lower: eventOnly(current)
+      ? t(
+          "每人剩食比之前少，也可能只是自然回落",
+          "Lower than before, but this may be a natural drop",
+        )
+      : t("每人剩食比之前少", "Lower than before"),
     higher: t("每人剩食比之前多", "Higher than before"),
     unclear: t("差異不明顯", "No clear difference"),
     shortage: t("缺餐比例增加", "Shortages were more frequent"),

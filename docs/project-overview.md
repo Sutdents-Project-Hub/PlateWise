@@ -4,7 +4,7 @@
 
 1. Agree on the menu, measurement permission and feasible portion changes with staff. Mark unobservable quantities as missing outside the log. Skip meals when the two waste streams cannot be separated.
 2. Use the weighing station or a kitchen scale. Record date, actual diners, events and shortages. Tare containers and weigh each prepared dish, unserved food and plate leftovers in cooked grams. Never allocate mixed waste to dishes by guesswork.
-3. Log at least 14 lunches without an intervention. Register one change at a time from the weekly finding, with a target and start date, before serving it. Pick that trial in the lunch form on each trial day. The comparison opens after 10 tagged and weighed lunches and needs at least two lunches per menu and event group on both sides. Staff remain in control.
+3. Log at least 14 lunches without an intervention. Register one change at a time from the weekly finding, with a target and start date, before serving it. Pick that trial in the lunch form on each trial day. The comparison opens after 10 tagged and weighed lunches. At least eight of them need a matching menu and event group with two lunches on both sides. Staff remain in control.
 4. Save forecasts before service. Use matching dish names afterward. Report matched and unmatched counts, per-diner waste and shortages. Keep zero-waste days and unfavorable results. Attendance, menu and event differences can affect comparisons.
 5. List surplus only after staff check temperature, time and allergens. Follow school and local food rules. The app records a handover and does not certify food.
 6. Document the source and weight basis for prices and carbon factors. Estimated waste burden cannot establish savings without comparable procurement records.

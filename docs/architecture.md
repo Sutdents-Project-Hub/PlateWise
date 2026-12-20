@@ -24,7 +24,9 @@ PlateWise runs as a Vite, React and TypeScript offline PWA under `web/`. It has 
 
 ## Limits built into the design
 
-- Trial results are observational. In simulations with one fixed menu and independent lunches, 2.5% of trials without a real change were judged lower. That rose to 5.0% and 11.2% when neighboring lunches had a correlation of 0.2 and 0.5. Ten lunches detect a 10% reduction about 27% of the time and a 20% reduction about 81% of the time.
+- Trial results are observational. In simulations with one fixed menu and independent lunches, 2.5% of trials without a real change were judged lower. That rose to 5.0% and 11.2% when neighboring lunches had a correlation of 0.2 and 0.5. Other menu mixes ranged from 1.5% to 2.9% with independent lunches and from 7.4% to 11.7% at a correlation of 0.5.
+- Event-day trials are weaker. Their controls are the same high days that prompted the trial, so waste often falls on its own. With no real change, simulations judged 12.1% to 19.3% of them lower. The app says so in the result heading.
+- Control lunches are fixed at registration. Lunches without two matches on each side are listed and left out, and a trial with under 80% comparable lunches gets no verdict. The chance of detecting a 10% or 20% reduction is estimated from the registered controls and hidden when there are too few.
 - Shortage flags apply to a whole lunch, so demand that was never served stays hidden.
 - The scale detector can merge fast additions, split slow pours or mistake long hand pressure for food. It has been tested with simulated serial data only.
 - Rescue storage limits are conservative application rules. They do not certify food as safe.
