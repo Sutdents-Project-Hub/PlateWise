@@ -1,0 +1,22 @@
+{
+  "menu": {
+    "classes": 5,
+    "n": 103,
+    "top1": 101,
+    "top3": 103,
+    "accepted": 96,
+    "correct": 96,
+    "unmapped": 0,
+    "unmappedAccepted": 0
+  },
+  "open": {
+    "classes": 32,
+    "n": 103,
+    "top1": 73,
+    "top3": 96,
+    "accepted": 61,
+    "correct": 55,
+    "unmapped": 0,
+    "unmappedAccepted": 0
+  }
+}
