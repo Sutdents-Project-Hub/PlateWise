@@ -30,6 +30,7 @@ import { Station } from "./Station";
 import { Plan } from "./Plan";
 import { Rescue } from "./Rescue";
 import { rescueDemo, validListingTotals } from "./rescue-core";
+import { reviewDemo } from "./review/findings";
 import { Home } from "./Home";
 import { homeDemo } from "./home-core";
 import "@fontsource-variable/manrope";
@@ -41,6 +42,12 @@ const SupplyEvidence = lazy(() =>
   })),
 );
 const key = (mode: string) => "platewise.v1." + mode;
+const freshDemo = (): Space => ({
+  ...demo(),
+  ...rescueDemo(),
+  ...homeDemo(),
+  ...reviewDemo(),
+});
 function get(k: string) {
   try {
     return localStorage.getItem(key(k));
@@ -62,7 +69,7 @@ function load(mode: string) {
     const parsed =
       raw === null
         ? mode === "demo"
-          ? { ...demo(), ...rescueDemo(), ...homeDemo() }
+          ? freshDemo()
           : empty()
         : space.parse(JSON.parse(raw));
     return { parsed, raw, broken: false };
@@ -333,11 +340,7 @@ function App() {
             <button
               className="secondary mb-5"
               onClick={() => {
-                const fresh = {
-                  ...demo(),
-                  ...rescueDemo(),
-                  ...homeDemo(),
-                };
+                const fresh = freshDemo();
                 const raw = JSON.stringify(space.parse(fresh));
                 if (!put("demo", raw))
                   return report(t("儲存失敗", "Save failed"));

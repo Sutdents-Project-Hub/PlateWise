@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { day, demo, space } from "../src/core";
 import { homeDemo } from "../src/home-core";
 import { rescueDemo } from "../src/rescue-core";
+import { reviewDemo } from "../src/review/findings";
 
 const partner = {
   id: "p",
@@ -48,7 +49,7 @@ test("Load version 1 records saved before rescue and household data existed", ()
   });
 });
 test("Accept bundled demo data and reject inconsistent surplus", () => {
-  const base = { ...demo(), ...rescueDemo(), ...homeDemo() };
+  const base = { ...demo(), ...rescueDemo(), ...homeDemo(), ...reviewDemo() };
   expect(space.safeParse(base).success).toBe(true);
   const ok = { ...demo(), partners: [partner], surplus: [surplus] };
   expect(space.safeParse(ok).success).toBe(true);
