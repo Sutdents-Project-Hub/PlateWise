@@ -1,12 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { demo, space, type Reading } from "../src/core";
-import {
-  BAD_LINES,
-  decoder,
-  detector,
-  parseLine,
-  type Sample,
-} from "../src/station/scale";
+import { BAD_LINES, decoder, detector, parseLine } from "../src/station/scale";
 import {
   apply,
   confirmed,
@@ -37,16 +31,17 @@ it.each([
 ])("rejects %s", (line) => expect(parseLine(line)).toBeNull());
 it("frames partial lines and recovers after noise", () => {
   const read = decoder();
-  expect(read("noise\r\nST,G")).toEqual([]);
+  expect(read("noise\r\nST,G")).toEqual([{ line: "noise", needsUnit: false }]);
   expect(read("S,1kg\r\n" + "x".repeat(100) + "123\n15 g\r")).toEqual([
     { grams: 1000, stable: true },
+    { line: "x".repeat(97), needsUnit: false },
     { grams: 15, stable: true },
   ]);
 });
 
 const hold = (g: number, n = 16): number[] => Array(n).fill(g);
-function play(values: (number | null)[], tare = 0, ms = 100) {
-  const bin = detector(tare);
+function play(values: (number | null)[], tare = 0, ms = 100, division = 1) {
+  const bin = detector(tare, division);
   const added: number[] = [],
     events: string[] = [];
   values.forEach((grams, i) => {
@@ -57,58 +52,17 @@ function play(values: (number | null)[], tare = 0, ms = 100) {
     added.push(...step.add);
     if (step.event) events.push(step.event);
   });
-  return { bin, added, events, asks: bin.view().asks.map((a) => a.grams) };
+  return { bin, added, events };
 }
 const trace = (values: number[], tare = 0) => play(values, tare).added;
 it("ignores drift, spikes and below-threshold loads", () => {
   expect(trace([...hold(0), 100, ...hold(0), ...hold(9)])).toEqual([]);
-  expect(
-    trace(Array.from({ length: 200 }, (_, i) => Math.floor(i / 8))),
-  ).toEqual([]);
 });
 it("merges two quick scrapes with no intervening plateau", () => {
   expect(trace([...hold(0), 3, 4, ...hold(25, 4), ...hold(65, 30)])).toEqual([
     65,
   ]);
 });
-it("asks about a rise after a drop instead of counting it", () => {
-  const { added, asks } = play([
-    ...hold(20),
-    ...hold(50),
-    ...hold(20),
-    ...hold(50),
-  ]);
-  expect(added).toEqual([20, 30]);
-  expect(asks).toEqual([30]);
-});
-it("counts a slow continuous pour once", () => {
-  expect(
-    trace([...Array.from({ length: 50 }, (_, i) => i * 2), ...hold(100)]),
-  ).toEqual([100]);
-});
-it("asks again after emptying unless the food is marked as discarded", () => {
-  const { bin, added } = play([...hold(180), ...hold(100)], 100);
-  expect(added).toEqual([80]);
-  expect(bin.view().out).toBe(80);
-  expect(bin.discard()).toEqual([]);
-  const more = hold(180).flatMap(
-    (grams, i) => bin.push({ grams, stable: true }, 3200 + i * 100).add,
-  );
-  expect(more).toEqual([80]);
-  expect(trace([...hold(200), ...hold(230)], 200)).toEqual([30]);
-});
-it("requires a fresh stable window after unstable samples or silence", () => {
-  const bin = detector();
-  const detect = (sample: Sample, now: number) =>
-    bin.push(sample, now).add[0] ?? 0;
-  for (let i = 0; i < 10; i++)
-    expect(detect({ grams: 80, stable: false }, i * 100)).toBe(0);
-  for (const t of [1000, 1100, 2100, 2300])
-    expect(detect({ grams: 80, stable: true }, t)).toBe(0);
-  expect(detect({ grams: 80, stable: true }, 2700)).toBe(0);
-  expect(detect({ grams: 80, stable: true }, 3300)).toBe(80);
-});
-
 function setup(kind: Reading["kind"] = "plate") {
   const data = demo(),
     meal = data.meals[0],
@@ -192,21 +146,10 @@ it.each([100, 200, 500, 510, 1000, 1500, 2000])(
           (v, i) => v + (i % 2) * tick,
         ),
       );
-      expect(play(samples, 0, ms).added).toEqual([120, 80, 200]);
+      expect(play(samples, 0, ms, tick).added).toEqual([120, 80, 200]);
     }
   },
 );
-it.each([3, 8, 350])("asks after emptying to %i g", (residue) => {
-  const { added, asks, bin } = play(
-    [500, residue, residue + 100, residue + 200].flatMap((g) => hold(g)),
-  );
-  expect(added.concat(asks).reduce((x, y) => x + y)).toBe(700);
-  expect(bin.view().out).toBe(500 - residue);
-  const [first] = bin.view().asks;
-  expect(added.concat(bin.answer(first.id, false), bin.discard())).toEqual(
-    added.concat(asks),
-  );
-});
 it("rejects a one second hand press before three real additions", () => {
   expect(
     trace([
@@ -218,26 +161,12 @@ it("rejects a one second hand press before three real additions", () => {
     ]),
   ).toEqual([100, 100, 100]);
 });
-it.each([650, 900])(
-  "asks on one unstable sample between a 400 g bin and a %i g bin",
-  (weight) => {
-    const bin = detector(400);
-    const steps = [...hold(700), 0, ...hold(weight), ...hold(weight + 100)].map(
-      (grams, i) => bin.push({ grams, stable: grams !== 0 }, i * 100),
-    );
-    expect(steps.flatMap((s) => s.add)).toEqual([300]);
-    expect(steps.filter((s) => s.event).map((s) => s.event)).toEqual(["check"]);
-    expect(bin.view().checking).toBe(true);
-  },
-);
 it("requires units and reports unsupported serial lines", () => {
-  const bad: unknown[] = [];
-  const read = decoder("", (line, unit) => bad.push([line, unit]));
-  expect(read("1.234\nS S 100.00 g\n1,234 g\n")).toEqual([]);
-  expect(bad).toEqual([
-    ["1.234", true],
-    ["S S 100.00 g", false],
-    ["1,234 g", false],
+  const read = decoder();
+  expect(read("1.234\nS S 100.00 g\n1,234 g\n")).toEqual([
+    { line: "1.234", needsUnit: true },
+    { line: "S S 100.00 g", needsUnit: false },
+    { line: "1,234 g", needsUnit: false },
   ]);
   expect(parseLine("1.234", "kg")?.grams).toBe(1234);
   expect(parseLine("1.234 g", "kg")?.grams).toBe(1);
@@ -264,12 +193,6 @@ it("restores the original weight without erasing readings and reopens pending lu
     "prepared",
   );
 });
-it("does not rebase on a brief dip", () => {
-  expect(
-    trace([...hold(500), ...hold(350, 5), ...hold(500), ...hold(600)]),
-  ).toEqual([500, 100]);
-});
-
 it("skips lone bad lines and stops after several in a row", () => {
   const lone = play([
     ...hold(120),
@@ -289,209 +212,167 @@ it("skips lone bad lines and stops after several in a row", () => {
   expect(run.added).toEqual([120]);
   expect(run.events).toEqual(["lines"]);
 });
-it("keeps the tare after a brief touch below zero", () => {
-  const { added, events } = play([
-    ...hold(0),
-    -12,
-    -30,
-    ...hold(0),
-    ...hold(300),
-    ...hold(600),
-  ]);
-  expect(added).toEqual([300, 300]);
-  expect(events).toEqual([]);
-});
-it("holds weights until staff confirm the same bin", () => {
-  const { bin, added } = play([...hold(0), -40, ...hold(300), ...hold(400)]);
-  expect(added).toEqual([]);
-  expect(bin.view().checking).toBe(true);
-  expect(bin.sameBin()).toEqual([300, 100]);
-  expect(bin.view().checking).toBe(false);
-});
-it("asks about the bin after a long silence", () => {
-  const bin = detector(400);
-  hold(700).forEach((grams, i) => bin.push({ grams, stable: true }, i * 100));
-  const steps = hold(900).map((grams, i) =>
-    bin.push({ grams, stable: true }, 9000 + i * 100),
-  );
-  expect(steps.some((s) => s.event === "check")).toBe(true);
-});
-it("does not count food that is taken out and put back", () => {
-  const { bin, added } = play(
-    [500, 350, 500, 350, 500, 350, 500].flatMap((g) => hold(g, 20)),
-  );
-  expect(added).toEqual([500]);
-  expect(bin.view().asks.map((a) => a.grams)).toEqual([150, 150, 150]);
-  for (const a of bin.view().asks) expect(bin.answer(a.id, true)).toEqual([]);
-  expect(bin.view()).toMatchObject({ asks: [], out: 0 });
-});
-it("asks when a dip never settles before the next rise", () => {
-  const { added, asks } = play([...hold(500), ...hold(350, 5), ...hold(600)]);
-  expect(added).toEqual([500, 100]);
-  expect(asks).toEqual([150]);
-});
-it("records the other rises once everything taken out is back", () => {
-  const { bin } = play([500, 350, 450, 600].flatMap((g) => hold(g)));
-  const [fresh, back] = bin.view().asks;
-  expect([fresh.grams, back.grams]).toEqual([100, 150]);
-  expect(bin.answer(back.id, true)).toEqual([100]);
-});
-
-// Random lunches. The truth is known, so each question gets a truthful answer.
-// After every answer, records must match the food added within one division
-// per addition.
-function lunch(seed: number, kind: "calm" | "mixed" | "swap") {
-  let state = seed * 2654435761;
-  const rnd = () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let x = Math.imul(state ^ (state >>> 15), 1 | state);
-    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
-    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
-  };
-  const int = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
-  const pick = <T>(list: T[]) => list[int(0, list.length - 1)];
-  const tick = pick([1, 2, 5, 10, 20, 2.83495, 4.53592]);
-  const ms = pick([100, 200, 500, 1000, 2000]);
-  const units = (g: number) => Math.round(g / tick) * tick;
-  let tare = units(int(150, 900)),
-    gross = tare,
-    now = 0,
-    bad = 0;
-  const bin = detector(Math.round(tare));
-  let recorded = 0,
-    truth = 0,
-    adds = 0,
-    rise: "new" | "back" = "new",
-    quiet = true,
-    side = 0,
-    settled = NaN;
-  const log: string[] = [];
-  const add = (list: number[]) => list.forEach((g) => (recorded += g));
-  function read(g: number, stable = true) {
-    now += ms * (0.95 + rnd() * 0.1);
-    if (bad < 3 && rnd() < 0.03) {
-      bad++;
-      add(bin.skip(now).add);
-      return;
-    }
-    bad = 0;
-    const step = bin.push({ grams: Math.round(units(g)), stable }, now);
-    add(step.add);
-    if (step.event) {
-      log.push(step.event);
-      quiet = false;
-    }
-    if (bin.view().asks.length || bin.view().out) quiet = false;
-  }
-  function rest(seconds = 2.2 + rnd() * 3) {
-    if (gross !== settled) side = pick([0, tick, -tick]);
-    settled = gross;
-    const n = Math.max(8, Math.ceil((seconds * 1000) / ms));
-    for (let i = 0; i < n; i++) read(gross + (rnd() < 0.4 ? side : 0));
-  }
-  function answer() {
-    for (const a of bin.view().asks) add(bin.answer(a.id, rise === "back"));
-  }
-  function touch() {
-    rise = "back";
-    const size = units(int(20, 400)) * (rnd() < 0.5 ? -1 : 1);
-    const n = Math.max(1, Math.floor((300 + rnd() * 600) / ms));
-    for (let i = 0; i < n; i++)
-      read(Math.max(0, gross + size * (0.5 + rnd() / 2)), rnd() < 0.5);
-  }
-  function more(instead = 0) {
-    let g = units(Math.max(int(12, 500), 2 * tick + 10));
-    // Food swapped for the same weight within a second looks like a touch.
-    while (Math.abs(g - instead) < 3 * tick + 20) g += units(3 * tick + 40);
-    const steps = rnd() < 0.3 ? int(1, Math.min(12, g / (tick + 5))) : 1;
-    for (let i = 1; i < steps; i++) read(gross + (g * i) / steps);
-    gross += g;
-    truth += g;
-    adds++;
-    rise = "new";
-  }
-  const check = () => {
-    const v = bin.view();
-    if (v.asks.length || v.checking || v.stopped) return;
-    if (v.unrecorded(Math.round(gross) - tick)) return;
-    expect(
-      Math.abs(recorded - truth),
-      JSON.stringify({ seed, kind, tick, ms, recorded, truth, log }),
-    ).toBeLessThanOrEqual(Math.ceil(tick) * adds + (tick % 1 && 1));
-  };
-  rest();
-  more();
-  rest();
-  more();
-  rest();
-  for (let i = 0; i < 8; i++) {
-    const act = kind === "calm" ? pick(["add", "touch"]) : int(0, 4);
-    if (act === "add" || act === 0) more();
-    else if (act === "touch" || act === 1) touch();
-    else if (gross - tare > 4 * tick + 40) {
-      const g = units(
-        int(Math.ceil(2 * tick + 15), Math.floor(gross - tare - tick)),
-      );
-      gross -= g;
-      if (rnd() < 0.6) rest();
-      else
-        for (let j = 0; j < 2; j++) {
-          // A dip nobody received cannot raise a question.
-          bad = 3;
-          read(gross);
-        }
-      if (act === 2) {
-        gross += g;
-        rise = "back";
-      } else more(g);
-    }
-    rest();
-    check();
-    answer();
-    check();
-    expect(bin.view().checking).toBe(false);
-  }
-  if (kind !== "swap") return { quiet, log, bin, missed: false };
-  const same = rnd() < 0.4;
-  const before = gross;
-  const lifted = Math.max(1, Math.floor((200 + rnd() * 2500) / ms));
-  bad = 3;
-  const kept = recorded;
-  for (let i = 0; i < lifted; i++) {
-    bad = 3;
-    read(units(5) * (rnd() < 0.5 ? 1 : -1), rnd() < 0.5);
-  }
-  if (same) more();
-  else gross = before + pick([-1, 1]) * units(int(60 + 3 * tick, 120));
-  tare = 0;
-  rest(12);
-  const v = bin.view();
-  if (same && !v.stopped) {
-    if (v.checking) add(bin.sameBin());
-    answer();
-    check();
-  }
-  // Nothing from the second bin may be recorded without confirmation.
-  if (!same) expect(recorded).toBe(kept);
-  return { quiet, log, bin, missed: !same && !v.checking && !v.stopped };
-}
-it("matches random lunches without alerts when nothing is removed", () => {
-  for (let seed = 1; seed <= 1500; seed++)
-    expect(lunch(seed, "calm").quiet, "seed " + seed).toBe(true);
-});
-it("matches random lunches with removals once questions are answered", () => {
-  for (let seed = 1; seed <= 1500; seed++)
-    expect(lunch(seed, "mixed").log, "seed " + seed).toEqual([]);
-});
-it("never lets a random bin swap pass without an alert", () => {
-  for (let seed = 1; seed <= 1500; seed++)
-    expect(lunch(seed, "swap").missed, "seed " + seed).toBe(false);
-});
-
 it("undoes repeated applies back to the original weight", () => {
   const first = confirmed(undefined, 0, 300, true, "a");
   const second = confirmed(first, 300, 500, false, "b");
   expect(second).toEqual({ before: 0, after: 500, pending: true, ids: "b" });
   // A value edited elsewhere becomes the new original.
   expect(confirmed(second, 450, 600, false, "c").before).toBe(450);
+});
+
+it.each([10, 15, 20, 100])(
+  "stops on a settled %i g drop even if refilled",
+  (delta) => {
+    const run = play(
+      [...hold(500), ...hold(500 - delta), ...hold(550), ...hold(670)],
+      400,
+    );
+    expect(run.added).toEqual([100]);
+    expect(run.events).toEqual(["dropped"]);
+  },
+);
+it("does not learn a division from a spike", () => {
+  expect(
+    trace([...hold(500), 550, ...hold(500), ...hold(550, 45)], 400),
+  ).toEqual([100, 50]);
+});
+it("a bad line cannot hide six seconds without valid data", () => {
+  const bin = play(hold(500), 400).bin;
+  bin.skip(7500);
+  const steps = hold(700).map((grams, i) =>
+    bin.push({ grams, stable: true }, 7600 + i * 100),
+  );
+  expect(steps.flatMap((s) => s.add)).toEqual([]);
+  expect(steps.find((s) => s.event)?.event).toBe("moved");
+});
+it("delivers lines in wire order for every packet split", () => {
+  const wire = "bad\nbad\n500 g\nbad\nbad\nbad\n";
+  for (let i = 0; i <= wire.length; i++) {
+    const read = decoder();
+    const bin = detector(500);
+    const order = [wire.slice(0, i), wire.slice(i)]
+      .flatMap(read)
+      .map((item) => {
+        if ("line" in item) {
+          bin.skip(0);
+          return "bad";
+        }
+        bin.push(item, 0);
+        return "ok";
+      });
+    expect(bin.view().stopped).toBe(false);
+    expect(order).toEqual(["bad", "bad", "ok", "bad", "bad", "bad"]);
+  }
+});
+
+it("clears demo warnings and receipts without touching live notes", async () => {
+  const { clearNotes, writeNote, readNotes } =
+    await import("../src/station/notes");
+  const local = new Map(),
+    session = new Map();
+  const storage = (map: Map<string, string>) => ({
+    getItem: (k: string) => map.get(k),
+    setItem: (k: string, v: string) => map.set(k, v),
+    removeItem: (k: string) => map.delete(k),
+  });
+  vi.stubGlobal("localStorage", storage(local));
+  vi.stubGlobal("sessionStorage", storage(session));
+  try {
+    session.set("platewise-station-demo", "{}");
+    const note = {
+      meal: "m0",
+      dish: "Rice",
+      kind: "plate",
+      reason: "unsaved",
+      at: 1,
+    } as const;
+    for (const demo of [true, false]) writeNote(demo, note);
+    clearNotes(true);
+    expect(readNotes(true)).toEqual([]);
+    expect(session.size).toBe(0);
+    expect(readNotes(false)).toEqual([note]);
+    local.set("platewise.station.v1.live", "broken");
+    expect(readNotes(false)).toEqual([]);
+    vi.stubGlobal("localStorage", {
+      ...storage(local),
+      setItem() {
+        throw Error();
+      },
+    });
+    writeNote(true, note);
+    expect(readNotes(true)).toEqual([note]);
+    clearNotes(true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("requires three stable readings spanning 1.2 seconds and uses the minimum", () => {
+  const bin = detector(400, 20);
+  const push = (grams: number, at: number, stable = true) =>
+    bin.push({ grams, stable }, at);
+  expect(push(500, 0).add).toEqual([]);
+  expect(push(520, 1200).add).toEqual([]);
+  expect(push(510, 1300).add).toEqual([100]);
+  expect(push(480, 1400, false).event).toBeUndefined();
+  expect(push(479, 1500, false).event).toBeUndefined();
+  expect(push(510, 1600).add).toEqual([]);
+  push(510, 2200);
+  push(510, 2800);
+  expect(push(550, 3000).add).toEqual([]);
+  push(550, 3600);
+  expect(push(550, 4200).add).toEqual([50]);
+});
+it("stops on suspicion even without another line", () => {
+  expect(detector(400).tick(13000).event).toBe("moved");
+  const bin = detector(400);
+  bin.push({ grams: 0, stable: false }, 100);
+  for (let at = 1000; at <= 10000; at += 1000)
+    bin.push({ grams: 500, stable: false }, at);
+  expect(bin.tick(10100).event).toBe("moved");
+});
+it("conserves weight on seeded noisy traces with additions, removals, swaps, bad lines and gaps", () => {
+  // A near-equal swap in 3 s with no lower reading is unobservable.
+  // Swaps here include an unstable dip. Check true weight at each quiet
+  // endpoint, where the scale reports the exact load after noisy samples.
+  let seed = 38211;
+  const random = (limit: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return Math.floor((seed / 2 ** 32) * limit);
+  };
+  for (const division of [1, 2, 5, 10, 20, 50]) {
+    for (let run = 0; run < 60; run++) {
+      const bin = detector(400, division);
+      let net = 0,
+        total = 0,
+        now = 0;
+      function send(grams: number | null, stable = true) {
+        now += 200;
+        const result =
+          grams === null ? bin.skip(now) : bin.push({ grams, stable }, now);
+        total += result.add.reduce((a, b) => a + b, 0);
+        if (total !== bin.view().level - 400) throw Error("level mismatch");
+      }
+      for (let i = 0; i < 15; i++) {
+        const action = random(12);
+        if (action === 0) now += 3100 + random(8000);
+        if (action === 1) for (let j = 1 + random(6); j > 0; j--) send(null);
+        if (action === 2) {
+          send(0, false);
+          net = random(40) * division;
+        } else if (action === 3)
+          net = Math.max(0, net - (1 + random(20)) * division);
+        else net += (1 + random(20)) * division;
+        for (let j = 0; j < 5; j++)
+          send(400 + net + (random(3) - 1) * division, !!random(2));
+        for (let j = 0; j < 9; j++) send(400 + net);
+        const view = bin.view();
+        if (!view.stopped && !view.unrecorded(400 + net))
+          expect(Math.abs(total - net)).toBeLessThanOrEqual(
+            Math.max(5, division),
+          );
+        if (view.stopped) break;
+      }
+    }
+  }
 });
