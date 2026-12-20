@@ -1,15 +1,51 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CircleAlert, CalendarCheck2 } from "lucide-react";
-import { day, key, totals } from "./core";
+import { day, key } from "./core";
 import { Weather, type Fields } from "./supply/Weather";
+import { attendance } from "./supply/attendance";
 import { Replay } from "./supply/Replay";
 import { forecast, inputs } from "./forecast";
 import { Empty, local, num, weight, type View } from "./ui";
 export function Plan({ t, data, add, save, simulated }: View) {
   const [failure, fail] = useState(false);
-  const [people, n] = useState(data.meals[0]?.people ?? 0),
+  const [manual, setManual] = useState<number | null>(null),
     [event, set] = useState(false),
     [date, pick] = useState(day(1));
+  const estimate = useMemo(
+    () => attendance(data.meals, { date, event }),
+    [data.meals, date, event],
+  );
+  const people = manual ?? estimate.people;
+  const automatic = manual === null;
+  const reasons = {
+    fallback: estimate.people
+      ? t(
+          "未滿 5 餐，暫用上一餐人數。",
+          "Under 5 lunches. Using the last count.",
+        )
+      : t(
+          "尚無較早的完整紀錄，請輸入人數。",
+          "No earlier completed lunch. Enter a count.",
+        ),
+    five: t("依最近 5 餐平均估計。", "Based on the last 5 lunches."),
+    twenty: t(
+      "依最近最多 20 餐平均估計。",
+      "Based on up to 20 recent lunches.",
+    ),
+    weekday: t("依相同星期幾的午餐估計。", "Based on lunches on this weekday."),
+    event: t(
+      "依同樣有無活動的午餐估計。",
+      "Based on lunches with matching event status.",
+    ),
+    last: t(
+      "過往以上一餐人數估計最準。",
+      "The last count had the lowest past error.",
+    ),
+    blend: t(
+      "取上一餐人數與近 5 餐平均的中間值。",
+      "Halfway between the last count and the five-lunch mean.",
+    ),
+  };
   const [menu, choose] = useState(
     data.meals[0]?.dishes.map((d) => key(d.name)) ?? [],
   );
@@ -75,7 +111,7 @@ export function Plan({ t, data, add, save, simulated }: View) {
               min={1}
               max={50000}
               value={people || ""}
-              onChange={(e) => n(+e.target.value)}
+              onChange={(e) => setManual(+e.target.value)}
             />
           </label>
           <label className="check py-3">
@@ -86,6 +122,41 @@ export function Plan({ t, data, add, save, simulated }: View) {
             />
             {t("校園活動日", "School event")}
           </label>
+        </div>
+        <div className="soft mt-3 flex flex-wrap gap-2 items-center justify-between">
+          <div aria-live="polite">
+            <b>
+              {automatic
+                ? t("自動預估人數", "Estimated attendance")
+                : t("手動輸入人數", "Manual attendance")}
+            </b>
+            {automatic && estimate.range && (
+              <span>
+                {" "}
+                ·{" "}
+                {t(
+                  `約 ${estimate.range.low} 至 ${estimate.range.high} 人`,
+                  `About ${estimate.range.low} to ${estimate.range.high} diners`,
+                )}
+              </span>
+            )}
+            <p>
+              {automatic
+                ? reasons[estimate.method]
+                : t(
+                    "風險與區間假設輸入人數正確。",
+                    "Risk and ranges assume this count is accurate.",
+                  )}
+            </p>
+          </div>
+          {!automatic && estimate.people > 0 && (
+            <button className="secondary" onClick={() => setManual(null)}>
+              {t(
+                `改用預估 ${estimate.people} 人`,
+                `Use estimate (${estimate.people})`,
+              )}
+            </button>
+          )}
         </div>
         <div className="flex gap-2 flex-wrap mt-5">
           {dishes.map(([k, label]) => (
@@ -135,10 +206,15 @@ export function Plan({ t, data, add, save, simulated }: View) {
       </section>
       <div className="hint">
         <CircleAlert />
-        {t(
-          "風險與區間假設預計人數正確。請由供餐人員確認備餐量並保留餘裕。",
-          "Risk and ranges assume accurate attendance. Staff must review quantities and allow a buffer.",
-        )}
+        {automatic
+          ? t(
+              "備餐緩衝已計入過去人數與取用量的合併誤差，請由供餐人員確認。",
+              "Buffers use past errors in attendance and food taken together. Staff decide how much to prepare.",
+            )
+          : t(
+              "請由供餐人員確認備餐量並保留餘裕。",
+              "Staff must review quantities and allow a buffer.",
+            )}
       </div>
       {!valid || !menu.length ? (
         <p className="error">
@@ -159,6 +235,7 @@ export function Plan({ t, data, add, save, simulated }: View) {
                 support,
               } = forecast(data.meals, k, {
                 people,
+                predicted: automatic ? estimate.predicted : undefined,
                 event,
                 date,
                 weather,
@@ -212,7 +289,7 @@ export function Plan({ t, data, add, save, simulated }: View) {
                           <div className="pair flex-wrap">
                             {t("估計缺餐風險", "Estimated shortage risk")}
                             <b>
-                              {n < 23
+                              {r.errorCount < 20
                                 ? t("樣本不足", "Too few samples")
                                 : q.raised
                                   ? t(
@@ -275,10 +352,15 @@ export function Plan({ t, data, add, save, simulated }: View) {
                         </div>
                         {q && (
                           <p>
-                            {t(
-                              "約 80% 領取量區間（假設人數正確）",
-                              "Approx. 80% take range assuming accurate attendance",
-                            )}{" "}
+                            {automatic
+                              ? t(
+                                  "約 80% 領取量區間（含人數誤差）",
+                                  "Approx. 80% take range including attendance error",
+                                )
+                              : t(
+                                  "約 80% 領取量區間（假設人數正確）",
+                                  "Approx. 80% take range assuming accurate attendance",
+                                )}{" "}
                             · {weight(q.lower)} – {weight(q.upper)}
                           </p>
                         )}
@@ -455,19 +537,23 @@ export function Plan({ t, data, add, save, simulated }: View) {
           })}
         </section>
       )}
-      <section className="card">
-        <h2>{t("這些數字怎麼來？", "How it works")}</h2>
-        <p className="mt-2">
+      <details className="card">
+        <summary className="min-h-10 py-2 cursor-pointer">
+          {t("這些數字怎麼來？", "How it works")}
+        </summary>
+        <p>
           {t(
-            "以備餐量減未供應量，再除以人數。最近 60 餐中，至少測試 10 次、勝率達 65% 且誤差降低超過 15% 才採用單一特徵。依缺餐代價選擇誤差分位數，向上取整。缺餐下限最多為可用紀錄最高人均領取量的 1.25 倍。少於 20 筆誤差不顯示風險百分比。",
-            "Divide prepared minus unserved by diners. In the last 60 servings, an input needs 10 trials, at least 65% wins and over 15% less error. Shortage cost sets the error quantile. Round up to a batch. The shortage floor is capped at 1.25 times peak usable take per diner. Risk percentages need 20 errors.",
+            "只用較早的午餐。累積 10 次比較後，選近期人數誤差最小的方法。人數範圍目標涵蓋約 80%。",
+            "Only earlier lunches count. After 10 comparisons, use the method with the lowest recent attendance error. The diner range aims to cover 80%.",
           )}
         </p>
         <p className="mt-2">
-          {t("最近 7 餐缺餐次數", "Shortages in the last 7 meals")} ·{" "}
-          {num(totals(data.meals.slice(0, 7)).short)}
+          {t(
+            "用每人領取量乘人數，再按缺餐代價加緩衝並整批進位。缺餐日只提供下限。風險百分比至少需要 20 筆誤差。",
+            "Multiply take per diner by attendance, add a buffer based on shortage cost and round up to a batch. Shortage days set a floor only. Risk percentages need 20 errors.",
+          )}
         </p>
-      </section>
+      </details>
     </>
   );
 }

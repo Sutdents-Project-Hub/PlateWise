@@ -1,6 +1,6 @@
 import { sum } from "../core";
 
-// Errors and bounds are grams per diner. Return whole grams for the kitchen.
+// The shortage floor is per diner. Joint automatic-mode errors are whole grams.
 export function decide(
   expected: number,
   people: number,
@@ -8,6 +8,7 @@ export function decide(
   floor: number,
   ratio = 4,
   batch = 500,
+  unit: "grams" | "perDiner" = "perDiner",
 ) {
   if (
     !Number.isFinite(ratio) ||
@@ -20,8 +21,9 @@ export function decide(
     throw new RangeError("Invalid preparation settings");
   const n = errors.length;
   if (n < 5) return null;
+  const scale = unit === "grams" ? 1 : people;
   const samples = errors
-    .map((e) => Math.max(0, expected + e * people))
+    .map((e) => Math.max(0, expected + e * scale))
     .sort((a, b) => a - b);
   const quantile =
     samples[Math.min(n, Math.ceil((n + 1) * (ratio / (ratio + 1)))) - 1];
@@ -29,7 +31,7 @@ export function decide(
     Math.ceil(Math.max(expected, quantile, floor * people) / batch) * batch;
   const radius =
     errors.map(Math.abs).sort((a, b) => a - b)[Math.ceil(0.8 * (n + 1)) - 1] *
-    people;
+    scale;
   return {
     prepare,
     raised: prepare > Math.ceil(Math.max(expected, quantile) / batch) * batch,

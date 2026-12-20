@@ -23,10 +23,12 @@ import { forecast as old } from './old.ts'
 import { forecast as single } from './single.ts'
 const meals = demo().meals.reverse()
 for (const forecast of [old, single]) {
-  const errors = meals.slice(8).flatMap((m,i) => m.dishes.map(d => {
+  const errors = meals.flatMap((m,i) => m.dishes.flatMap(d => {
+    const past=meals.slice(0,i)
+    if(past.filter(row=>row.dishes.some(x=>x.name===d.name)).length<8) return []
     const target = { date:m.date, people:m.people, event:m.event,
                      weather:m.weather, menu:m.dishes.map(x=>x.name) }
-    const {estimate} = forecast(meals.slice(0,i+8),d.name,target).result
+    const {estimate} = forecast(past,d.name,target).result
     return Math.abs(Math.round(estimate) - (d.prepared - d.unserved))
   }))
   console.log(forecast===old?'559046b':'803b642', errors.length,

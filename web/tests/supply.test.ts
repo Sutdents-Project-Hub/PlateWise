@@ -1,3 +1,4 @@
+import { attendance } from "../src/supply/attendance";
 import { expect, test } from "vitest";
 import { demo, day, space } from "../src/core";
 import { forecast } from "../src/forecast";
@@ -220,5 +221,89 @@ test("Include unfavorable days and weighted missing grams in totals", () => {
     missing: 50,
     loss: 300,
     worse: 1,
+  });
+});
+
+test("Use only earlier completed lunches for counts, selection, range and joint errors", () => {
+  const target = { date: day(-5), event: false };
+  const past = meals.filter((m) => m.date < target.date);
+  const future = meals
+    .filter((m) => m.date >= target.date)
+    .map((m) => ({ ...m, people: 49999, event: !m.event }));
+  const pending = { ...past[0], pending: true, people: 49999, date: day(-90) };
+  const a = attendance(past, target);
+  const changed = [...future, ...past.reverse(), pending];
+  expect(attendance(changed, target)).toEqual(a);
+  expect(forecast(changed, dish, { ...target, ...a })).toEqual(
+    forecast(past, dish, { ...target, ...a }),
+  );
+  expect(a.range).not.toBeNull();
+  expect(a.predicted.has(target.date)).toBe(false);
+});
+test("Last count fallback and a rounded five-lunch mean before selection", () => {
+  const history = [1, 2, 3, 4, 6].map((people, i) => ({
+    people,
+    date: day(i - 5),
+    event: false,
+  }));
+  const next = { date: day(), event: true };
+  expect(attendance([], next)).toMatchObject({ people: 0, range: null });
+  expect(attendance(history.slice(0, 4), next)).toMatchObject({
+    people: 4,
+    method: "fallback",
+    range: null,
+  });
+  expect(attendance(history, next)).toMatchObject({
+    people: 3,
+    method: "five",
+    range: null,
+  });
+});
+test("Choose event attendance from previous rolling errors", () => {
+  const rows = Array.from({ length: 40 }, (_, i) => ({
+    date: day(i - 40),
+    event: i % 2 === 0,
+    people: i % 2 === 0 ? 80 : 120,
+  }));
+  expect(attendance(rows, { date: day(), event: false })).toMatchObject({
+    method: "event",
+    people: 120,
+  });
+  expect(attendance(rows, { date: day(), event: true })).toMatchObject({
+    method: "event",
+    people: 80,
+  });
+});
+test("Automatic calibration replays total grams, manual calibration holds attendance fixed", () => {
+  const rows = [10, 10, 10, 10, 10, 10, 10, 20].map((people, i) => ({
+    ...meals[0],
+    date: day(i - 8),
+    people,
+    event: false,
+    dishes: [
+      { ...meals[0].dishes[0], prepared: 100 * people, unserved: 0, plate: 0 },
+    ],
+  }));
+  const target = { date: day(), event: false, batch: 1 };
+  const { people, predicted } = attendance(rows, target);
+  expect(people).toBe(12);
+  expect(predicted.get(day(-1))).toBe(10);
+  const manual = forecast(rows, dish, { ...target, people }).result;
+  const automatic = forecast(rows, dish, {
+    ...target,
+    people,
+    predicted,
+  }).result;
+  expect(manual?.decision).toMatchObject({
+    prepare: 1200,
+    lower: 1200,
+    upper: 1200,
+  });
+  // The last lunch had 1,000 g more take than predicted at constant 100 g/diner.
+  expect(automatic?.decision).toMatchObject({
+    prepare: 2200,
+    lower: 200,
+    upper: 2200,
+    surplus: 800,
   });
 });

@@ -5,6 +5,8 @@ type Context = Pick<Meal, "date" | "people" | "event"> & {
   menu?: string[];
   ratio?: number;
   batch?: number;
+  // One prior-only headcount for each historical service. Omit in manual mode.
+  predicted?: ReadonlyMap<string, number>;
 };
 type Row = Context & { taken: number; prepared: number; short: boolean };
 const mean = (a: number[]) => sum(a) / a.length;
@@ -105,7 +107,7 @@ export function forecast(meals: Meal[], dish: string, target: Context) {
   }));
   const errors: number[] = [];
   // Predict first, then update candidate scores and signed calibration errors.
-  function step(i: number, next: Context, actual?: number) {
+  function step(i: number, next: Context, actual?: number, grams?: number) {
     const past = rows.slice(0, i),
       baseline = mean(past.map((r) => r.taken));
     let selected: Input | null = null,
@@ -133,10 +135,27 @@ export function forecast(meals: Meal[], dish: string, target: Context) {
         if (gain > 0) s.wins++;
       }
     }
-    if (actual !== undefined) errors.push(actual - estimate);
+    if (actual !== undefined) {
+      // In automatic mode the residual is a single whole-lunch error.
+      errors.push(
+        grams !== undefined
+          ? grams - Math.round(estimate * next.people)
+          : actual - estimate,
+      );
+    }
     return { selected, estimate: Math.round(estimate * next.people) };
   }
-  for (let i = 3; i < n; i++) step(i, rows[i], rows[i].taken);
+  for (let i = 3; i < n; i++) {
+    const row = rows[i];
+    if (!target.predicted) step(i, row, row.taken);
+    else {
+      const people = target.predicted.get(row.date);
+      if (people) {
+        const grams = Math.round(row.taken * row.people);
+        step(i, { ...row, people }, grams / people, grams);
+      }
+    }
+  }
   const { selected, estimate } = step(n, target);
   const bound = history
     .filter((r) => r.short && r.event === target.event)
@@ -156,6 +175,7 @@ export function forecast(meals: Meal[], dish: string, target: Context) {
       floorDate: bound?.date,
       capped: !!bound && bound.taken > cap,
       estimate,
+      errorCount: errors.length,
       selected,
       useModel: selected !== null,
       trials: Math.max(0, n - 5),
@@ -168,6 +188,7 @@ export function forecast(meals: Meal[], dish: string, target: Context) {
         floor,
         target.ratio,
         target.batch,
+        target.predicted ? "grams" : "perDiner",
       ),
     },
   };
