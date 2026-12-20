@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Download, RefreshCw } from "lucide-react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import type { Page, T } from "./ui";
@@ -19,14 +19,22 @@ const listen = (change: () => void) => {
   window.addEventListener("hashchange", change);
   return () => window.removeEventListener("hashchange", change);
 };
+// A reload closes any open sheet, so drop the history step it left behind.
+if (history.state?.sheet) history.back();
 // The address keeps the page, so the phone's back button stays in the app.
 export function usePage() {
   const page = useSyncExternalStore(listen, current);
   return [
     page,
     (next: Page) => {
-      if (next !== current()) location.hash = next;
-      window.scrollTo(0, 0);
+      const open = () => {
+        if (next !== current()) location.hash = next;
+        window.scrollTo(0, 0);
+      };
+      if (!history.state?.sheet) return open();
+      // Leave the sheet's history step first.
+      window.addEventListener("popstate", open, { once: true });
+      history.back();
     },
   ] as const;
 }
@@ -95,10 +103,19 @@ export function Install({ t }: { t: T }) {
 
 export function Update({ t }: { t: T }) {
   const [registration, register] = useState<ServiceWorkerRegistration>();
+  const agreed = useRef(false);
+  const [replaced, replace] = useState(false);
   const {
     needRefresh: [ready],
     updateServiceWorker,
-  } = useRegisterSW({ onRegisteredSW: (_, found) => register(found) });
+  } = useRegisterSW({
+    onRegisteredSW: (_, found) => register(found),
+    // Another tab may have updated while something is being typed here.
+    onNeedReload: () => {
+      if (agreed.current) location.reload();
+      else replace(true);
+    },
+  });
   // Installed apps stay open for days. Look again each time one returns.
   useEffect(() => {
     if (!registration) return;
@@ -118,7 +135,11 @@ export function Update({ t }: { t: T }) {
       )}
       <button
         className="secondary"
-        onClick={() => void updateServiceWorker(true)}
+        onClick={() => {
+          if (replaced) return location.reload();
+          agreed.current = true;
+          void updateServiceWorker(true);
+        }}
       >
         <RefreshCw />
         {t("更新", "Update")}
