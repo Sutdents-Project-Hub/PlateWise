@@ -1,13 +1,18 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { causes, day, key, ordered, type Pantry, type Waste } from "../core";
 import {
   addHouseholdWaste,
+  addStockWaste,
+  deleteWaste,
   estimatedNote,
+  noteKind,
+  noteStock,
   remainingGrams,
   setClearDay,
+  stockFor,
   weighedNote,
 } from "../home-core";
-import { local, weight, type View } from "../ui";
+import { local, Modal, weight, type View } from "../ui";
 import { causeLabels, commonFoods, foodInfo } from "./foods";
 
 export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
@@ -18,6 +23,8 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
   const [loggedDate, setLoggedDate] = useState("");
   const [weighed, setWeighed] = useState(false);
   const [notice, setNotice] = useState<"saved" | "error" | "input">();
+  // A general entry that matches stock waits here for the household's answer.
+  const [asked, setAsk] = useState<{ cause: Waste["cause"]; form: string }>();
   const labels = causeLabels(t);
   const today = day();
   const clearToday = data.clear.includes(today);
@@ -34,7 +41,14 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
   const portion = foodInfo(food);
   const previous = recent.find((row) => key(row.food) === key(food));
 
-  function log(cause: Waste["cause"]) {
+  const form = [food, grams, date].join("|");
+  const ask = asked?.form === form ? asked.cause : undefined;
+  const stock = from
+    ? []
+    : stockFor(data.pantry, foodInfo(food)?.food ?? food.trim(), date);
+  const stockGrams = stock.reduce((n, batch) => n + remainingGrams(batch), 0);
+
+  function log(cause: Waste["cause"], fromStock?: boolean) {
     const name = foodInfo(food)?.food ?? food.trim();
     const amount = Number(grams);
     if (
@@ -50,6 +64,17 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
       setNotice("input");
       return;
     }
+    // Eating out is never taken from the pantry, so only ask for the other causes.
+    if (
+      !from &&
+      fromStock === undefined &&
+      stock.length &&
+      cause !== "dining"
+    ) {
+      setNotice(undefined);
+      setAsk({ cause, form });
+      return;
+    }
     const row: Waste = {
       id: crypto.randomUUID(),
       food: name,
@@ -58,7 +83,9 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
       cause,
       note: weighed ? weighedNote : estimatedNote,
     };
-    const next = addHouseholdWaste(data, row, from?.id);
+    const next = fromStock
+      ? addStockWaste(data, row)
+      : addHouseholdWaste(data, row, from?.id);
     if (next && save(next)) {
       setLoggedDate(date);
       setDate(today);
@@ -232,6 +259,52 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
           />
         </label>
       </details>
+      {ask && (
+        <div
+          className="home-day-result"
+          role="group"
+          aria-labelledby="stock-ask"
+        >
+          <p id="stock-ask">
+            {t(
+              `家裡還有 ${weight(stockGrams)} 的${local(food.trim(), t)}。要從庫存扣掉嗎？`,
+              `You have ${weight(stockGrams)} of ${local(food.trim(), t)} in stock. Take it out of stock?`,
+            )}
+          </p>
+          {Number(grams) > stockGrams && (
+            <p className="soft">
+              {t(
+                `只會扣庫存的 ${weight(stockGrams)}，多出的部分照樣記為剩食。`,
+                `Only ${weight(stockGrams)} comes out of stock. The rest is still logged as waste.`,
+              )}
+            </p>
+          )}
+          <div className="home-actions">
+            <button
+              type="button"
+              className="primary"
+              autoFocus
+              onClick={() => log(ask, true)}
+            >
+              {t("扣庫存", "Take out of stock")}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => log(ask, false)}
+            >
+              {t("不扣庫存", "Keep stock as is")}
+            </button>
+            <button
+              type="button"
+              className="link"
+              onClick={() => setAsk(undefined)}
+            >
+              {t("取消", "Cancel")}
+            </button>
+          </div>
+        </div>
+      )}
       <fieldset className="home-cause">
         <legend>
           {from
@@ -322,12 +395,29 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
 export function WasteHistory({ t, data, save }: View) {
   const [limit, setLimit] = useState(10);
   const [failed, setFailed] = useState(false);
+  const [target, setTarget] = useState<Waste>();
   const labels = causeLabels(t);
+  const summary = useRef<HTMLElement>(null);
   if (!data.waste.length) return null;
+  const owner = target
+    ? data.pantry.find((item) => item.id === noteStock(target.note))
+    : undefined;
+  function remove(returnStock: boolean) {
+    if (!target) return;
+    const next = deleteWaste(data, target.id, returnStock);
+    const saved = next !== null && save(next);
+    setFailed(!saved);
+    if (saved) {
+      setTarget(undefined);
+      requestAnimationFrame(() => summary.current?.focus());
+    }
+  }
   return (
     <section className="card">
       <details>
-        <summary>{t("最近的剩食紀錄", "Recent waste entries")}</summary>
+        <summary ref={summary}>
+          {t("最近的剩食紀錄", "Recent waste entries")}
+        </summary>
         {ordered(data.waste)
           .slice(0, limit)
           .map((entry) => (
@@ -341,33 +431,17 @@ export function WasteHistory({ t, data, save }: View) {
               <div>
                 <p>
                   {weight(entry.grams)} ·{" "}
-                  {entry.note === weighedNote
+                  {noteKind(entry.note) === weighedNote
                     ? t("秤重", "Weighed")
-                    : entry.note === estimatedNote
+                    : noteKind(entry.note) === estimatedNote
                       ? t("估計", "Estimate")
                       : t("紀錄值", "Recorded")}
                 </p>
                 <button
                   className="link"
-                  onClick={(event) => {
-                    if (
-                      !window.confirm(
-                        t(
-                          `刪除 ${entry.date} 的 ${local(entry.food, t)} 剩食紀錄？庫存數量會維持原值。`,
-                          `Delete the ${local(entry.food, t)} waste entry from ${entry.date}? Stock quantities will stay as recorded.`,
-                        ),
-                      )
-                    )
-                      return;
-                    const summary = event.currentTarget
-                      .closest("details")
-                      ?.querySelector("summary");
-                    const saved = save({
-                      ...data,
-                      waste: data.waste.filter(({ id }) => id !== entry.id),
-                    });
-                    setFailed(!saved);
-                    if (saved) summary?.focus();
+                  onClick={() => {
+                    setFailed(false);
+                    setTarget(entry);
                   }}
                 >
                   {t("刪除剩食", "Delete waste entry")}
@@ -380,15 +454,68 @@ export function WasteHistory({ t, data, save }: View) {
             {t("顯示更早紀錄", "Show older entries")}
           </button>
         )}
-        {failed && (
-          <p className="error" role="alert">
-            {t(
-              "刪除失敗，請再試一次。",
-              "Could not delete the entry. Try again.",
-            )}
-          </p>
-        )}
       </details>
+      {target && (
+        <Modal
+          t={t}
+          title={t("刪除剩食紀錄？", "Delete waste entry?")}
+          close={() => setTarget(undefined)}
+        >
+          <div className="space-y-3">
+            <p>
+              {t(
+                `${target.date} 的 ${local(target.food, t)}，${weight(target.grams)}。`,
+                `${local(target.food, t)} on ${target.date}, ${weight(target.grams)}.`,
+              )}
+            </p>
+            <p>
+              {owner
+                ? t(
+                    `這筆是從庫存扣掉的。要把 ${weight(target.grams)} 放回庫存嗎？若不放回，庫存維持現狀，這些重量視為已用掉。`,
+                    `This was taken out of your stock. Put ${weight(target.grams)} back? If not, stock stays as it is and the weight counts as used.`,
+                  )
+                : noteStock(target.note)
+                  ? t(
+                      "對應的採買紀錄已刪除，庫存不會改變。",
+                      "Its purchase entry is gone, so stock won’t change.",
+                    )
+                  : t(
+                      "這筆沒有連到庫存，庫存不會改變。",
+                      "This entry isn’t linked to stock, so stock won’t change.",
+                    )}
+            </p>
+            <div className="home-actions">
+              <button
+                className="secondary"
+                onClick={() => setTarget(undefined)}
+              >
+                {t("取消", "Cancel")}
+              </button>
+              {owner && (
+                <button className="primary" onClick={() => remove(true)}>
+                  {t("刪除並放回庫存", "Delete and return to stock")}
+                </button>
+              )}
+              <button
+                className={owner ? "secondary" : "primary"}
+                onClick={() => remove(false)}
+              >
+                {owner
+                  ? t("只刪除紀錄", "Delete entry only")
+                  : t("確認刪除", "Confirm deletion")}
+              </button>
+            </div>
+            {failed && (
+              <p className="error" role="alert">
+                {t(
+                  "刪除失敗，請再試一次。",
+                  "Could not delete the entry. Try again.",
+                )}
+              </p>
+            )}
+          </div>
+        </Modal>
+      )}
     </section>
   );
 }

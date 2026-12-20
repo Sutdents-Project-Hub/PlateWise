@@ -1,6 +1,14 @@
 import { useRef, useState } from "react";
 import { day, type Pantry as Batch } from "../core";
-import { remainingGrams, removePantryGrams, useFirst } from "../home-core";
+import {
+  discardedGrams,
+  editPantry,
+  remainingGrams,
+  removePantryGrams,
+  restoreLimit,
+  restorePantry,
+  useFirst,
+} from "../home-core";
 import { local, Modal, weight, type View } from "../ui";
 import { foodInfo } from "./foods";
 import { WasteLog } from "./WasteLog";
@@ -141,14 +149,20 @@ export function Pantry(props: View) {
                   </p>
                 </div>
                 <div className="home-actions">
-                  <button
-                    className="secondary"
-                    onClick={(event) =>
-                      open({ type: "restore", item }, event.currentTarget)
-                    }
-                  >
-                    {t("移回庫存", "Return to pantry")}
-                  </button>
+                  {restoreLimit(item, data.waste) >= 1 ? (
+                    <button
+                      className="secondary"
+                      onClick={(event) =>
+                        open({ type: "restore", item }, event.currentTarget)
+                      }
+                    >
+                      {t("移回庫存", "Return to pantry")}
+                    </button>
+                  ) : (
+                    <span className="tag">
+                      {t("全部已丟掉", "All thrown away")}
+                    </span>
+                  )}
                   <button
                     className="link"
                     onClick={(event) =>
@@ -232,6 +246,28 @@ export function Pantry(props: View) {
                     t(
                       "請檢查食物、克數及日期。食用期限不能早於採買日。",
                       "Check the food, grams and dates. Use-by must be on or after the purchase date.",
+                    ),
+                  );
+                  return;
+                }
+                const isOpen = action.item && remainingGrams(action.item) > 0;
+                const kept =
+                  (isOpen ? (left ?? grams) : 0) +
+                  (action.item
+                    ? discardedGrams(data.waste, action.item.id)
+                    : 0);
+                if (
+                  action.item &&
+                  !editPantry(
+                    action.item,
+                    isOpen ? { grams, left: left ?? grams } : { grams },
+                    data.waste,
+                  )
+                ) {
+                  setNotice(
+                    t(
+                      `購買量不能少於剩餘加已丟掉的重量（${kept} 克）。`,
+                      `Purchased weight can’t be below what’s left plus what was thrown away (${kept} g).`,
                     ),
                   );
                   return;
@@ -345,17 +381,18 @@ export function Pantry(props: View) {
                 const updated =
                   action.type === "used"
                     ? removePantryGrams(batch, grams, today)
-                    : Number.isInteger(grams) &&
-                        grams >= 1 &&
-                        grams <= batch.grams
-                      ? { ...batch, left: grams, done: null }
-                      : null;
+                    : restorePantry(batch, grams, data.waste);
                 if (!updated) {
                   setNotice(
-                    t(
-                      "請填寫有效的整數克數。",
-                      "Enter a valid weight in whole grams.",
-                    ),
+                    action.type === "restore"
+                      ? t(
+                          `請填 1 至 ${restoreLimit(batch, data.waste)} 克的整數。丟掉的部分不能移回。`,
+                          `Enter 1 to ${restoreLimit(batch, data.waste)} whole grams. Anything thrown away can’t come back.`,
+                        )
+                      : t(
+                          "請填寫有效的整數克數。",
+                          "Enter a valid weight in whole grams.",
+                        ),
                   );
                   return;
                 }
@@ -373,8 +410,8 @@ export function Pantry(props: View) {
                       `${weight(remainingGrams(action.item))} of ${local(action.item.food, t)} still in stock.`,
                     )
                   : t(
-                      "填入實際移回庫存的重量。採買與剩食紀錄會保留。",
-                      "Enter the amount you’re returning to stock. Purchase and waste entries will be kept.",
+                      `填入實際移回庫存的重量，最多 ${restoreLimit(action.item, data.waste)} 克；已丟掉的不能移回。剩食紀錄會保留。`,
+                      `Enter the amount returning to stock, up to ${restoreLimit(action.item, data.waste)} g. What was thrown away can’t come back. Waste entries are kept.`,
                     )}
               </p>
               <label>
@@ -389,7 +426,7 @@ export function Pantry(props: View) {
                   max={
                     action.type === "used"
                       ? remainingGrams(action.item)
-                      : action.item.grams
+                      : restoreLimit(action.item, data.waste)
                   }
                   defaultValue={
                     action.type === "used"

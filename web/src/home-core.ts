@@ -63,6 +63,20 @@ export function removePantryGrams(
   return { ...batch, left, done: left === 0 ? today : null };
 }
 
+// A waste entry taken from a purchase batch carries the batch id in its note.
+const stockMark = " | stock:";
+export const stockNote = (note: string, id: string) => note + stockMark + id;
+export const noteKind = (note: string) => note.split(stockMark)[0];
+export function noteStock(note: string) {
+  const at = note.indexOf(stockMark);
+  return at < 0 ? null : note.slice(at + stockMark.length);
+}
+
+export const discardedGrams = (waste: Waste[], id: string) =>
+  sum(
+    waste.filter((row) => noteStock(row.note) === id).map((row) => row.grams),
+  );
+
 export function addHouseholdWaste(
   data: Space,
   row: Waste,
@@ -73,13 +87,124 @@ export function addHouseholdWaste(
     ? removePantryGrams(batch, row.grams, row.date)
     : null;
   if (batchId && !remaining) return null;
+  const linked = remaining
+    ? { ...row, note: stockNote(row.note, batchId!) }
+    : row;
   return {
     ...data,
-    waste: [row, ...data.waste],
+    waste: [linked, ...data.waste],
     clear: data.clear.filter((date) => date !== row.date),
     pantry: remaining
       ? data.pantry.map((item) => (item.id === batchId ? remaining : item))
       : data.pantry,
+  };
+}
+
+// Open batches of the same food that existed on the waste date, oldest use-by first.
+export const stockFor = (pantry: Pantry[], food: string, date: string) =>
+  useFirst(pantry).filter(
+    (batch) => key(batch.food) === key(food) && batch.bought <= date,
+  );
+
+// Takes the entry out of matching stock. Any amount beyond stock stays unlinked.
+export function addStockWaste(data: Space, row: Waste): Space {
+  let rest = row.grams;
+  let next = data;
+  const rows: Waste[] = [];
+  for (const batch of stockFor(data.pantry, row.food, row.date)) {
+    if (rest === 0) break;
+    const grams = Math.min(rest, remainingGrams(batch));
+    const part = {
+      ...row,
+      grams,
+      id: rows.length ? row.id + "-" + rows.length : row.id,
+    };
+    const added = addHouseholdWaste(next, part, batch.id);
+    if (!added) continue;
+    next = { ...added, waste: added.waste.slice(1) };
+    rows.push(added.waste[0]);
+    rest -= grams;
+  }
+  if (rest > 0)
+    rows.push({
+      ...row,
+      grams: rest,
+      id: rows.length ? row.id + "-" + rows.length : row.id,
+    });
+  return {
+    ...next,
+    waste: [...rows, ...data.waste],
+    clear: data.clear.filter((date) => date !== row.date),
+  };
+}
+
+// Returned grams cannot exceed what was bought less what was thrown away.
+export function restorePantry(
+  batch: Pantry,
+  grams: number,
+  waste: Waste[],
+): Pantry | null {
+  if (
+    remainingGrams(batch) > 0 ||
+    !Number.isInteger(grams) ||
+    grams < 1 ||
+    grams > batch.grams - discardedGrams(waste, batch.id)
+  )
+    return null;
+  return { ...batch, left: grams, done: null };
+}
+
+export const restoreLimit = (batch: Pantry, waste: Waste[]) =>
+  batch.grams - discardedGrams(waste, batch.id);
+
+// Removes a waste entry. Linked grams go back to stock only when asked.
+export function deleteWaste(
+  data: Space,
+  id: string,
+  returnStock: boolean,
+): Space | null {
+  const row = data.waste.find((item) => item.id === id);
+  if (!row) return null;
+  const waste = data.waste.filter((item) => item.id !== id);
+  const batch = data.pantry.find((item) => item.id === noteStock(row.note));
+  if (!returnStock || !batch) return { ...data, waste };
+  const left = Math.min(
+    remainingGrams(batch) + row.grams,
+    batch.grams - discardedGrams(waste, batch.id),
+  );
+  if (left < 1) return { ...data, waste };
+  return {
+    ...data,
+    waste,
+    pantry: data.pantry.map((item) =>
+      item.id === batch.id ? { ...item, left, done: null } : item,
+    ),
+  };
+}
+
+// Corrections may not leave less than the remaining plus discarded grams.
+export function editPantry(
+  batch: Pantry,
+  change: { grams?: number; left?: number },
+  waste: Waste[],
+): Pantry | null {
+  const grams = change.grams ?? batch.grams;
+  const open = remainingGrams(batch) > 0;
+  if (change.left !== undefined && !open) return null;
+  const left = change.left ?? (open ? remainingGrams(batch) : 0);
+  if (
+    !Number.isInteger(grams) ||
+    grams < 1 ||
+    !Number.isInteger(left) ||
+    (open && left < 1) ||
+    left + discardedGrams(waste, batch.id) > grams
+  )
+    return null;
+  if (!open) return { ...batch, grams };
+  return {
+    ...batch,
+    grams,
+    left: change.left === undefined ? batch.left : left,
   };
 }
 
