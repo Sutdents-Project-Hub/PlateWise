@@ -723,7 +723,7 @@ function Session({
                 )}
               </p>
             )}
-            <div>
+            <div className="flex flex-wrap gap-2">
               <button
                 className="secondary"
                 disabled={!valid || stale}
@@ -731,6 +731,25 @@ function Session({
               >
                 {t("歸零並開始", "Tare & start")}
               </button>
+              {armed && (
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    // Unrecorded weight keeps its warning instead.
+                    const clean = !pending.current;
+                    reset();
+                    if (clean)
+                      say(
+                        t(
+                          "已完成，可以拿走容器。",
+                          "Finished. You can take the container off.",
+                        ),
+                      );
+                  }}
+                >
+                  {t("完成秤重", "Finish weighing")}
+                </button>
+              )}
             </div>
             {source === "simulated" && (
               <div className="flex flex-wrap gap-2">
@@ -748,7 +767,10 @@ function Session({
             )}
             <p className="text-sm">
               {armed
-                ? t("自動記錄中", "Auto capture on")
+                ? t(
+                    "自動記錄中。拿走容器前先按「完成秤重」。",
+                    "Recording. Press Finish weighing before you take the container off.",
+                  )
                 : t(
                     "放上空容器，歸零後開始。",
                     "Tare an empty container to begin.",

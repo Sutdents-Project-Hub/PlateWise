@@ -42,6 +42,7 @@ import {
 } from "./rescue-core";
 import { freezeTrials, reviewDemo } from "./review/findings";
 import { homeDemo } from "./home-core";
+import { clearNotes } from "./station/notes";
 import "@fontsource-variable/manrope";
 import "./style.css";
 const parts = {
@@ -408,6 +409,7 @@ function App() {
                 const raw = JSON.stringify(space.parse(fresh));
                 if (!put("demo", raw))
                   return report(t("儲存失敗", "Save failed"));
+                clearNotes(true);
                 setStore(load("demo"));
                 restart(epoch + 1);
                 report("");
@@ -489,6 +491,8 @@ function App() {
                       space.parse(backup.data),
                     );
                     if (!save(restored.data)) throw Error();
+                    // Scale warnings here belong to the records just replaced.
+                    clearNotes(simulated);
                     open(false);
                     report(
                       restored.released
