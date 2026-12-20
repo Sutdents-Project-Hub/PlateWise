@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Download, RefreshCw } from "lucide-react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import type { Page, T } from "./ui";
@@ -21,6 +21,10 @@ const listen = (change: () => void) => {
 };
 // A reload closes any open sheet, so drop the history step it left behind.
 if (history.state?.sheet) history.back();
+// The forward button can return to that step. There is no sheet to show.
+window.addEventListener("popstate", () => {
+  if (history.state?.sheet && !document.querySelector(".modal")) history.back();
+});
 // The address keeps the page, so the phone's back button stays in the app.
 export function usePage() {
   const page = useSyncExternalStore(listen, current);
@@ -103,18 +107,14 @@ export function Install({ t }: { t: T }) {
 
 export function Update({ t }: { t: T }) {
   const [registration, register] = useState<ServiceWorkerRegistration>();
-  const agreed = useRef(false);
-  const [replaced, replace] = useState(false);
   const {
     needRefresh: [ready],
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW: (_, found) => register(found),
-    // Another tab may have updated while something is being typed here.
-    onNeedReload: () => {
-      if (agreed.current) location.reload();
-      else replace(true);
-    },
+    // Another tab may have updated while something is being typed here, so
+    // only the button below reloads a page.
+    onNeedReload: () => {},
   });
   // Installed apps stay open for days. Look again each time one returns.
   useEffect(() => {
@@ -136,8 +136,12 @@ export function Update({ t }: { t: T }) {
       <button
         className="secondary"
         onClick={() => {
-          if (replaced) return location.reload();
-          agreed.current = true;
+          const next = registration?.waiting;
+          // Another tab already switched versions.
+          if (!next) return location.reload();
+          next.addEventListener("statechange", () => {
+            if (next.state === "activated") location.reload();
+          });
           void updateServiceWorker(true);
         }}
       >
