@@ -16,6 +16,8 @@ import {
   discardedGrams,
   editPantry,
   restorePantry,
+  returnable,
+  unlinkedWaste,
   homeDemo,
   recentDining,
   remainingGrams,
@@ -622,5 +624,31 @@ describe("household stock conservation", () => {
         check("op " + op);
       }
     }
+  });
+});
+describe("stock and waste stay in step", () => {
+  const batch: Pantry = { ...buy("2026-01-26", 600, null), id: "b", left: 500 };
+  const row = (id: string, grams: number, link?: string): Waste => ({
+    ...waste("2026-01-28", "unused", grams),
+    id,
+    ...(link ? { batch: link } : {}),
+  });
+  it("says exactly how much a deleted entry puts back", () => {
+    const entry = row("w", 100, "b");
+    const data = { ...empty(), pantry: [batch], waste: [entry] };
+    expect(returnable(data, entry)).toBe(100);
+    expect(remainingGrams(deleteWaste(data, "w", true)!.pantry[0])).toBe(600);
+    // The purchase was corrected down to 550 g afterwards.
+    const less = { ...data, pantry: [{ ...batch, grams: 550 }] };
+    expect(returnable(less, entry)).toBe(50);
+    expect(remainingGrams(deleteWaste(less, "w", true)!.pantry[0])).toBe(550);
+    expect(returnable(data, row("x", 10))).toBe(0);
+  });
+  it("flags older waste that names no purchase", () => {
+    expect(unlinkedWaste(batch, [row("w", 100, "b")])).toBe(false);
+    expect(unlinkedWaste(batch, [row("w", 100)])).toBe(true);
+    expect(
+      unlinkedWaste(batch, [{ ...row("w", 100), date: "2026-01-01" }]),
+    ).toBe(false);
   });
 });

@@ -144,6 +144,28 @@ export function restorePantry(
 export const restoreLimit = (batch: Pantry, waste: Waste[]) =>
   batch.grams - discardedGrams(waste, batch.id);
 
+// Grams that can go back to the purchase when this entry is deleted.
+export function returnable(data: Space, row: Waste) {
+  const batch = data.pantry.find((item) => item.id === row.batch);
+  if (!batch) return 0;
+  const others = discardedGrams(data.waste, batch.id) - row.grams;
+  return Math.max(
+    0,
+    Math.min(row.grams, batch.grams - others - remainingGrams(batch)),
+  );
+}
+
+// Entries saved before purchases were linked. Nobody can tell which batch
+// they came from.
+export const unlinkedWaste = (batch: Pantry, waste: Waste[]) =>
+  waste.some(
+    (row) =>
+      !row.batch &&
+      row.cause !== "dining" &&
+      key(row.food) === key(batch.food) &&
+      row.date >= batch.bought,
+  );
+
 // Removes a waste entry. Linked grams go back to stock only when asked.
 export function deleteWaste(
   data: Space,
@@ -155,10 +177,7 @@ export function deleteWaste(
   const waste = data.waste.filter((item) => item.id !== id);
   const batch = data.pantry.find((item) => item.id === row.batch);
   if (!returnStock || !batch) return { ...data, waste };
-  const left = Math.min(
-    remainingGrams(batch) + row.grams,
-    batch.grams - discardedGrams(waste, batch.id),
-  );
+  const left = remainingGrams(batch) + returnable(data, row);
   if (left < 1) return { ...data, waste };
   return {
     ...data,

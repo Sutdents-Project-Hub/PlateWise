@@ -5,6 +5,7 @@ import {
   addStockWaste,
   deleteWaste,
   estimatedNote,
+  returnable,
   remainingGrams,
   setClearDay,
   stockFor,
@@ -37,14 +38,26 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
     ).values(),
   ].slice(0, 8);
   const portion = foodInfo(food);
-  const previous = recent.find((row) => key(row.food) === key(food));
+  const found = recent.find((row) => key(row.food) === key(food));
+  // One entry taken from several purchases is stored in parts.
+  const previous = found && {
+    ...found,
+    grams: data.waste.reduce(
+      (n, row) =>
+        row.id === found.id || row.id.startsWith(found.id + "-")
+          ? n + row.grams
+          : n,
+      0,
+    ),
+  };
 
   const form = [food, grams, date].join("|");
-  const ask = asked?.form === form ? asked.cause : undefined;
+  const pending = asked?.form === form ? asked.cause : undefined;
   const stock = from
     ? []
     : stockFor(data.pantry, foodInfo(food)?.food ?? food.trim(), date);
   const stockGrams = stock.reduce((n, batch) => n + remainingGrams(batch), 0);
+  const ask = stockGrams > 0 ? pending : undefined;
 
   function log(cause: Waste["cause"], fromStock?: boolean) {
     const name = foodInfo(food)?.food ?? food.trim();
@@ -85,6 +98,7 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
       ? addStockWaste(data, row)
       : addHouseholdWaste(data, row, from?.id);
     if (next && save(next)) {
+      setAsk(undefined);
       setLoggedDate(date);
       setDate(today);
       setClearError(false);
@@ -264,6 +278,7 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
           aria-labelledby="stock-ask"
         >
           <p id="stock-ask">
+            <b>{labels[ask]}</b> ·{" "}
             {t(
               `家裡還有 ${weight(stockGrams)} 的${local(food.trim(), t)}。要從庫存扣掉嗎？`,
               `You have ${weight(stockGrams)} of ${local(food.trim(), t)} in stock. Take it out of stock?`,
@@ -400,6 +415,7 @@ export function WasteHistory({ t, data, save }: View) {
   const owner = target
     ? data.pantry.find((item) => item.id === target.batch)
     : undefined;
+  const back = target ? returnable(data, target) : 0;
   function remove(returnStock: boolean) {
     if (!target) return;
     const next = deleteWaste(data, target.id, returnStock);
@@ -469,8 +485,8 @@ export function WasteHistory({ t, data, save }: View) {
             <p>
               {owner
                 ? t(
-                    `這筆是從庫存扣掉的。要把 ${weight(target.grams)} 放回庫存嗎？若不放回，庫存維持現狀，這些重量視為已用掉。`,
-                    `This was taken out of your stock. Put ${weight(target.grams)} back? If not, stock stays as it is and the weight counts as used.`,
+                    `這筆是從 ${owner.bought} 買的${local(owner.food, t)}扣掉的。要把 ${weight(back)} 放回庫存嗎？若不放回，庫存維持現狀，這些重量視為已用掉。`,
+                    `This came out of the ${local(owner.food, t)} bought on ${owner.bought}. Put ${weight(back)} back? If not, stock stays as it is and the weight counts as used.`,
                   )
                 : target.batch
                   ? t(

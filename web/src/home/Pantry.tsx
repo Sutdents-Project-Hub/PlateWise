@@ -7,6 +7,7 @@ import {
   removePantryGrams,
   restoreLimit,
   restorePantry,
+  unlinkedWaste,
   useFirst,
 } from "../home-core";
 import { local, Modal, weight, type View } from "../ui";
@@ -49,8 +50,8 @@ export function Pantry(props: View) {
       (button?.isConnected ? button : fallback.current)?.focus();
     });
   };
-  function write(pantry: Batch[]) {
-    if (save({ ...data, pantry })) {
+  function write(pantry: Batch[], waste = data.waste) {
+    if (save({ ...data, pantry, waste })) {
       close();
       return true;
     }
@@ -272,6 +273,18 @@ export function Pantry(props: View) {
                   );
                   return;
                 }
+                const linked = data.waste.filter(
+                  (entry) => action.item && entry.batch === action.item.id,
+                );
+                if (linked.some((entry) => entry.date < bought)) {
+                  setNotice(
+                    t(
+                      "採買日不能晚於這批食物的剩食紀錄。",
+                      "The purchase date can’t be after waste already logged from it.",
+                    ),
+                  );
+                  return;
+                }
                 const row = {
                   id: action.item?.id ?? crypto.randomUUID(),
                   food: foodInfo(name)?.food ?? name,
@@ -287,14 +300,20 @@ export function Pantry(props: View) {
                         item.id === row.id ? row : item,
                       )
                     : [row, ...data.pantry],
+                  // Waste from this purchase is the same food.
+                  data.waste.map((entry) =>
+                    linked.includes(entry)
+                      ? { ...entry, food: row.food }
+                      : entry,
+                  ),
                 );
               }}
             >
               {action.item && (
                 <p className="soft">
                   {t(
-                    "儲存會更正原始採買紀錄，並更新購物建議。已記下的剩食維持原值。",
-                    "Saving corrects the original purchase and updates shopping suggestions. Existing waste entries keep their values.",
+                    "儲存會更正原始採買紀錄，並更新購物建議。改名時，從這批扣掉的剩食也會一起改名，重量不變。",
+                    "Saving corrects the original purchase and updates shopping suggestions. Renaming it also renames waste taken from it. Weights stay the same.",
                   )}
                 </p>
               )}
@@ -409,10 +428,15 @@ export function Pantry(props: View) {
                       `${local(action.item.food, t)} 尚有 ${weight(remainingGrams(action.item))}。`,
                       `${weight(remainingGrams(action.item))} of ${local(action.item.food, t)} still in stock.`,
                     )
-                  : t(
-                      `填入實際移回庫存的重量，最多 ${restoreLimit(action.item, data.waste)} 克；已丟掉的不能移回。剩食紀錄會保留。`,
-                      `Enter the amount returning to stock, up to ${restoreLimit(action.item, data.waste)} g. What was thrown away can’t come back. Waste entries are kept.`,
-                    )}
+                  : unlinkedWaste(action.item, data.waste)
+                    ? t(
+                        `填入實際還在的重量，最多 ${restoreLimit(action.item, data.waste)} 克。有些同名的剩食沒有記下是哪一批，請自行扣除後再填。剩食紀錄會保留。`,
+                        `Enter what is really still there, up to ${restoreLimit(action.item, data.waste)} g. Some waste with this name isn’t linked to a purchase, so subtract it yourself if it came from here. Waste entries are kept.`,
+                      )
+                    : t(
+                        `填入實際移回庫存的重量，最多 ${restoreLimit(action.item, data.waste)} 克；已丟掉的不能移回。剩食紀錄會保留。`,
+                        `Enter the amount returning to stock, up to ${restoreLimit(action.item, data.waste)} g. What was thrown away can’t come back. Waste entries are kept.`,
+                      )}
               </p>
               <label>
                 {action.type === "used"
