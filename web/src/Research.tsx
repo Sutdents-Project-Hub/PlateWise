@@ -1,9 +1,15 @@
 import browser from "./research/browser.json";
 import { useState } from "react";
-import { num, type T } from "./ui";
+import { num, local, type T } from "./ui";
 import report from "./research/report.json";
 import dishes from "./research/dishes.json";
-import { pixels, features, predictShare, replay } from "./research/predict";
+import { PhotoAssist } from "./vision/PhotoAssist";
+import type { PickResult } from "./vision/predict";
+import clipBrowser from "./vision/browser.json";
+import external from "./vision/external.json";
+import scores from "./vision/scores.json";
+import recognition from "./vision/recognition.json";
+import { replay } from "./research/predict";
 
 const { fi, se, id, tw } = report;
 
@@ -42,101 +48,114 @@ function ErrorBars({
 }
 
 function PhotoTrial({ t }: { t: T }) {
-  const [before, setBefore] = useState<File>(),
-    [after, setAfter] = useState<File>();
-  const [grams, setGrams] = useState("");
-  const [share, setShare] = useState<number>();
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState(false);
+  const [confirmed, confirm] = useState<PickResult>();
+  const [restricted, restrict] = useState(false);
+  const pct = (n: number, total: number) => num((100 * n) / total) + "%";
   return (
-    <form
-      className="soft mt-4 grid gap-3"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!before || !after) return;
-        setBusy(true);
-        setError(false);
-        setShare(undefined);
-        try {
-          const a = await pixels(before),
-            b = await pixels(after);
-          const x = features(a, b);
-          if (x[44] === 0) throw Error();
-          setShare(predictShare(x));
-        } catch {
-          setError(true);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <h3>{t("試算單一食物剩食比例", "Try a single dish")}</h3>
-      <p>
-        {t(
-          "從同一角度拍餐前、餐後各一張。照片只在本機處理，不寫入午餐紀錄。",
-          "Use the same angle before and after eating. Images stay on this device. Nothing is saved to your log.",
-        )}
-      </p>
-      {[t("餐前照片", "Before eating"), t("餐後照片", "After eating")].map(
-        (s, i) => (
-          <label key={i} className="min-w-0">
-            {s}
-            <input
-              type="file"
-              accept="image/jpeg,image/webp,image/png"
-              required
-              disabled={busy}
-              onChange={(e) => {
-                (i === 0 ? setBefore : setAfter)(e.target.files?.[0]);
-                setShare(undefined);
-                setError(false);
-              }}
-            />
-          </label>
-        ),
-      )}
-      <label>
-        {t("餐前食物淨重（g，選填）", "Starting food weight (g, optional)")}
-        <input
-          type="number"
-          min="0.01"
-          step="any"
-          value={grams}
-          onChange={(e) => setGrams(e.target.value)}
-        />
-      </label>
-      <button
-        type="submit"
-        className="primary"
-        disabled={busy || !before || !after}
-      >
-        {busy
-          ? t("計算中", "Estimating…")
-          : t("估算剩食", "Estimate leftovers")}
-      </button>
-      {error && (
-        <p role="alert" className="error">
+    <div className="grid gap-3 mt-4 min-w-0">
+      <details>
+        <summary>
+          {t("五折誤差與失敗案例", "Fold ranges and large misses")}
+        </summary>
+        {Object.entries(scores).map(([name, m]) => (
+          <p key={name} className="mt-2">
+            <b>
+              {name === "trees"
+                ? "Extra Trees"
+                : name === "clip"
+                  ? "CLIP"
+                  : "DINOv2"}
+            </b>{" "}
+            · {num(Math.min(...m.folds), 2)}–{num(Math.max(...m.folds), 2)}{" "}
+            {t("個百分點", "pp")} · {m.misses}/{m.n} ({pct(m.misses, m.n)}){" "}
+            {t("超過 30 個百分點", "over 30 pp")}
+          </p>
+        ))}
+        <p className="mt-2">
           {t(
-            "請選兩張不同照片，每張不超過 12 MB。",
-            "Choose two different JPEG, PNG or WebP images up to 12 MB each.",
+            "以上為 Python 結果。DINOv2 的誤差較低，瀏覽器採用 CLIP 以共用菜名辨識模型。",
+            "Python results. DINOv2 had lower error. The browser uses CLIP so one download also supports dish suggestions.",
           )}
         </p>
+      </details>
+      <details>
+        <summary>
+          {t("菜名辨識有多準？", "How often did dish suggestions match?")}
+        </summary>
+        <p className="mt-2">
+          {t(
+            "五選一菜單為模擬，兩組照片都不是台灣校餐。下列為未拒答前的第一名／前三名命中率。",
+            "Five-item menus were simulated. Neither set shows Taiwanese school lunches. Rates show top 1 / top 3 before abstention.",
+          )}
+        </p>
+        {[external, recognition].map((set) => (
+          <div key={set.menu.n} className="mt-3">
+            <b>
+              {set === external
+                ? t(
+                    "Open Images · 103 張，11 類",
+                    "Open Images · 103 photos, 11 categories",
+                  )
+                : t(
+                    "印尼 · 370 張，9 大類",
+                    "Indonesia · 370 photos, 9 broad categories",
+                  )}
+            </b>
+            {Object.values(set).map((r) => (
+              <div key={r.classes} className="mt-2">
+                <p>
+                  {r.classes === 5
+                    ? t("五選一", "Menu of five")
+                    : t("32 種食物", "All 32 foods")}{" "}
+                  · {pct(r.top1, r.n)} / {pct(r.top3, r.n)}
+                </p>
+                <p>
+                  {t(
+                    `提出 ${r.accepted} 次建議，答對 ${r.correct} 次。`,
+                    `${r.correct} of ${r.accepted} suggestions matched.`,
+                  )}
+                  {r.unmapped > 0 &&
+                    t(
+                      `另有 ${r.unmapped} 張無對應，仍對 ${r.unmappedAccepted} 張提出建議。`,
+                      ` Also suggested a dish for ${r.unmappedAccepted} of ${r.unmapped} unmapped photos.`,
+                    )}
+                </p>
+              </div>
+            ))}
+          </div>
+        ))}
+        <a href="https://storage.googleapis.com/openimages/web/download_v7.html">
+          Open Images V7 · CC BY
+        </a>
+      </details>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={restricted}
+          onChange={(e) => {
+            restrict(e.target.checked);
+            confirm(undefined);
+          }}
+        />
+        {t("限示範菜單（切換會清除照片）", "Demo menu only (clears photos)")}
+      </label>
+      <PhotoAssist
+        t={t}
+        menu={
+          restricted
+            ? ["Rice", "Stir-fried cabbage", "Teriyaki chicken", "Tomato & egg"]
+            : []
+        }
+        onPick={confirm}
+      />
+      {confirmed && (
+        <p role="status">
+          {t("上次確認，未存入紀錄", "Last confirmation, unsaved")} ·{" "}
+          {confirmed.dish ? local(confirmed.dish, t) : t("不確定", "Not sure")}{" "}
+          · {num((confirmed.share ?? 0) * 100)}%
+        </p>
       )}
-      {share !== undefined && (
-        <output className="font-bold">
-          {t("預估剩下", "Estimated remaining")} {num(share * 100)}%{" "}
-          {+grams > 0 && Number.isFinite(+grams)
-            ? " · " + num(share * +grams) + " g"
-            : ""}
-        </output>
-      )}
-      <small>
-        {t(
-          "不同瀏覽器縮圖可能影響結果。",
-          "Other browsers may resize photos differently.",
-        )}
-      </small>
-    </form>
+    </div>
   );
 }
 
@@ -280,19 +299,21 @@ export default function Research({ t }: { t: T }) {
               [t("訓練中位數", "Training median"), id.primary.baseline],
               ["Extra Trees · Python", id.primary.model],
               ["Extra Trees · Chromium", browser.shareMAE],
+              ["DINOv2 · Python", scores.dino.mae],
+              ["CLIP · Python", scores.clip.mae],
+              ["CLIP · Chromium", clipBrowser.shareMAE],
             ]}
           />
-          <p>
+          <p className="font-semibold">
             {t(
-              `已知起始重量時，Chromium 平均誤差為 ${num(browser.gramsMAE, 2)} g，Python 為`,
-              `With starting weights, error averaged ${num(browser.gramsMAE, 2)} g in Chromium. Python averaged`,
-            )}{" "}
-            {num(id.grams.model, 2)} g.
+              `Chromium 有 ${browser.errorsOver30pp} 組顏色估算、${clipBrowser.errorsOver30pp} 組 CLIP 估算誤差超過 30 個百分點（各 ${browser.pairs} 組）。`,
+              `In Chromium, ${browser.errorsOver30pp} colour and ${clipBrowser.errorsOver30pp} CLIP estimates missed by over 30 points out of ${browser.pairs} pairs each.`,
+            )}
           </p>
-          <p className="mt-2 font-semibold">
+          <p className="mt-2">
             {t(
-              `Chromium 有 ${browser.errorsOver30pp} / ${browser.pairs} 組誤差超過 30 個百分點，請勿以此取代秤重。`,
-              `In Chromium, ${browser.errorsOver30pp} of ${browser.pairs} estimates missed by more than 30 percentage points. Use a scale for records.`,
+              `CLIP 以 80% 涵蓋率校準，實際涵蓋 ${clipBrowser.covered}/${clipBrowser.pairs} 組。提供餐前淨重時，平均誤差為 ${num(clipBrowser.gramsMAE, 2)} g。紀錄請用秤重值。`,
+              `CLIP ranges targeted 80% coverage and included ${clipBrowser.covered}/${clipBrowser.pairs} measured shares. With starting weights, error averaged ${num(clipBrowser.gramsMAE, 2)} g. Use a scale for records.`,
             )}
           </p>
           <PhotoTrial t={t} />
