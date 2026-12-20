@@ -250,9 +250,11 @@ const critical = [
   2.086, 2.0797, 2.0739, 2.0687, 2.0639, 2.0596, 2.0556, 2.0519, 2.0485, 2.0453,
   2.0423,
 ];
-const mean = (xs: number[]) => sum(xs) / xs.length;
+// Keep micrograms. Finer digits are rounding dust and must not decide a trial.
+const tidy = (x: number) => Math.round(x * 1e6) / 1e6;
+const mean = (xs: number[]) => tidy(sum(xs) / xs.length);
 function perLunch(m: Meal) {
-  return sum(m.dishes.map((d) => d.plate + d.unserved)) / m.people;
+  return tidy(sum(m.dishes.map((d) => d.plate + d.unserved)) / m.people);
 }
 
 // Independent lunches, standardized to the observed trial menu/event mix.
@@ -284,8 +286,9 @@ export function interval(before: Meal[], after: Meal[]) {
   const margin =
     Math.sqrt(variance) *
     (df >= 60 ? 2.0003 : df >= 40 ? 2.0211 : critical[Math.min(df, 30)]);
+  baseline = tidy(baseline);
   const current = mean(after.map(perLunch));
-  const difference = current - baseline;
+  const difference = tidy(current - baseline);
   return {
     baseline,
     current,
@@ -379,7 +382,7 @@ export function assess(meals: Meal[], plan: Trial) {
     b = totals(after);
   const reached =
     estimate && estimate.baseline > 0
-      ? estimate.current * 100 <= estimate.baseline * (100 - plan.target)
+      ? estimate.current * 100 <= estimate.baseline * (100 - plan.target) + 1e-3
       : null;
   const verdict: "insufficient" | "shortage" | "higher" | "lower" | "unclear" =
     !estimate

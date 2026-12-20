@@ -494,3 +494,35 @@ test("explain false alarms when neighboring lunches are correlated", () => {
   expect(html).toContain("false alarms");
   expect(html).toContain("80%");
 });
+test("rounding dust neither proves nor hides a change", () => {
+  const set = (after: number) => {
+    const all = rows.map((m, i) => ({
+      ...m,
+      id: "dust" + i,
+      people: i % 2 ? 70 : 110,
+      short: false,
+      action: i < 10 ? plan.action : "",
+      date: day(-i),
+    }));
+    return all.map((m, i) => ({
+      ...m,
+      dishes: [
+        {
+          ...m.dishes[0],
+          prepared: 100000,
+          plate: 0,
+          unserved: (i < 10 ? after : 1011) * (m.people / 10),
+        },
+      ],
+    }));
+  };
+  const dusty = { ...plan, start: day(-9), created: day(-10), target: 10 };
+  const same = assess(set(1011), dusty).result!;
+  expect(same.estimate?.difference).toBe(0);
+  expect(same.verdict).toBe("unclear");
+  expect(same.reached).toBe(false);
+  const cut = assess(set(909.9), dusty).result!;
+  expect(cut.reached).toBe(true);
+  expect(assess(set(910.9), dusty).result?.reached).toBe(false);
+  expect(detection([set(1011).slice(10)], 10)).toBeNull();
+});
