@@ -46,3 +46,13 @@
     align-items: baseline;
   }
 }
+.card.reviewTrial {
+  padding-block: 16px;
+}
+.reviewTrial summary,
+.reviewHero + .card summary {
+  min-height: 28px;
+  font-size: 14px;
+  color: var(--forest);
+  font-weight: 650;
+}

@@ -30,7 +30,7 @@ import { Station } from "./Station";
 import { Plan } from "./Plan";
 import { Rescue } from "./Rescue";
 import { rescueDemo, validListingTotals } from "./rescue-core";
-import { reviewDemo } from "./review/findings";
+import { freezeTrials, reviewDemo } from "./review/findings";
 import { Home } from "./Home";
 import { homeDemo } from "./home-core";
 import "@fontsource-variable/manrope";
@@ -125,7 +125,7 @@ function App() {
       );
       return false;
     }
-    const clean = space.safeParse(next);
+    const clean = space.safeParse(freezeTrials(next));
     if (!clean.success) return false;
     // Lunch edits and restored backups must still cover food already listed.
     if (!validListingTotals(clean.data)) return false;

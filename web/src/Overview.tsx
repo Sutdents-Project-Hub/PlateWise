@@ -14,7 +14,16 @@ import {
   ChevronRight,
   Utensils,
 } from "lucide-react";
-import { feedback, rank, reasons, sum, totals, type Meal } from "./core";
+import {
+  day,
+  weighed,
+  feedback,
+  rank,
+  reasons,
+  sum,
+  totals,
+  type Meal,
+} from "./core";
 import {
   Empty,
   local,
@@ -109,13 +118,22 @@ export function Overview({
   go,
 }: { go: (page: Page) => void } & View) {
   const [n, setN] = useState(7);
-  const list = data.meals.slice(0, n),
-    last = data.meals.slice(n, n * 2);
+  const measured = weighed(data.meals);
+  const list = measured.slice(0, n),
+    last = measured.slice(n, n * 2);
+  const pending = data.meals.length - measured.length;
+  const waiting =
+    pending > 0 ? (
+      <button className="link" onClick={() => go("log")}>
+        {t("待秤重", "Awaiting weighing")} · {pending}
+      </button>
+    ) : null;
+  const cutoff = day(-(new Date().getDay() || 7));
   const props = { t, data, add, save, simulated };
   if (!list.length)
     return (
       <>
-        <Empty add={add} t={t} />
+        {waiting ?? <Empty add={add} t={t} />}
         <Trial {...props} />
       </>
     );
@@ -128,12 +146,13 @@ export function Overview({
     count = sum(Object.values(v));
   return (
     <>
-      <div className="row range">
+      <div className="row range flex-wrap">
         <span className="inline-flex items-center gap-2">
           <CalendarDays />
           {list.at(-1)?.date.replaceAll("-", "/")} –{" "}
           {list[0].date.slice(5).replace("-", "/")}
         </span>
+        {waiting}
         <select
           aria-label={t("分析餐次", "Range")}
           value={n}
@@ -201,9 +220,10 @@ export function Overview({
           </div>
         </section>
         <Proposal
-          key={n + ":" + data.trials.length}
+          key={data.trials.length}
+          cutoff={cutoff}
           {...props}
-          items={findings(data.meals, n)}
+          items={findings(measured.filter((m) => m.date <= cutoff))}
         />
       </div>
       <Trial key={data.trials.length} {...props} />

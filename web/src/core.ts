@@ -158,12 +158,19 @@ const trial = z
     cause: z.enum(["portion", "taste", "time", "appetite", "supply", "other"]),
     start: z.iso.date(),
     lunches: z.int().min(3).max(60),
+    included: z.array(text).max(60).optional(),
     target: z.int().min(1).max(90),
     created: date,
     closed: date.nullable(),
     note: z.string().trim().max(200),
   })
-  .refine((x) => x.created <= x.start);
+  .refine((x) => x.created <= x.start)
+  .refine(
+    (x) =>
+      !x.included ||
+      (x.included.length <= x.lunches &&
+        new Set(x.included).size === x.included.length),
+  );
 export type Reading = z.infer<typeof reading>;
 export type Trial = z.infer<typeof trial>;
 export type Storage = (typeof storages)[number];
@@ -339,33 +346,49 @@ export const freshDish = (): Dish => ({
 });
 export function demo(): Space {
   const meals: Meal[] = [];
-  for (let i = 0; i < 24; i++) {
-    const date = day(-i),
-      people = 90 + ((i * 13) % 29),
-      event = i % 5 === 2;
+  let offset = 0;
+  for (let i = 0; i < 40; i++) {
+    while (i && [0, 6].includes(new Date(day(-offset)).getUTCDay())) offset++;
+    const date = day(-offset++);
+    const event = i % 5 === 2 || i % 5 === 3;
+    const people =
+      108 +
+      Math.round(6 * Math.sin(i * 2.1) + 4 * Math.cos(i * 0.8)) -
+      (event ? 9 : 0);
+    const trial = i >= 14 && i < 24;
     const dishes = [
       "Rice",
       "Stir-fried cabbage",
-      "Teriyaki chicken",
+      i % 2 ? "Braised tofu" : "Teriyaki chicken",
       "Tomato & egg",
     ].map((name, j) => {
-      const prepared = people * [190, 105, 140, 85][j];
+      const serving = [180, 95, i % 2 ? 115 : 130, 80][j];
+      const prepared =
+        Math.round(
+          ((people + (event ? 5 : 1) + 3 * Math.cos(i * 1.7 + j)) * serving) /
+            100,
+        ) * 100;
       const unserved = Math.round(
-        prepared * (0.035 + ((i * 13 + j * 7) % 17) / 300 + (event ? 0.09 : 0)),
+        prepared *
+          (0.052 +
+            0.012 * Math.sin(i * 1.7 + j) +
+            0.011 * Math.cos(i * 0.67) +
+            (event ? 0.045 : 0)),
       );
       const plate = Math.round(
         prepared *
-          ([0.1, 0.145, 0.04, 0.066][j] +
-            Math.sin(i + j) * 0.024 +
-            (i >= 7 ? 0.036 : 0)),
+          ([0.115, 0.14, 0.054, 0.081][j] +
+            0.018 * Math.sin(i * 0.9 + j) +
+            0.012 * Math.cos(2.3 * i) -
+            (trial ? 0.022 : 0)),
       );
       return {
         name,
         prepared,
         unserved,
         plate,
-        price: [40, 65, 160, 110][j],
-        carbon: [2.3, 0.5, 5, 3][j],
+        price: [40, 65, i % 2 ? 85 : 160, 110][j],
+        carbon: [2.3, 0.5, i % 2 ? 2 : 5, 3][j],
       };
     });
     meals.push({
@@ -374,9 +397,13 @@ export function demo(): Space {
       people,
       event,
       short: false,
-      action: i < 7 ? "Portion options" : "",
+      action: trial ? "Portion options" : "",
       pending: false,
-      weather: { high: 21 + ((i * 7) % 12), rain: i % 4 ? 0 : 6 + (i % 5) },
+      weather: {
+        high: Math.round(24 + 4 * Math.sin(i * 0.45) + Math.cos(i * 1.4)),
+        rain:
+          Math.sin(i * 1.8) > 0.44 ? Math.round(11 + 8 * Math.cos(i * 0.7)) : 0,
+      },
       votes: {
         portion: 8 + (i % 6),
         taste: 4,
