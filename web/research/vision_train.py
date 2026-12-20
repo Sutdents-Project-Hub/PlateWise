@@ -31,17 +31,48 @@ def fit(x, y, groups):
             assert set(groups[tr]).isdisjoint(groups[te])
             inner[te] = Ridge(alpha).fit(z[tr], y[tr]).predict(z[te])
         for slope in [1.0, 1.25, 1.5]:
-            error = abs(y - np.clip(0.5 + slope * (inner - 0.5), 0, 1))
-            options.append((error.mean(), scale, alpha, slope, error))
-    _, scale, alpha, slope, error = min(options, key=lambda r: r[0])
+            residual = y - np.clip(0.5 + slope * (inner - 0.5), 0, 1)
+            options.append((abs(residual).mean(), scale, alpha, slope, residual))
+    _, scale, alpha, slope, residual = min(options, key=lambda r: r[0])
     reg = Ridge(alpha).fit(x * scale, y)
-    return dict(
-        weights=(reg.coef_ * scale * slope).round(10).tolist(),
-        bias=float(0.5 + slope * (reg.intercept_ - 0.5)),
-        radius=float(np.quantile(error, 0.8, method="higher")),
-        alpha=alpha,
-        slope=slope,
+    return (
+        dict(
+            weights=(reg.coef_ * scale * slope).round(10).tolist(),
+            bias=float(0.5 + slope * (reg.intercept_ - 0.5)),
+            radius=float(np.quantile(abs(residual), 0.8, method="higher")),
+            alpha=alpha,
+            slope=slope,
+        ),
+        residual,
     )
+
+
+def segments(y, pred, radius):
+    # True mass ratios are only used here, after outer-fold prediction.
+    result = {}
+    for name, mask in (
+        ("low", y <= 0.1),
+        ("middle", (y > 0.1) & (y < 0.9)),
+        ("high", y >= 0.9),
+    ):
+        signed = pred[mask] - y[mask]
+        result[name] = dict(
+            n=int(mask.sum()),
+            mae=float(abs(signed).mean() * 100),
+            bias=float(signed.mean() * 100),
+            misses=int((abs(signed) > 0.30).sum()),
+            covered=int((abs(signed) <= radius[mask]).sum()),
+        )
+    return result
+
+
+def calibrate(train, residual, pred):
+    # Fixed predicted deciles. Learn one median correction per bin from the
+    # selected head's inner held-out predictions, never from outer outcomes.
+    edges = np.arange(1, 10) / 10
+    bins = np.digitize(train - residual, edges)
+    offsets = [np.median(residual[bins == k]) if np.any(bins == k) else 0 for k in range(10)]
+    return np.clip(pred + np.array(offsets)[np.digitize(pred, edges)], 0, 1)
 
 
 def metrics(y, pred, radius, tests):
@@ -72,14 +103,17 @@ def run(rows):
         x = old if name == "trees" else design(np.load(RAW / f"{name}.npy"))
         pred = np.empty_like(y)
         radius = np.zeros_like(y)
+        adjusted = np.empty_like(y)
         held = []
         for tr, te in folds:
             assert set(groups[tr]).isdisjoint(groups[te])
             if name == "trees":
                 pred[te] = forest(x[tr], y[tr]).predict(x[te])
                 continue
-            head = fit(x[tr], y[tr], groups[tr])
+            head, residual = fit(x[tr], y[tr], groups[tr])
             pred[te] = np.clip(x[te] @ head["weights"] + head["bias"], 0, 1)
+            if name == "clip":
+                adjusted[te] = calibrate(y[tr], residual, pred[te])
             radius[te] = head["radius"]
             held.append(dict(head=head, indices=te.tolist(), python=pred[te].tolist()))
         result = metrics(y, pred, radius, tests)
@@ -87,7 +121,13 @@ def run(rows):
             del result["covered"], result["meanWidth"]
         if name == "clip":
             (RAW / "held.json").write_text(json.dumps(held))
-            full = fit(x, y, groups)
+            result["segments"] = segments(y, pred, radius)
+            result["decileTrial"] = dict(
+                mae=float(abs(y - adjusted).mean() * 100),
+                misses=int((abs(y - adjusted) > 0.3).sum()),
+                segments=segments(y, adjusted, radius),
+            )
+            full, _ = fit(x, y, groups)
             (VISION / "head.json").write_text(json.dumps(full, separators=(",", ":")) + "\n")
         print(name, result, flush=True)
         report[name] = result
