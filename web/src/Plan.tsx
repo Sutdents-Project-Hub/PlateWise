@@ -301,8 +301,8 @@ export function Plan({ t, data, add, save, simulated }: View) {
                             <b>
                               {!r.enough
                                 ? t(
-                                    `同類紀錄 ${r.alike}／20 餐`,
-                                    `${r.alike} of 20 similar lunches`,
+                                    `同類午餐滿 20 餐才顯示（目前 ${r.alike} 餐）`,
+                                    `Shown after 20 similar lunches (${r.alike} so far)`,
                                   )
                                 : q.raised
                                   ? t(
