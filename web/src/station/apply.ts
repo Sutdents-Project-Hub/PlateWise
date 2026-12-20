@@ -62,3 +62,22 @@ export function replaceWeight(
   };
   return validListingTotals(next) ? next : "rescue";
 }
+
+export type Receipt = {
+  before: number;
+  after: number;
+  pending: boolean;
+  ids: string;
+};
+// Keep the first value through repeated applies, so undo returns to it.
+export function confirmed(
+  last: Receipt | undefined,
+  before: number,
+  after: number,
+  pending: boolean,
+  ids: string,
+): Receipt {
+  return last?.after === before
+    ? { ...last, after, ids }
+    : { before, after, pending, ids };
+}
