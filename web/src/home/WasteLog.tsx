@@ -5,6 +5,7 @@ import {
   addStockWaste,
   deleteWaste,
   estimatedNote,
+  lastPortion,
   returnable,
   remainingGrams,
   setClearDay,
@@ -38,18 +39,7 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
     ).values(),
   ].slice(0, 8);
   const portion = foodInfo(food);
-  const found = recent.find((row) => key(row.food) === key(food));
-  // One entry taken from several purchases is stored in parts.
-  const previous = found && {
-    ...found,
-    grams: data.waste.reduce(
-      (n, row) =>
-        row.id === found.id || row.id.startsWith(found.id + "-")
-          ? n + row.grams
-          : n,
-      0,
-    ),
-  };
+  const previous = lastPortion(data.waste, food);
 
   const form = [food, grams, date].join("|");
   const pending = asked?.form === form ? asked.cause : undefined;
@@ -155,8 +145,7 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
                 onClick={() => {
                   setFood(local(name, t));
                   const preset =
-                    foodInfo(name)?.grams ??
-                    recent.find((row) => key(row.food) === key(name))?.grams;
+                    foodInfo(name)?.grams ?? lastPortion(data.waste, name);
                   setGrams(preset ? String(preset) : "");
                   setWeighed(false);
                   setNotice(undefined);
@@ -215,14 +204,14 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
               type="button"
               className="secondary"
               onClick={() => {
-                setGrams(String(previous.grams));
+                setGrams(String(previous));
                 setWeighed(false);
                 setNotice(undefined);
               }}
             >
               {t(
-                `沿用上次份量（約 ${previous.grams} 克）`,
-                `Use last portion (est. ${previous.grams} g)`,
+                `沿用上次份量（約 ${previous} 克）`,
+                `Use last portion (est. ${previous} g)`,
               )}
             </button>
           )}

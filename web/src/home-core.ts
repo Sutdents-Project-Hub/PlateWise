@@ -2,6 +2,7 @@ import {
   day,
   key,
   reminders,
+  ordered,
   sum,
   type Pantry,
   type Space,
@@ -92,6 +93,21 @@ export const stockFor = (pantry: Pantry[], food: string, date: string) =>
   useFirst(pantry).filter(
     (batch) => key(batch.food) === key(food) && batch.bought <= date,
   );
+
+// An entry taken from several purchases is stored in parts: the first keeps the
+// entry's UUID and the others add "-1", "-2". Any part may be renamed or deleted.
+const entryOf = (id: string) =>
+  /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})-\d+$/i.exec(id)?.[1] ?? id;
+
+// Grams in the latest entry for a food, with its parts added up.
+export function lastPortion(waste: Waste[], food: string) {
+  const same = ordered(waste).filter((row) => key(row.food) === key(food));
+  if (!same.length) return undefined;
+  const entry = entryOf(same[0].id);
+  return sum(
+    same.filter((row) => entryOf(row.id) === entry).map((row) => row.grams),
+  );
+}
 
 // Takes the entry out of matching stock. Any amount beyond stock stays unlinked.
 export function addStockWaste(data: Space, row: Waste): Space {

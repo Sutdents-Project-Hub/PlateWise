@@ -16,6 +16,7 @@ import {
   discardedGrams,
   editPantry,
   restorePantry,
+  lastPortion,
   returnable,
   unlinkedWaste,
   homeDemo,
@@ -643,6 +644,34 @@ describe("stock and waste stay in step", () => {
     expect(returnable(less, entry)).toBe(50);
     expect(remainingGrams(deleteWaste(less, "w", true)!.pantry[0])).toBe(550);
     expect(returnable(data, row("x", 10))).toBe(0);
+  });
+  it("adds up one entry split over purchases, even after edits", () => {
+    const food = "Oolong";
+    const stock = [100, 200, 300].map((grams, i) => ({
+      ...buy("2026-01-2" + i, grams, null),
+      id: "p" + i,
+      food,
+    }));
+    const entry = {
+      ...row("9b2f0c1e-7a44-4d0b-8a51-123456789012", 550),
+      food,
+    };
+    const after = addStockWaste({ ...empty(), pantry: stock }, entry);
+    expect(after.waste).toHaveLength(3);
+    expect(lastPortion(after.waste, "oolong")).toBe(550);
+    const [first, ...rest] = after.waste;
+    expect(lastPortion(rest, food)).toBe(550 - first.grams);
+    const renamed = [{ ...first, food: "Matcha" }, ...rest];
+    expect(lastPortion(renamed, "Matcha")).toBe(first.grams);
+    expect(lastPortion(renamed, food)).toBe(550 - first.grams);
+    // Another entry that day, or a UUID ending in digits, stays separate.
+    const other = {
+      ...entry,
+      id: "1c2f0c1e-7a44-4d0b-8a51-999999999999",
+      grams: 40,
+    };
+    expect(lastPortion([other, ...after.waste], food)).toBe(40);
+    expect(lastPortion([], food)).toBeUndefined();
   });
   it("flags older waste that names no purchase", () => {
     expect(unlinkedWaste(batch, [row("w", 100, "b")])).toBe(false);
