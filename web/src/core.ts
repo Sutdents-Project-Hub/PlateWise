@@ -86,6 +86,8 @@ const partner = z.object({
   open: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   close: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   avoid: z.array(text).max(20),
+  // Staff confirmed the avoid list with the partner, including an empty one.
+  declared: z.boolean().optional(),
 });
 const surplus = z
   .object({
@@ -159,12 +161,15 @@ const trial = z
     start: z.iso.date(),
     lunches: z.int().min(3).max(60),
     included: z.array(text).max(60).optional(),
+    // Comparison lunches fixed at registration.
+    controls: z.array(text).max(60).optional(),
     target: z.int().min(1).max(90),
     created: date,
     closed: date.nullable(),
     note: z.string().trim().max(200),
   })
   .refine((x) => x.created <= x.start)
+  .refine((x) => new Set(x.controls).size === (x.controls?.length ?? 0))
   .refine(
     (x) =>
       !x.included ||
@@ -450,6 +455,7 @@ export function csv(data: Space, mode: string) {
       "diners",
       "event",
       "shortage",
+      "weighing_pending",
       "intervention",
       "high_c",
       "rain_mm",
@@ -470,13 +476,14 @@ export function csv(data: Space, mode: string) {
         i ? null : m.people,
         +m.event,
         +m.short,
+        +m.pending,
         m.action,
         m.weather?.high ?? null,
         m.weather?.rain ?? null,
         d.name,
         d.prepared,
-        d.unserved,
-        d.plate,
+        m.pending ? null : d.unserved,
+        m.pending ? null : d.plate,
         d.price,
         d.carbon,
         ...reasons.map((r) => (i ? null : m.votes[r])),

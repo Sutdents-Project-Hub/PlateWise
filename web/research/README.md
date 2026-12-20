@@ -2,6 +2,8 @@
 
 The parent app at commit `36f4250` predicts food **served per dish** using a local lunch log. None of these data sources measures that target. These are independent tasks. Do not join schools by date across countries, overwrite the demo or infer a reduction caused by the app.
 
+Two later studies build on these sources. [SUPPLY.md](SUPPLY.md) turns attendance into preparation decisions. [VISION.md](VISION.md) replaces the color model below with CLIP features.
+
 ## Reproduce locally
 
 Run in this directory with Python 3.11, curl and an internet connection on the first run.
