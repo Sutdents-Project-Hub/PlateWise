@@ -1,4 +1,13 @@
-import { day, key, sum, type Pantry, type Space, type Waste } from "./core";
+import {
+  day,
+  key,
+  reminders,
+  sum,
+  type Pantry,
+  type Space,
+  type Visit,
+  type Waste,
+} from "./core";
 
 type Household = Space["household"];
 export const purchaseWeeks = 4;
@@ -34,20 +43,53 @@ export function setClearDay(
   };
 }
 
+export const remainingGrams = (batch: Pantry) =>
+  batch.done === null ? (batch.left ?? batch.grams) : 0;
+
+export function removePantryGrams(
+  batch: Pantry,
+  grams: number,
+  today: string,
+): Pantry | null {
+  const available = remainingGrams(batch);
+  if (
+    !Number.isInteger(grams) ||
+    grams < 1 ||
+    grams > available ||
+    today < batch.bought
+  )
+    return null;
+  const left = available - grams;
+  return { ...batch, left, done: left === 0 ? today : null };
+}
+
 export function addHouseholdWaste(
   data: Space,
   row: Waste,
   batchId?: string,
-): Space {
+): Space | null {
+  const batch = data.pantry.find((item) => item.id === batchId);
+  const remaining = batch
+    ? removePantryGrams(batch, row.grams, row.date)
+    : null;
+  if (batchId && !remaining) return null;
   return {
     ...data,
     waste: [row, ...data.waste],
     clear: data.clear.filter((date) => date !== row.date),
-    pantry: batchId
-      ? data.pantry.map((item) =>
-          item.id === batchId ? { ...item, done: row.date } : item,
-        )
+    pantry: remaining
+      ? data.pantry.map((item) => (item.id === batchId ? remaining : item))
       : data.pantry,
+  };
+}
+
+export function recentDining(visits: Visit[], shop: string, today: string) {
+  const start = offsetDate(today, -27);
+  const history = visits.filter(({ date }) => date >= start && date <= today);
+  return {
+    start,
+    recent: history.some((visit) => key(visit.shop) === key(shop)),
+    reminders: reminders(history, shop),
   };
 }
 
@@ -89,7 +131,7 @@ export function roundedPurchase(needed: number) {
 
 export function useFirst(pantry: Pantry[]) {
   return pantry
-    .filter(({ done }) => done === null)
+    .filter((batch) => remainingGrams(batch) > 0)
     .sort(
       (a, b) =>
         (a.useBy ?? "9999-12-31").localeCompare(b.useBy ?? "9999-12-31") ||
@@ -114,7 +156,16 @@ export function shoppingPlan(
   today: string,
 ) {
   const end = weekStart(today);
-  const start = offsetDate(end, -7 * purchaseWeeks);
+  const oldest = [
+    ...pantry.map(({ bought }) => bought),
+    ...waste.map(({ date }) => date),
+  ].reduce((first, date) => (date < first ? date : first), end);
+  const firstMonday = weekStart(oldest);
+  const firstFull =
+    firstMonday === oldest ? oldest : offsetDate(firstMonday, 7);
+  const start = [offsetDate(end, -7 * purchaseWeeks), firstFull].sort().at(-1)!;
+  const elapsedWeeks =
+    (Date.parse(end) - Date.parse(start)) / (7 * 24 * 60 * 60 * 1000);
   const purchases = groupFood(
     pantry.filter(({ bought }) => bought >= start && bought < end),
   );
@@ -137,14 +188,14 @@ export function shoppingPlan(
     .flatMap(([name, rows]) => {
       const weeks = new Set(rows.map(({ bought }) => weekStart(bought))).size;
       if (weeks < minPurchaseWeeks) return [];
-      const average = sum(rows.map(({ grams }) => grams)) / weeks;
+      const average = sum(rows.map(({ grams }) => grams)) / elapsedWeeks;
       const unusedRows = (history.get(name) ?? []).filter(
         ({ cause }) => cause === "unused",
       );
       const unusedDays = new Set(unusedRows.map(({ date }) => date)).size;
       const unused = sum(unusedRows.map(({ grams }) => grams));
-      const deduction = unusedDays >= minCauseDays ? unused / weeks : 0;
-      const atHome = sum((stock.get(name) ?? []).map(({ grams }) => grams));
+      const deduction = unusedDays >= minCauseDays ? unused / elapsedWeeks : 0;
+      const atHome = sum((stock.get(name) ?? []).map(remainingGrams));
       const desired = (average - deduction) * scale;
       // Cap the change in expected use before crediting each gram of stock once.
       const adjusted = Math.max(
@@ -158,6 +209,7 @@ export function shoppingPlan(
           food: rows[0].food,
           records: rows.length,
           weeks,
+          elapsedWeeks,
           average,
           unused,
           unusedDays,
@@ -176,26 +228,16 @@ export function shoppingPlan(
 export function portionReminders(waste: Waste[], today: string) {
   const start = offsetDate(weekStart(today), -7 * purchaseWeeks);
   const recent = waste.filter(
-    ({ date, cause }) => date >= start && date <= today && cause !== "unused",
+    ({ date, cause }) => date >= start && date <= today && cause === "cooked",
   );
-  return (["cooked", "dining"] as const).flatMap((cause) =>
-    [
-      ...groupFood(recent.filter((row) => row.cause === cause)).values(),
-    ].flatMap((rows) => {
-      const days = new Set(rows.map(({ date }) => date)).size;
-      if (days < minCauseDays) return [];
-      const grams = sum(rows.map((row) => row.grams));
-      return [
-        {
-          cause,
-          food: rows[0].food,
-          days,
-          grams,
-          reduce: Math.floor(grams / days / 2),
-        },
-      ];
-    }),
-  );
+  return [...groupFood(recent).values()].flatMap((rows) => {
+    const days = new Set(rows.map(({ date }) => date)).size;
+    if (days < minCauseDays) return [];
+    const grams = sum(rows.map((row) => row.grams));
+    return [
+      { food: rows[0].food, days, grams, reduce: Math.floor(grams / days / 2) },
+    ];
+  });
 }
 
 // Simulated household records for demo mode.
@@ -231,32 +273,32 @@ export function homeDemo(): Pick<
         done: week ? day(monday + 6) : null,
       },
     );
-    waste.push(
-      {
-        id: "unused-" + week,
-        food: "Cabbage",
-        grams: 35 + week * 25,
-        cause: "unused",
-        date: day(monday),
-        note: estimatedNote,
-      },
-      {
+    waste.push({
+      id: "unused-" + week,
+      food: "Cabbage",
+      grams: 35 + week * 25,
+      cause: "unused",
+      date: day(monday),
+      note: estimatedNote,
+    });
+    if (monday + 2 <= 0)
+      waste.push({
         id: "cooked-" + week,
         food: "Rice",
         grams: 45 + week * 30,
         cause: "cooked",
-        date: day(Math.min(0, monday + 2)),
+        date: day(monday + 2),
         note: estimatedNote,
-      },
-      {
+      });
+    if (monday + 4 <= 0)
+      waste.push({
         id: "dining-" + week,
         food: "Beef noodles",
         grams: 40 + week * 20,
         cause: "dining",
-        date: day(Math.min(0, monday + 4)),
+        date: day(monday + 4),
         note: estimatedNote,
-      },
-    );
+      });
   }
   pantry.push({
     id: "apple-today",

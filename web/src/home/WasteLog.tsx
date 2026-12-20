@@ -3,6 +3,7 @@ import { causes, day, key, ordered, type Pantry, type Waste } from "../core";
 import {
   addHouseholdWaste,
   estimatedNote,
+  remainingGrams,
   setClearDay,
   weighedNote,
 } from "../home-core";
@@ -11,7 +12,10 @@ import { causeLabels, commonFoods, foodInfo } from "./foods";
 
 export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
   const [food, setFood] = useState(from?.food ?? "");
-  const [grams, setGrams] = useState(from ? String(from.grams) : "");
+  const maximum = from ? remainingGrams(from) : 100000000;
+  const [grams, setGrams] = useState(from ? String(maximum) : "");
+  const [date, setDate] = useState(day);
+  const [loggedDate, setLoggedDate] = useState("");
   const [weighed, setWeighed] = useState(false);
   const [notice, setNotice] = useState<"saved" | "error" | "input">();
   const labels = causeLabels(t);
@@ -38,7 +42,10 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
       name.length > 60 ||
       !Number.isInteger(amount) ||
       amount < 1 ||
-      amount > 100000000
+      amount > maximum ||
+      !date ||
+      date > today ||
+      (from && date < from.bought)
     ) {
       setNotice("input");
       return;
@@ -47,11 +54,14 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
       id: crypto.randomUUID(),
       food: name,
       grams: amount,
-      date: today,
+      date,
       cause,
       note: weighed ? weighedNote : estimatedNote,
     };
-    if (save(addHouseholdWaste(data, row, from?.id))) {
+    const next = addHouseholdWaste(data, row, from?.id);
+    if (next && save(next)) {
+      setLoggedDate(date);
+      setDate(today);
       setClearError(false);
       setNotice("saved");
       if (!from) {
@@ -102,9 +112,9 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
                 key={name}
                 type="button"
                 className="secondary"
-                aria-pressed={key(name) === key(food)}
+                aria-pressed={key(local(name, t)) === key(food)}
                 onClick={() => {
-                  setFood(name);
+                  setFood(local(name, t));
                   const preset =
                     foodInfo(name)?.grams ??
                     recent.find((row) => key(row.food) === key(name))?.grams;
@@ -120,7 +130,7 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
           <label>
             {t("食物", "Food")}
             <input
-              value={local(food, t)}
+              value={food}
               maxLength={60}
               onChange={(event) => {
                 setFood(event.target.value);
@@ -185,8 +195,7 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
           value={grams}
           type="number"
           min="1"
-          max="100000000"
-          readOnly={Boolean(from)}
+          max={maximum}
           inputMode="numeric"
           onChange={(event) => {
             setGrams(event.target.value);
@@ -204,6 +213,25 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
           {t("用秤量過", "Weighed on a scale")}
         </label>
       )}
+      <details>
+        <summary>
+          {t("選其他日期", "Choose another date")}
+          {date !== today && ` · ${date}`}
+        </summary>
+        <label>
+          {t("剩食日期", "Waste date")}
+          <input
+            type="date"
+            max={today}
+            min={from?.bought}
+            value={date}
+            onChange={(event) => {
+              setDate(event.target.value);
+              setNotice(undefined);
+            }}
+          />
+        </label>
+      </details>
       <fieldset className="home-cause">
         <legend>
           {from
@@ -268,12 +296,19 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
           className={notice === "saved" ? "" : "error"}
         >
           {notice === "saved"
-            ? t("已記錄今天的剩食。", "Logged for today.")
+            ? loggedDate === today
+              ? t("已記錄今天的剩食。", "Logged for today.")
+              : t(`已記錄 ${loggedDate} 的剩食。`, `Logged for ${loggedDate}.`)
             : notice === "input"
-              ? t(
-                  "請輸入食物和正整數克數。",
-                  "Enter a food and a positive weight in whole grams.",
-                )
+              ? from
+                ? t(
+                    `請填 1 至 ${maximum} 克和採買日到今天之間的日期。`,
+                    `Enter 1 to ${maximum} g and a date from purchase through today.`,
+                  )
+                : t(
+                    "請填食物、有效日期和正整數克數。",
+                    "Enter a food, a valid date and a positive weight in whole grams.",
+                  )
               : t(
                   "儲存失敗。請確認空間後再試。",
                   "Save failed. Check available storage and try again.",
@@ -284,7 +319,9 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
   );
 }
 
-export function WasteHistory({ t, data }: View) {
+export function WasteHistory({ t, data, save }: View) {
+  const [limit, setLimit] = useState(10);
+  const [failed, setFailed] = useState(false);
   const labels = causeLabels(t);
   if (!data.waste.length) return null;
   return (
@@ -292,7 +329,7 @@ export function WasteHistory({ t, data }: View) {
       <details>
         <summary>{t("最近的剩食紀錄", "Recent waste entries")}</summary>
         {ordered(data.waste)
-          .slice(0, 10)
+          .slice(0, limit)
           .map((entry) => (
             <div className="pair" key={entry.id}>
               <div>
@@ -301,16 +338,56 @@ export function WasteHistory({ t, data }: View) {
                   {entry.date} · {labels[entry.cause]}
                 </p>
               </div>
-              <span>
-                {weight(entry.grams)} ·{" "}
-                {entry.note === weighedNote
-                  ? t("秤重", "Weighed")
-                  : entry.note === estimatedNote
-                    ? t("估計", "Estimate")
-                    : t("紀錄值", "Recorded")}
-              </span>
+              <div>
+                <p>
+                  {weight(entry.grams)} ·{" "}
+                  {entry.note === weighedNote
+                    ? t("秤重", "Weighed")
+                    : entry.note === estimatedNote
+                      ? t("估計", "Estimate")
+                      : t("紀錄值", "Recorded")}
+                </p>
+                <button
+                  className="link"
+                  onClick={(event) => {
+                    if (
+                      !window.confirm(
+                        t(
+                          `刪除 ${entry.date} 的 ${local(entry.food, t)} 剩食紀錄？庫存數量會維持原值。`,
+                          `Delete the ${local(entry.food, t)} waste entry from ${entry.date}? Stock quantities will stay as recorded.`,
+                        ),
+                      )
+                    )
+                      return;
+                    const summary = event.currentTarget
+                      .closest("details")
+                      ?.querySelector("summary");
+                    const saved = save({
+                      ...data,
+                      waste: data.waste.filter(({ id }) => id !== entry.id),
+                    });
+                    setFailed(!saved);
+                    if (saved) summary?.focus();
+                  }}
+                >
+                  {t("刪除剩食", "Delete waste entry")}
+                </button>
+              </div>
             </div>
           ))}
+        {data.waste.length > limit && (
+          <button className="secondary" onClick={() => setLimit(limit + 10)}>
+            {t("顯示更早紀錄", "Show older entries")}
+          </button>
+        )}
+        {failed && (
+          <p className="error" role="alert">
+            {t(
+              "刪除失敗，請再試一次。",
+              "Could not delete the entry. Try again.",
+            )}
+          </p>
+        )}
       </details>
     </section>
   );

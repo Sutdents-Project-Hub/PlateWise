@@ -1,15 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   day,
   empty,
   space,
   type Cause,
   type Pantry,
+  type Visit,
   type Waste,
 } from "../src/core";
 import {
   addHouseholdWaste,
   homeDemo,
+  recentDining,
+  remainingGrams,
+  removePantryGrams,
   roundedPurchase,
   setClearDay,
   offsetDate,
@@ -57,26 +61,27 @@ describe("household shopping", () => {
       waste("2026-01-08", "unused", 75),
       waste("2026-01-20", "unused", 105),
     ];
-    // 1,800 / 3 buying weeks = 600 g. 180 / 3 = 60 g discarded.
-    // 600 - 60 unused - 60 currently on hand = 480 g.
+    // 1,800 / 4 elapsed weeks = 450 g. 180 / 4 = 45 g discarded.
+    // 450 - 45 unused - 60 currently on hand = 345 g.
     expect(
       shoppingPlan({ pantry, waste: rows, household }, household, today),
     ).toEqual([
       expect.objectContaining({
         records: 3,
         weeks: 3,
-        average: 600,
+        elapsedWeeks: 4,
+        average: 450,
         unused: 180,
         unusedDays: 2,
-        deduction: 60,
+        deduction: 45,
         atHome: 60,
-        needed: 480,
-        buy: 500,
+        needed: 345,
+        buy: 350,
       }),
     ]);
   });
 
-  it("uses cooked and dining records only for their respective reminders", () => {
+  it("uses only cooked waste for cooking reminders and neither cause for buying", () => {
     const rows = [
       waste("2026-01-07", "cooked", 120),
       waste("2026-01-14", "cooked", 100),
@@ -88,10 +93,9 @@ describe("household shopping", () => {
       household,
       today,
     );
-    expect({ grams, deduction }).toEqual({ grams: 500, deduction: 0 });
+    expect({ grams, deduction }).toEqual({ grams: 400, deduction: 0 });
     expect(portionReminders(rows, today)).toEqual([
-      { cause: "cooked", food: "cabbage", days: 2, grams: 220, reduce: 55 },
-      { cause: "dining", food: "cabbage", days: 2, grams: 150, reduce: 37 },
+      { food: "cabbage", days: 2, grams: 220, reduce: 55 },
     ]);
   });
 
@@ -109,21 +113,21 @@ describe("household shopping", () => {
     ).toEqual([]);
     expect(
       shoppingPlan({ pantry, waste: rows, household }, household, today)[0].buy,
-    ).toBe(500);
+    ).toBe(400);
   });
 
   it("scales by people and meals before applying a 25% cap and subtracting stock", () => {
     const data = { pantry, waste: [], household };
-    // 600 × (3 × 12) / (4 × 10) - 60 = 480.
+    // 450 × (3 × 12) / (4 × 10) - 60 = 345.
     expect(shoppingPlan(data, { people: 3, meals: 12 }, today)[0].buy).toBe(
+      350,
+    );
+    // Double the exposure would give 900; cap at 562.5 and then subtract 60.
+    expect(shoppingPlan(data, { people: 4, meals: 20 }, today)[0].buy).toBe(
       500,
     );
-    // Double the exposure would give 1,200; cap at 750 and then subtract 60.
-    expect(shoppingPlan(data, { people: 4, meals: 20 }, today)[0].buy).toBe(
-      700,
-    );
-    // A quarter of the exposure would give 150; floor at 450 and then subtract 60.
-    expect(shoppingPlan(data, { people: 2, meals: 5 }, today)[0].buy).toBe(400);
+    // A quarter of the exposure would give 112.5; floor at 337.5 and then subtract 60.
+    expect(shoppingPlan(data, { people: 2, meals: 5 }, today)[0].buy).toBe(300);
     expect(shoppingPlan(data, { people: 2, meals: 0 }, today)[0].buy).toBe(0);
   });
 
@@ -139,7 +143,7 @@ describe("household shopping", () => {
         household,
         today,
       )[0],
-    ).toEqual(expect.objectContaining({ atHome: 600, average: 600, buy: 0 }));
+    ).toEqual(expect.objectContaining({ atHome: 600, average: 450, buy: 0 }));
     expect(
       useFirst([...supplies, buy("2026-02-02", 60, null)]).map(
         ({ bought }) => bought,
@@ -156,7 +160,7 @@ describe("shopping weights", () => {
   });
 
   it("keeps unrounded evidence even when the need is below the first step", () => {
-    const stock = [...pantry.slice(0, 3), buy(today, 587, null)];
+    const stock = [...pantry.slice(0, 3), buy(today, 437, null)];
     const [row] = shoppingPlan(
       { pantry: stock, waste: [], household },
       household,
@@ -193,11 +197,11 @@ describe("zero-waste days", () => {
     expect(space.safeParse({ ...marked, clear: [today, today] }).success).toBe(
       false,
     );
-    const logged = addHouseholdWaste(marked, row);
+    const logged = addHouseholdWaste(marked, row)!;
     expect(space.safeParse(logged).success).toBe(true);
     expect(logged.clear).toEqual(["2026-02-03"]);
     expect(setClearDay(logged, today, true)).toBeNull();
-    const moved = addHouseholdWaste(marked, row, today);
+    const moved = addHouseholdWaste(marked, row, today)!;
     expect(space.safeParse(moved).success).toBe(true);
     expect(moved.clear).toEqual(["2026-02-03"]);
     expect(moved.pantry[0].done).toBe(today);
@@ -252,4 +256,125 @@ describe("household weeks", () => {
     expect(wasteWeeks(demo, day()).every(({ days }) => days > 0)).toBe(true);
     expect(shoppingPlan(demo, demo.household, day())).toHaveLength(2);
   });
+});
+
+describe("review regressions", () => {
+  it("uses three observed full weeks when the household has yet to log four", () => {
+    const stock = ["2026-01-12", "2026-01-19", "2026-01-26"].map((date) =>
+      buy(date, 600),
+    );
+    const partialFirstWeek = buy("2026-01-07", 1000);
+    const [row] = shoppingPlan(
+      { pantry: [partialFirstWeek, ...stock], waste: [], household },
+      household,
+      today,
+    );
+    expect(row).toMatchObject({
+      elapsedWeeks: 3,
+      records: 3,
+      average: 600,
+      buy: 600,
+    });
+  });
+
+  it("keeps 600 g in purchase history when 400 g is discarded and subtracts only the 200 g remaining", () => {
+    const history = [
+      "2026-01-05",
+      "2026-01-12",
+      "2026-01-19",
+      "2026-01-26",
+    ].map((date) => buy(date, 600));
+    const batch = buy(today, 600, null);
+    const initial = {
+      ...empty(),
+      pantry: [...history, batch],
+      clear: [today],
+      household,
+    };
+    const partial = addHouseholdWaste(
+      initial,
+      waste(today, "unused", 400),
+      batch.id,
+    )!;
+    expect(partial.clear).toEqual([]);
+    expect(partial.pantry.at(-1)).toMatchObject({
+      grams: 600,
+      left: 200,
+      done: null,
+    });
+    expect(shoppingPlan(partial, household, today)[0]).toMatchObject({
+      atHome: 200,
+      average: 600,
+      buy: 400,
+    });
+    expect(
+      addHouseholdWaste(partial, waste(today, "unused", 201), batch.id),
+    ).toBeNull();
+    const used = removePantryGrams(partial.pantry.at(-1)!, 150, today)!;
+    expect(remainingGrams(used)).toBe(50);
+    expect(removePantryGrams(used, 50, today)).toMatchObject({
+      grams: 600,
+      left: 0,
+      done: today,
+    });
+    expect(space.safeParse(partial).success).toBe(true);
+  });
+
+  it("uses only the latest visit per branch and dish within the past 28 days", () => {
+    const visit = (
+      id: string,
+      date: string,
+      left: number,
+      shop = "Corner Noodles",
+    ): Visit => ({
+      id,
+      date,
+      left,
+      shop,
+      food: "Beef noodles",
+      people: 1,
+      orders: 1,
+      note: "",
+    });
+    const earlier = visit("previous", "2026-01-08", 25);
+    const old = visit("old", "2026-01-07", 60);
+    const latest = visit("latest", "2026-01-08", 0);
+    const different = visit("different", today, 90, "Other branch");
+    expect(recentDining([old], "Corner Noodles", today).recent).toBe(false);
+    expect(
+      recentDining([different, earlier], "Corner Noodles", today).reminders,
+    ).toEqual([earlier]);
+    expect(
+      recentDining([different, latest, earlier, old], "Corner Noodles", today),
+    ).toEqual({ start: "2026-01-08", recent: true, reminders: [] });
+  });
+
+  it.each([21, 22, 23, 24, 25, 26, 27])(
+    "keeps December %i demo comparisons consistent",
+    (date) => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date(2026, 11, date, 12));
+        const demo = homeDemo();
+        expect(space.safeParse({ ...empty(), ...demo }).success).toBe(true);
+        const currentWeek = demo.waste.filter(
+          (row) => row.date >= "2026-12-21",
+        );
+        expect(currentWeek.map((row) => row.date)).toEqual([
+          "2026-12-21",
+          ...(date >= 23 ? ["2026-12-23"] : []),
+          ...(date >= 25 ? ["2026-12-25"] : []),
+        ]);
+        const [current, ...prior] = wasteWeeks(demo, day());
+        const total = (week: typeof current) =>
+          Object.values(week.grams ?? {}).reduce((a, b) => a + b, 0);
+        expect(total(current) / current.days).toBeLessThan(
+          prior.reduce((sum, week) => sum + total(week), 0) /
+            prior.reduce((sum, week) => sum + week.days, 0),
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 });

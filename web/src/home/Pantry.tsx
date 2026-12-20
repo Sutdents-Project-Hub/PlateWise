@@ -1,22 +1,28 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { day, type Pantry as Batch } from "../core";
-import { useFirst } from "../home-core";
+import { remainingGrams, removePantryGrams, useFirst } from "../home-core";
 import { local, Modal, weight, type View } from "../ui";
 import { foodInfo } from "./foods";
 import { WasteLog } from "./WasteLog";
 
 type Action =
   | { type: "edit"; item?: Batch }
-  | { type: "used" | "waste" | "delete"; item: Batch };
+  | { type: "used" | "waste" | "delete" | "restore"; item: Batch };
 
 export function Pantry(props: View) {
   const { t, data, save } = props;
   const [action, setAction] = useState<Action>();
   const [notice, setNotice] = useState("");
+  const trigger = useRef<HTMLButtonElement>(null);
+  const fallback = useRef<HTMLButtonElement>(null);
+  function open(next: Action, button: HTMLButtonElement) {
+    trigger.current = button;
+    setAction(next);
+  }
   const today = day();
   const active = useFirst(data.pantry);
   const closed = data.pantry
-    .filter(({ done }) => done !== null)
+    .filter(({ done, left }) => done !== null || left === 0)
     .sort((a, b) => (b.done ?? "").localeCompare(a.done ?? ""));
   const ideas = active.flatMap((item) => {
     const info = foodInfo(item.food);
@@ -30,6 +36,10 @@ export function Pantry(props: View) {
   const close = () => {
     setAction(undefined);
     setNotice("");
+    requestAnimationFrame(() => {
+      const button = trigger.current;
+      (button?.isConnected ? button : fallback.current)?.focus();
+    });
   };
   function write(pantry: Batch[]) {
     if (save({ ...data, pantry })) {
@@ -52,7 +62,8 @@ export function Pantry(props: View) {
           <h2>{t("家裡還有什麼？", "What’s at home?")}</h2>
           <button
             className="primary"
-            onClick={() => setAction({ type: "edit" })}
+            ref={fallback}
+            onClick={(event) => open({ type: "edit" }, event.currentTarget)}
           >
             {t("記錄採買", "Log a purchase")}
           </button>
@@ -74,7 +85,7 @@ export function Pantry(props: View) {
         {active.map((item) => (
           <div className="home-pantry-row" key={item.id}>
             <div>
-              <b>{local(item.food, t)}</b> · {weight(item.grams)}
+              <b>{local(item.food, t)}</b> · {weight(remainingGrams(item))}
               <p>
                 {item.useBy
                   ? t(`食用期限 ${item.useBy}`, `Use by ${item.useBy}`)
@@ -89,19 +100,25 @@ export function Pantry(props: View) {
             <div className="home-actions">
               <button
                 className="secondary"
-                onClick={() => setAction({ type: "used", item })}
+                onClick={(event) =>
+                  open({ type: "used", item }, event.currentTarget)
+                }
               >
-                {t("用完了", "Used up")}
+                {t("用掉一些", "Log use")}
               </button>
               <button
                 className="secondary"
-                onClick={() => setAction({ type: "waste", item })}
+                onClick={(event) =>
+                  open({ type: "waste", item }, event.currentTarget)
+                }
               >
-                {t("丟掉了", "Discarded")}
+                {t("丟掉一些", "Log discard")}
               </button>
               <button
                 className="link"
-                onClick={() => setAction({ type: "edit", item })}
+                onClick={(event) =>
+                  open({ type: "edit", item }, event.currentTarget)
+                }
               >
                 {t("編輯", "Edit")}
               </button>
@@ -123,12 +140,24 @@ export function Pantry(props: View) {
                     {t("結束日期", "Closed")} {item.done}
                   </p>
                 </div>
-                <button
-                  className="link"
-                  onClick={() => setAction({ type: "edit", item })}
-                >
-                  {t("編輯", "Edit")}
-                </button>
+                <div className="home-actions">
+                  <button
+                    className="secondary"
+                    onClick={(event) =>
+                      open({ type: "restore", item }, event.currentTarget)
+                    }
+                  >
+                    {t("移回庫存", "Return to pantry")}
+                  </button>
+                  <button
+                    className="link"
+                    onClick={(event) =>
+                      open({ type: "edit", item }, event.currentTarget)
+                    }
+                  >
+                    {t("編輯", "Edit")}
+                  </button>
+                </div>
               </div>
             ))}
           </details>
@@ -163,10 +192,12 @@ export function Pantry(props: View) {
                 ? t("更正採買紀錄", "Correct purchase entry")
                 : t("記錄採買", "Log a purchase")
               : action.type === "used"
-                ? t("整批已用完？", "Used up the whole batch?")
+                ? t("記錄用掉的重量", "Log amount used")
                 : action.type === "waste"
-                  ? t("記錄整批丟掉的食物", "Log the whole discarded batch")
-                  : t("刪除採買紀錄？", "Delete purchase entry?")
+                  ? t("記錄丟掉的重量", "Log amount discarded")
+                  : action.type === "restore"
+                    ? t("移回庫存", "Return to pantry")
+                    : t("刪除採買紀錄？", "Delete purchase entry?")
           }
         >
           {action.type === "edit" && (
@@ -179,11 +210,21 @@ export function Pantry(props: View) {
                 const grams = Number(form.get("grams"));
                 const bought = String(form.get("bought"));
                 const useBy = String(form.get("useBy")) || null;
+                const editedLeft = form.get("left");
+                const left =
+                  editedLeft === null
+                    ? (action.item?.left ?? null)
+                    : action.item?.left === null &&
+                        Number(editedLeft) === action.item.grams
+                      ? null
+                      : Number(editedLeft);
                 if (
                   !name ||
                   !Number.isInteger(grams) ||
                   grams < 1 ||
                   grams > 100000000 ||
+                  (left !== null &&
+                    (!Number.isInteger(left) || left < 0 || left > grams)) ||
                   bought > (action.item?.done ?? today) ||
                   (useBy !== null && useBy < bought)
                 ) {
@@ -199,7 +240,7 @@ export function Pantry(props: View) {
                   id: action.item?.id ?? crypto.randomUUID(),
                   food: foodInfo(name)?.food ?? name,
                   grams,
-                  left: null,
+                  left,
                   bought,
                   useBy,
                   done: action.item?.done ?? null,
@@ -241,6 +282,19 @@ export function Pantry(props: View) {
                   defaultValue={action.item?.grams}
                 />
               </label>
+              {action.item && remainingGrams(action.item) > 0 && (
+                <label>
+                  {t("剩餘重量（克）", "Remaining weight (grams)")}
+                  <input
+                    name="left"
+                    type="number"
+                    required
+                    min="1"
+                    max="100000000"
+                    defaultValue={remainingGrams(action.item)}
+                  />
+                </label>
+              )}
               <label>
                 {t("採買日期", "Purchase date")}
                 <input
@@ -279,29 +333,77 @@ export function Pantry(props: View) {
               </div>
             </form>
           )}
-          {action.type === "used" && (
-            <div className="space-y-3">
-              <p>
-                {t(
-                  `將 ${local(action.item.food, t)} 移出庫存，保留採買紀錄。`,
-                  `Remove ${local(action.item.food, t)} from stock and keep the purchase in your history.`,
-                )}
-              </p>
-              <button
-                className="primary"
-                onClick={() =>
-                  write(
-                    data.pantry.map((item) =>
-                      item.id === action.item.id
-                        ? { ...item, done: today }
-                        : item,
+          {(action.type === "used" || action.type === "restore") && (
+            <form
+              className="space-y-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const grams = Number(
+                  new FormData(event.currentTarget).get("grams"),
+                );
+                const batch = action.item;
+                const updated =
+                  action.type === "used"
+                    ? removePantryGrams(batch, grams, today)
+                    : Number.isInteger(grams) &&
+                        grams >= 1 &&
+                        grams <= batch.grams
+                      ? { ...batch, left: grams, done: null }
+                      : null;
+                if (!updated) {
+                  setNotice(
+                    t(
+                      "請填寫有效的整數克數。",
+                      "Enter a valid weight in whole grams.",
                     ),
-                  )
+                  );
+                  return;
                 }
-              >
-                {t("確認用完", "Confirm used up")}
+                write(
+                  data.pantry.map((item) =>
+                    item.id === updated.id ? updated : item,
+                  ),
+                );
+              }}
+            >
+              <p>
+                {action.type === "used"
+                  ? t(
+                      `${local(action.item.food, t)} 尚有 ${weight(remainingGrams(action.item))}。`,
+                      `${weight(remainingGrams(action.item))} of ${local(action.item.food, t)} still in stock.`,
+                    )
+                  : t(
+                      "填入實際移回庫存的重量。採買與剩食紀錄會保留。",
+                      "Enter the amount you’re returning to stock. Purchase and waste entries will be kept.",
+                    )}
+              </p>
+              <label>
+                {action.type === "used"
+                  ? t("用掉的克數", "Grams used")
+                  : t("移回的克數", "Grams returned")}
+                <input
+                  name="grams"
+                  type="number"
+                  required
+                  min="1"
+                  max={
+                    action.type === "used"
+                      ? remainingGrams(action.item)
+                      : action.item.grams
+                  }
+                  defaultValue={
+                    action.type === "used"
+                      ? remainingGrams(action.item)
+                      : undefined
+                  }
+                />
+              </label>
+              <button className="primary">
+                {action.type === "used"
+                  ? t("儲存用量", "Save amount used")
+                  : t("確認移回", "Confirm return")}
               </button>
-            </div>
+            </form>
           )}
           {action.type === "delete" && (
             <div className="space-y-3">
@@ -332,8 +434,8 @@ export function Pantry(props: View) {
             <div className="space-y-3">
               <p>
                 {t(
-                  `整批 ${local(action.item.food, t)} 會移出庫存，採買紀錄會保留。若只丟掉一部分，請在本週頁面記錄重量。`,
-                  `The full batch of ${local(action.item.food, t)} leaves stock and stays in purchase history. Log partial waste on This week.`,
+                  `${local(action.item.food, t)} 尚有 ${weight(remainingGrams(action.item))}。請填實際丟掉的重量。`,
+                  `${weight(remainingGrams(action.item))} of ${local(action.item.food, t)} still in stock. Enter the amount discarded.`,
                 )}
               </p>
               <WasteLog

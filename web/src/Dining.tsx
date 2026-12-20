@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { BellRing, Check, Store } from "lucide-react";
-import { day, key, reminders, type Visit } from "./core";
+import { day, key, type Visit } from "./core";
 import { local, type View } from "./ui";
+import { recentDining } from "./home-core";
 const blank = () => ({
   food: "",
   people: 1,
@@ -18,6 +19,11 @@ export function Dining({ t, data, save }: View) {
     ...new Map(data.visits.map((v) => [key(v.shop), v.shop])).values(),
   ];
   const history = data.visits.filter((v) => key(v.shop) === key(shop));
+  const today = day();
+  const recent = recentDining(data.visits, shop, today);
+  const [deleteFailed, setDeleteFailed] = useState(false);
+  const leftover = (percent: number) =>
+    t(`剩下 ${percent}%`, `${percent}% left`);
   const change = (s: string) => {
     setShop(s);
     say("");
@@ -56,7 +62,15 @@ export function Dining({ t, data, save }: View) {
             {t("新店家", "New restaurant")}
           </button>
         </div>
-        {reminders(data.visits, shop).map((v) => (
+        {history.length > 0 && (
+          <p className="text-sm mb-2">
+            {t(
+              `本分店近 28 天（${recent.start} 至 ${today}），每道餐點以最後一次為準。`,
+              `Latest visit per dish at this branch in the past 28 days (${recent.start} to ${today}).`,
+            )}
+          </p>
+        )}
+        {recent.reminders.map((v) => (
           <div className="hint mb-2" key={v.id}>
             <BellRing />
             <div>
@@ -64,8 +78,7 @@ export function Dining({ t, data, save }: View) {
                 {t("點餐前提醒", "Before you order")} · {local(v.food, t)}
               </b>
               <div>
-                {v.date} · {counts(v)} · {t("剩下 ", "Left ")}
-                {v.left}%
+                {v.date} · {counts(v)} · {leftover(v.left)}
               </div>
               {v.note && <div>{local(v.note, t)}</div>}
               <button
@@ -93,7 +106,7 @@ export function Dining({ t, data, save }: View) {
             </div>
           </div>
         ))}
-        {!reminders(data.visits, shop).length && history.length > 0 && (
+        {!recent.reminders.length && recent.recent && (
           <p>
             <Check className="inline" />
             {t(
@@ -195,7 +208,9 @@ export function Dining({ t, data, save }: View) {
           <p role="status">{msg}</p>
         </form>
         <section className="card">
-          <h2 className="mb-3">{t("本店紀錄", "At this restaurant")}</h2>
+          <h2 className="mb-3" tabIndex={-1}>
+            {t("本店紀錄", "At this restaurant")}
+          </h2>
           {!history.length && (
             <p>
               {t(
@@ -212,12 +227,44 @@ export function Dining({ t, data, save }: View) {
                   {v.date} · {counts(v)}
                 </p>
               </div>
-              <span className="tag">
-                {t("剩下 ", "Left ")}
-                {v.left}%
-              </span>
+              <div className="home-actions">
+                <span className="tag">{leftover(v.left)}</span>
+                <button
+                  className="link"
+                  onClick={(event) => {
+                    if (
+                      !window.confirm(
+                        t(
+                          `刪除 ${v.date} 的 ${local(v.food, t)} 外食紀錄？`,
+                          `Delete the ${local(v.food, t)} visit from ${v.date}?`,
+                        ),
+                      )
+                    )
+                      return;
+                    const heading = event.currentTarget
+                      .closest("section")
+                      ?.querySelector("h2");
+                    const saved = save({
+                      ...data,
+                      visits: data.visits.filter(({ id }) => id !== v.id),
+                    });
+                    setDeleteFailed(!saved);
+                    if (saved) heading?.focus();
+                  }}
+                >
+                  {t("刪除外食紀錄", "Delete visit")}
+                </button>
+              </div>
             </div>
           ))}
+          {deleteFailed && (
+            <p className="error" role="alert">
+              {t(
+                "刪除失敗，請再試一次。",
+                "Could not delete the visit. Try again.",
+              )}
+            </p>
+          )}
         </section>
       </div>
     </>

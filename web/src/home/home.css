@@ -257,3 +257,9 @@
   cursor: pointer;
   font-weight: 700;
 }
+
+.household summary {
+  min-height: 28px;
+  padding-block: 4px;
+  border-radius: 6px;
+}
