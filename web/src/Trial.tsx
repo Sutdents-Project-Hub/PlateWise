@@ -152,7 +152,7 @@ const actions = (t: T) => ({
   time: t("午餐提早五分鐘開始", "Start lunch five minutes earlier"),
   supply: t("分批烹調，保留備料", "Cook in batches with reserves"),
 });
-function title(plan: Plan, t: T) {
+export function trialTitle(plan: Pick<Plan, "action" | "dish">, t: T) {
   const [prefix, code, id] = plan.action.split(":");
   const labels = actions(t);
   if (prefix === "pw" && Object.hasOwn(labels, code))
@@ -424,7 +424,7 @@ export function Trial(props: View) {
       <section key={current.id} className="card reviewTrial">
         <div className="row flex-wrap">
           <h2>
-            {t("試行", "Trial")} · {title(current, t)}
+            {t("試行", "Trial")} · {trialTitle(current, t)}
           </h2>
           <span className="tag">
             {count} / {current.lunches} {t("餐", "lunches")}
@@ -438,7 +438,7 @@ export function Trial(props: View) {
           >
             {list.map((x) => (
               <option key={x.id} value={x.id}>
-                {title(x, t)} {x.closed ? t("（已結束）", "(closed)") : ""}
+                {trialTitle(x, t)} {x.closed ? t("（已結束）", "(closed)") : ""}
               </option>
             ))}
           </select>

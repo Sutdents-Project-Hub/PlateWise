@@ -1,4 +1,11 @@
-import { lazy, Suspense, useState, useEffect } from "react";
+import {
+  Component,
+  lazy,
+  Suspense,
+  useState,
+  useEffect,
+  type ReactNode,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   FlaskConical,
@@ -27,16 +34,54 @@ import { cn, Modal, type Page, type T } from "./ui";
 import { Overview } from "./Overview";
 import { Feedback, Logs, MealForm } from "./Meals";
 import { recognise } from "./vision/client";
-import { Station } from "./Station";
-import { Plan } from "./Plan";
-import { Rescue } from "./Rescue";
-import { rescueDemo, validListingTotals } from "./rescue-core";
+import {
+  rescueDemo,
+  restoreRescueReservations,
+  validListingTotals,
+} from "./rescue-core";
 import { freezeTrials, reviewDemo } from "./review/findings";
-import { Home } from "./Home";
 import { homeDemo } from "./home-core";
 import "@fontsource-variable/manrope";
 import "./style.css";
-const Research = lazy(() => import("./Research"));
+const parts = {
+  station: () => import("./Station"),
+  forecast: () => import("./Plan"),
+  rescue: () => import("./Rescue"),
+  home: () => import("./Home"),
+  lab: () => import("./Research"),
+};
+const Station = lazy(() =>
+  parts.station().then((m) => ({ default: m.Station })),
+);
+const Plan = lazy(() => parts.forecast().then((m) => ({ default: m.Plan })));
+const Rescue = lazy(() => parts.rescue().then((m) => ({ default: m.Rescue })));
+const Home = lazy(() => parts.home().then((m) => ({ default: m.Home })));
+const Research = lazy(parts.lab);
+
+// Saved records live in storage, so a page failure only needs a reload.
+class Guard extends Component<{ t: T; children: ReactNode }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    const { t, children } = this.props;
+    if (!this.state.failed) return children;
+    return (
+      <section className="card" role="alert">
+        <p className="mb-3">
+          {t(
+            "此頁面無法開啟，已儲存的紀錄不受影響。",
+            "This page did not open. Your saved records are safe.",
+          )}
+        </p>
+        <button className="secondary" onClick={() => location.reload()}>
+          {t("重新載入", "Reload")}
+        </button>
+      </section>
+    );
+  }
+}
 const key = (mode: string) => "platewise.v1." + mode;
 const freshDemo = (): Space => ({
   ...demo(),
@@ -105,8 +150,13 @@ function App() {
       window.removeEventListener("offline", change);
     };
   }, []);
+  // Fetch the other pages early, so a later visit works without a network.
+  useEffect(() => {
+    for (const part of Object.values(parts)) part().catch(() => {});
+  }, []);
   const navigate = (i: Page) => {
     go(i);
+    report("");
     window.scrollTo(0, 0);
   };
   const data = store.parsed;
@@ -136,7 +186,7 @@ function App() {
     return true;
   };
   const nav = [
-    ["overview", t("總覽", "Overview"), t("總覽", "Home"), LayoutDashboard],
+    ["overview", t("總覽", "Overview"), t("總覽", "Overview"), LayoutDashboard],
     ["log", t("午餐紀錄", "Lunch log"), t("紀錄", "Log"), ClipboardList],
     [
       "forecast",
@@ -145,7 +195,7 @@ function App() {
       ChartNoAxesCombined,
     ],
     ["rescue", t("餘食媒合", "Rescue"), t("媒合", "Rescue"), HeartHandshake],
-    ["home", t("家庭外食", "Household"), t("家庭", "House"), House],
+    ["home", t("家庭外食", "Household"), t("家庭", "Home"), House],
     ["lab", t("研究", "Lab"), t("研究", "Lab"), FlaskConical],
   ] as const;
   const add = (m?: Meal) => edit(m);
@@ -261,20 +311,22 @@ function App() {
             </button>
           </section>
         ) : (
-          {
-            overview: <Overview {...props} go={navigate} />,
-            log: <Logs {...props} />,
-            station: <Station {...props} recognise={recognise} />,
-            feedback: <Feedback {...props} />,
-            forecast: <Plan {...props} />,
-            rescue: <Rescue {...props} />,
-            home: <Home {...props} />,
-            lab: (
-              <Suspense fallback={<p>{t("載入中", "Loading…")}</p>}>
-                <Research t={t} />
-              </Suspense>
-            ),
-          }[page]
+          <Guard key={page} t={t}>
+            <Suspense fallback={<p>{t("載入中", "Loading…")}</p>}>
+              {
+                {
+                  overview: <Overview {...props} go={navigate} />,
+                  log: <Logs {...props} />,
+                  station: <Station {...props} recognise={recognise} />,
+                  feedback: <Feedback {...props} />,
+                  forecast: <Plan {...props} />,
+                  rescue: <Rescue {...props} />,
+                  home: <Home {...props} />,
+                  lab: <Research t={t} />,
+                }[page]
+              }
+            </Suspense>
+          </Guard>
         )}
         <footer>
           {page === "lab"
@@ -411,12 +463,22 @@ function App() {
                     const backup = JSON.parse(await file.text());
                     if (
                       ![1, 2].includes(backup.version) ||
-                      backup.mode !== mode ||
-                      !save(space.parse(backup.data))
+                      backup.mode !== mode
                     )
                       throw Error();
+                    const restored = restoreRescueReservations(
+                      space.parse(backup.data),
+                    );
+                    if (!save(restored.data)) throw Error();
                     open(false);
-                    report("");
+                    report(
+                      restored.released
+                        ? t(
+                            `已還原。${restored.released} 筆餘食預留已失效，改回待媒合，請重新確認。`,
+                            `Restored. ${restored.released} surplus ${restored.released === 1 ? "reservation is" : "reservations are"} no longer valid and back to open. Review before handover.`,
+                          )
+                        : "",
+                    );
                   } catch {
                     report(
                       t(

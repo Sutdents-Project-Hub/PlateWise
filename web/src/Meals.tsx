@@ -15,6 +15,7 @@ import {
   type Reason,
 } from "./core";
 import { validListingTotals } from "./rescue-core";
+import { trialTitle } from "./Trial";
 import { Modal, Empty, num, weight, local, why, type View } from "./ui";
 
 // Blank, not zero. Staff must type 0 to record a dish without waste.
@@ -42,6 +43,8 @@ export function MealForm({
         pending: false,
       },
   );
+  const plan = data.trials.find((p) => key(p.action) === key(m.action));
+  const plans = data.trials.filter((p) => !p.closed || p === plan);
   const [error, err] = useState("");
   // Saved dish name behind each row, so that weighings follow a rename.
   const [origin, track] = useState<(string | null)[]>(
@@ -218,15 +221,39 @@ export function MealForm({
             </label>
           ))}
         </div>
-        <label>
-          {t("試行措施（選填）", "Intervention (optional)")}
-          <input
-            maxLength={100}
-            value={m.action}
-            placeholder={t("例：可選大小份", "e.g. Choice of portions")}
-            onChange={(e) => set({ ...m, action: e.target.value })}
-          />
-        </label>
+        {plans.length > 0 && (
+          <label>
+            {t("已登記的試行", "Registered trial")}
+            <select
+              value={plan?.id ?? ""}
+              onChange={(e) =>
+                set({
+                  ...m,
+                  action:
+                    plans.find((p) => p.id === e.target.value)?.action ?? "",
+                })
+              }
+            >
+              <option value="">{t("無", "None")}</option>
+              {plans.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {trialTitle(p, t)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!plan && (
+          <label>
+            {t("其他措施（選填）", "Other intervention (optional)")}
+            <input
+              maxLength={100}
+              value={m.action}
+              placeholder={t("例：可選大小份", "e.g. Choice of portions")}
+              onChange={(e) => set({ ...m, action: e.target.value })}
+            />
+          </label>
+        )}
         <div className="row my-3">
           <h3>{t("菜單與淨重（g）", "Menu & net grams")}</h3>
           <button type="button" className="link" onClick={() => show(!scale)}>
@@ -416,7 +443,16 @@ export function Logs({ t, data, add }: View) {
                 <p className="truncate">
                   {m.dishes.map((d) => local(d.name, t)).join(" · ")}
                 </p>
-                {m.action && <small>{local(m.action, t)}</small>}
+                {m.action && (
+                  <small>
+                    {trialTitle(
+                      data.trials.find(
+                        (p) => key(p.action) === key(m.action),
+                      ) ?? { action: m.action, dish: null },
+                      t,
+                    )}
+                  </small>
+                )}
               </div>
               <span className="ml-auto shrink-0 text-right">
                 {m.pending ? (
