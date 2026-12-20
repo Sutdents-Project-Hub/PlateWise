@@ -49,6 +49,14 @@ const meal = z.object({
   short: z.boolean(),
   action: z.string().trim().max(100),
   votes: z.record(z.enum(reasons), z.int().min(0).max(100000)),
+  // Observed weather for the service day. null means not recorded, never zero.
+  weather: z
+    .object({
+      high: z.number().min(-60).max(60),
+      rain: z.number().min(0).max(2000),
+    })
+    .nullable()
+    .default(null),
   dishes: z.array(dish).min(1).max(30),
 });
 const visit = z.object({
@@ -61,6 +69,72 @@ const visit = z.object({
   left: z.int().min(0).max(100),
   note: z.string().trim().max(100),
 });
+// Surplus may only hold unserved food. Plate waste never enters redistribution.
+export const storages = ["hot", "chilled", "frozen", "ambient"] as const;
+const stamp = z.iso.datetime();
+const partner = z.object({
+  id: text,
+  name: text,
+  kind: z.enum(["foodbank", "shelter", "community", "school"]),
+  km: z.number().min(0).max(500),
+  capacity: grams.min(1),
+  storage: z.array(z.enum(storages)).min(1).max(4),
+  open: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  close: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  avoid: z.array(text).max(20),
+});
+const surplus = z
+  .object({
+    id: text,
+    meal: text.nullable(),
+    food: text,
+    grams: grams.min(1),
+    storage: z.enum(storages),
+    allergens: z.array(text).max(20),
+    made: stamp,
+    useBy: stamp,
+    checks: z.object({
+      unserved: z.boolean(),
+      temperature: z.boolean(),
+      covered: z.boolean(),
+      labelled: z.boolean(),
+    }),
+    status: z.enum(["open", "reserved", "collected", "discarded"]),
+    partner: text.nullable(),
+    // Reported by the receiving partner at handover. null means not reported.
+    collected: grams.nullable(),
+    people: z.int().min(0).max(50000).nullable(),
+    closed: stamp.nullable(),
+  })
+  .refine((x) => x.made < x.useBy)
+  .refine((x) => x.collected === null || x.collected <= x.grams)
+  .refine(
+    (x) =>
+      x.status === "open" || x.status === "discarded" || x.partner !== null,
+  );
+export const causes = ["unused", "cooked", "dining"] as const;
+const waste = z.object({
+  id: text,
+  date,
+  food: text,
+  grams: grams.min(1),
+  cause: z.enum(causes),
+  note: z.string().trim().max(100),
+});
+const pantry = z.object({
+  id: text,
+  food: text,
+  grams: grams.min(1),
+  bought: date,
+  useBy: z.iso.date().nullable(),
+  done: z.iso.date().nullable(),
+});
+export type Storage = (typeof storages)[number];
+export type Partner = z.infer<typeof partner>;
+export type Surplus = z.infer<typeof surplus>;
+export type Cause = (typeof causes)[number];
+export type Waste = z.infer<typeof waste>;
+export type Pantry = z.infer<typeof pantry>;
 export type Dish = z.infer<typeof dish>;
 export type Meal = z.infer<typeof meal>;
 export type Visit = z.infer<typeof visit>;
@@ -83,6 +157,8 @@ export const space = z
             dish: text,
             expected: z.int().min(0).max(Number.MAX_SAFE_INTEGER),
             model: z.boolean(),
+            // Suggested preparation after the shortage/waste trade-off.
+            prepare: z.int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
           })
           .refine((p) => p.created <= p.date),
       )
@@ -96,7 +172,23 @@ export const space = z
         }),
       )
       .max(500),
+    partners: z.array(partner).max(200).default([]),
+    surplus: z.array(surplus).max(5000).default([]),
+    waste: z.array(waste).max(5000).default([]),
+    pantry: z.array(pantry).max(2000).default([]),
+    household: z
+      .object({ people: count, meals: z.int().min(0).max(21) })
+      .default({ people: 4, meals: 10 }),
   })
+  .refine(
+    (s) =>
+      [s.partners, s.surplus, s.waste, s.pantry].every(
+        (rows) => new Set(rows.map((r) => r.id)).size === rows.length,
+      ) &&
+      s.surplus.every(
+        (x) => !x.partner || s.partners.some((p) => p.id === x.partner),
+      ),
+  )
   .refine(
     (s) =>
       new Set(s.meals.map((m) => m.date)).size === s.meals.length &&
@@ -111,6 +203,11 @@ export const empty = (): Space => ({
   visits: [],
   predictions: [],
   samples: [],
+  partners: [],
+  surplus: [],
+  waste: [],
+  pantry: [],
+  household: { people: 4, meals: 10 },
 });
 export function ordered<T extends { date: string }>(rows: T[]) {
   return [...rows].sort((a, b) => b.date.localeCompare(a.date));
@@ -222,6 +319,7 @@ export function demo(): Space {
       event,
       short: false,
       action: i < 7 ? "Portion options" : "",
+      weather: { high: 21 + ((i * 7) % 12), rain: i % 4 ? 0 : 6 + (i % 5) },
       votes: {
         portion: 8 + (i % 6),
         taste: 4,
@@ -234,9 +332,8 @@ export function demo(): Space {
     });
   }
   return {
+    ...empty(),
     meals,
-    predictions: [],
-    samples: [],
     visits: [
       {
         id: "a",
@@ -270,6 +367,8 @@ export function csv(data: Space, mode: string) {
       "event",
       "shortage",
       "intervention",
+      "high_c",
+      "rain_mm",
       "menu_item",
       "prepared_g",
       "unserved_g",
@@ -288,6 +387,8 @@ export function csv(data: Space, mode: string) {
         +m.event,
         +m.short,
         m.action,
+        m.weather?.high ?? null,
+        m.weather?.rain ?? null,
         d.name,
         d.prepared,
         d.unserved,

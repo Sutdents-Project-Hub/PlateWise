@@ -34,9 +34,14 @@ export function MealForm({
         action: "",
         dishes: [freshDish()],
         votes: votes(),
+        weather: null,
       },
   );
   const [error, err] = useState("");
+  const [sky, setSky] = useState({
+    high: String(initial?.weather?.high ?? ""),
+    rain: String(initial?.weather?.rain ?? ""),
+  });
   const [scale, show] = useState(false),
     [tare, setTare] = useState(0),
     [gross, setGross] = useState(0);
@@ -70,10 +75,22 @@ export function MealForm({
                 "Use distinct names. Waste cannot exceed the quantity prepared.",
               ),
             );
+          if ((sky.high === "") !== (sky.rain === ""))
+            return err(
+              t(
+                "請同時填寫溫度與雨量，或都留白。",
+                "Enter both temperature and rain, or leave both blank.",
+              ),
+            );
+          const weather =
+            sky.high === "" ? null : { high: +sky.high, rain: +sky.rain };
           if (
             save({
               ...data,
-              meals: [m, ...data.meals.filter((a) => a.id !== m.id)],
+              meals: [
+                { ...m, weather },
+                ...data.meals.filter((a) => a.id !== m.id),
+              ],
             })
           )
             close();
@@ -128,6 +145,23 @@ export function MealForm({
               {i
                 ? t("有供餐不足", "Food ran out")
                 : t("校園活動日", "School event")}
+            </label>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-3 my-4">
+          {(["high", "rain"] as const).map((k, i) => (
+            <label key={k}>
+              {i
+                ? t("雨量 mm（選填）", "Rain mm (optional)")
+                : t("最高溫 °C（選填）", "High °C (optional)")}
+              <input
+                type="number"
+                step="any"
+                min={i ? 0 : -60}
+                max={i ? 2000 : 60}
+                value={sky[k]}
+                onChange={(e) => setSky({ ...sky, [k]: e.target.value })}
+              />
             </label>
           ))}
         </div>

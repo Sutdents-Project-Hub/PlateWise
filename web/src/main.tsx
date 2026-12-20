@@ -4,9 +4,9 @@ import {
   FlaskConical,
   LayoutDashboard,
   ClipboardList,
-  MessageSquareHeart,
+  HeartHandshake,
+  House,
   ChartNoAxesCombined,
-  UtensilsCrossed,
   Plus,
   Database,
   Languages,
@@ -22,11 +22,14 @@ import {
   type Meal,
   type Space,
 } from "./core";
-import { cn, Modal, type T } from "./ui";
+import { cn, Modal, type Page, type T } from "./ui";
 import { Overview } from "./Overview";
 import { Feedback, Logs, MealForm } from "./Meals";
 import { Plan } from "./Plan";
-import { Dining } from "./Dining";
+import { Rescue } from "./Rescue";
+import { rescueDemo } from "./rescue-core";
+import { Home } from "./Home";
+import { homeDemo } from "./home-core";
 import "@fontsource-variable/manrope";
 import "./style.css";
 const Research = lazy(() => import("./Research"));
@@ -52,7 +55,7 @@ function load(mode: string) {
     const parsed =
       raw === null
         ? mode === "demo"
-          ? demo()
+          ? { ...demo(), ...rescueDemo(), ...homeDemo() }
           : empty()
         : space.parse(JSON.parse(raw));
     return { parsed, raw, broken: false };
@@ -73,7 +76,7 @@ function App() {
   const [mode, switchMode] = useState(get("mode") === "live" ? "live" : "demo");
   const [en, english] = useState(get("lang") !== "zh");
   const t: T = (zh, english) => (en ? english : zh);
-  const [page, go] = useState(0),
+  const [page, go] = useState<Page>("overview"),
     [settings, open] = useState(false);
   const [form, edit] = useState<Meal | undefined | null>(null);
   const [store, setStore] = useState(() => load(mode));
@@ -91,7 +94,7 @@ function App() {
       window.removeEventListener("offline", change);
     };
   }, []);
-  const navigate = (i: number) => {
+  const navigate = (i: Page) => {
     go(i);
     window.scrollTo(0, 0);
   };
@@ -120,57 +123,55 @@ function App() {
     return true;
   };
   const nav = [
-    t("總覽", "Overview"),
-    t("午餐紀錄", "Lunch log"),
-    t("回饋站", "Feedback"),
-    t("供餐預測", "Forecast"),
-    t("外食", "Dining out"),
-    t("研究", "Lab"),
-  ];
-  const icons = [
-    LayoutDashboard,
-    ClipboardList,
-    MessageSquareHeart,
-    ChartNoAxesCombined,
-    UtensilsCrossed,
-    FlaskConical,
-  ];
+    ["overview", t("總覽", "Overview"), t("總覽", "Home"), LayoutDashboard],
+    ["log", t("午餐紀錄", "Lunch log"), t("紀錄", "Log"), ClipboardList],
+    [
+      "forecast",
+      t("供餐預測", "Forecast"),
+      t("預測", "Plan"),
+      ChartNoAxesCombined,
+    ],
+    ["rescue", t("餘食媒合", "Rescue"), t("媒合", "Rescue"), HeartHandshake],
+    ["home", t("家庭外食", "Household"), t("家庭", "House"), House],
+    ["lab", t("研究", "Lab"), t("研究", "Lab"), FlaskConical],
+  ] as const;
   const add = (m?: Meal) => edit(m);
   const props = { t, data, save, add };
-  const title = [
-    t("校園總覽", "Campus overview"),
-    t("午餐紀錄", "Lunch log"),
-    t("用餐回饋站", "Feedback station"),
-    t("供餐預測", "Meal forecast"),
-    t("外食日誌", "Dining journal"),
-    t("公開資料實驗室", "Public data lab"),
-  ];
+  const title: Record<Page, string> = {
+    overview: t("校園總覽", "Campus overview"),
+    log: t("午餐紀錄", "Lunch log"),
+    feedback: t("用餐回饋站", "Feedback station"),
+    forecast: t("供餐預測", "Meal forecast"),
+    rescue: t("餘食媒合", "Surplus rescue"),
+    home: t("家庭與外食", "Household and dining out"),
+    lab: t("公開資料實驗室", "Public data lab"),
+  };
   return (
     <>
       <header>
         <div className="shell top">
-          <button className="brand" onClick={() => navigate(0)}>
+          <button className="brand" onClick={() => navigate("overview")}>
             <img src="/leaf.svg" alt="" />
             PlateWise
           </button>
           <nav>
-            {icons.map((Icon, i) => (
-              <button
-                key={i}
-                aria-label={nav[i]}
-                aria-current={i === page ? "page" : undefined}
-                className={cn("navLink", i === page && "active")}
-                onClick={() => navigate(i)}
-              >
-                <Icon />
-                <span className="max-[380px]:hidden">{nav[i]}</span>
-                <span className="min-[380px]:hidden">
-                  {en
-                    ? ["Home", "Log", "Vote", "Plan", "Dining", "Lab"][i]
-                    : nav[i]}
-                </span>
-              </button>
-            ))}
+            {nav.map(([id, label, short, Icon]) => {
+              const active =
+                id === page || (id === "log" && page === "feedback");
+              return (
+                <button
+                  key={id}
+                  aria-label={label}
+                  aria-current={active ? "page" : undefined}
+                  className={cn("navLink", active && "active")}
+                  onClick={() => navigate(id)}
+                >
+                  <Icon />
+                  <span className="max-[380px]:hidden">{label}</span>
+                  <span className="min-[380px]:hidden">{short}</span>
+                </button>
+              );
+            })}
           </nav>
           <div className="tools">
             {!online && <CloudOff aria-label={t("離線", "Offline")} />}
@@ -189,7 +190,7 @@ function App() {
               onClick={() => open(true)}
             >
               <Database />
-              {page === 5
+              {page === "lab"
                 ? t("資料設定", "Data settings")
                 : simulated
                   ? t("示範資料", "Demo data")
@@ -201,17 +202,33 @@ function App() {
       <main className="shell" key={mode}>
         <div className="row heading">
           <h1>{title[page]}</h1>
-          {page < 4 && page !== 2 && data.meals.length > 0 && !store.broken && (
-            <button className="primary" onClick={() => add()}>
-              <Plus />
-              {t("記錄午餐", "Log lunch")}
-            </button>
-          )}
+          {["overview", "log", "forecast"].includes(page) &&
+            data.meals.length > 0 &&
+            !store.broken && (
+              <button className="primary" onClick={() => add()}>
+                <Plus />
+                {t("記錄午餐", "Log lunch")}
+              </button>
+            )}
         </div>
         {issue && (
           <p role="alert" className="error">
             {issue}
           </p>
+        )}
+        {(page === "log" || page === "feedback") && (
+          <div className="flex gap-2">
+            {(["log", "feedback"] as const).map((id) => (
+              <button
+                key={id}
+                className="secondary"
+                aria-pressed={page === id}
+                onClick={() => navigate(id)}
+              >
+                {title[id]}
+              </button>
+            ))}
+          </div>
         )}
         {store.broken ? (
           <section className="card">
@@ -229,19 +246,22 @@ function App() {
             </button>
           </section>
         ) : (
-          [
-            <Overview {...props} go={navigate} />,
-            <Logs {...props} />,
-            <Feedback {...props} />,
-            <Plan {...props} />,
-            <Dining {...props} />,
-            <Suspense fallback={<p>{t("載入中", "Loading…")}</p>}>
-              <Research t={t} />
-            </Suspense>,
-          ][page]
+          {
+            overview: <Overview {...props} go={navigate} />,
+            log: <Logs {...props} />,
+            feedback: <Feedback {...props} />,
+            forecast: <Plan {...props} />,
+            rescue: <Rescue {...props} />,
+            home: <Home {...props} />,
+            lab: (
+              <Suspense fallback={<p>{t("載入中", "Loading…")}</p>}>
+                <Research t={t} />
+              </Suspense>
+            ),
+          }[page]
         )}
         <footer>
-          {page === 5
+          {page === "lab"
             ? t(
                 "公開資料 · 獨立評估",
                 "Public datasets · Independent of your lunch log",
@@ -283,7 +303,7 @@ function App() {
                   put("mode", k);
                   setStore(load(k));
                   report("");
-                  navigate(0);
+                  navigate("overview");
                   open(false);
                 }}
               >
@@ -337,7 +357,11 @@ function App() {
                     data.meals.length ||
                     data.visits.length ||
                     data.samples.length ||
-                    data.predictions.length
+                    data.predictions.length ||
+                    data.partners.length ||
+                    data.surplus.length ||
+                    data.waste.length ||
+                    data.pantry.length
                   )
                 }
                 onChange={async (e) => {

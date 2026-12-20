@@ -22,7 +22,17 @@ import {
   totals,
   type Meal,
 } from "./core";
-import { Empty, local, num, tips, weight, why, type T, type View } from "./ui";
+import {
+  Empty,
+  local,
+  num,
+  tips,
+  weight,
+  why,
+  type Page,
+  type T,
+  type View,
+} from "./ui";
 
 function Trend({ list, t, edit }: { list: Meal[]; t: T; edit: View["add"] }) {
   const series = list.map((m) => ({ ...totals([m]), m })).reverse();
@@ -91,7 +101,7 @@ export function Overview({
   data,
   add,
   go,
-}: { go: (s: number) => void } & View) {
+}: { go: (page: Page) => void } & View) {
   const [n, setN] = useState(7);
   const list = data.meals.slice(0, n),
     last = data.meals.slice(n, n * 2);
@@ -182,7 +192,7 @@ export function Overview({
         <section className="card">
           <div className="row">
             <h2>{t("剩食最多的菜色", "Most wasted dishes")}</h2>
-            <button className="link" onClick={() => go(1)}>
+            <button className="link" onClick={() => go("log")}>
               {t("紀錄", "Logs")}
               <ChevronRight />
             </button>
@@ -219,7 +229,7 @@ export function Overview({
         <section className="card">
           <div className="row">
             <h2>{t("用餐回饋", "Diner feedback")}</h2>
-            <button className="link" onClick={() => go(2)}>
+            <button className="link" onClick={() => go("feedback")}>
               {t("收集回饋", "Collect")}
               <ArrowRight />
             </button>
@@ -261,7 +271,7 @@ export function Overview({
               "Uses per-dish factors. Missing factors hide estimates. These are waste impacts, not savings.",
             )}
           </p>
-          <button className="link mt-3" onClick={() => go(3)}>
+          <button className="link mt-3" onClick={() => go("forecast")}>
             {t("規劃下次供餐", "Plan a lunch")}
             <ArrowRight />
           </button>

@@ -6,6 +6,8 @@ import type { ReactNode } from "react";
 import type { Space, Meal } from "./core";
 export const cn = (...v: ClassValue[]) => twMerge(clsx(v));
 export type T = (zh: string, en: string) => string;
+export type Page =
+  "overview" | "log" | "feedback" | "forecast" | "rescue" | "home" | "lab";
 export type View = {
   t: T;
   data: Space;
@@ -17,21 +19,27 @@ export const num = (n: number, d = 1) =>
 export const kg = (g: number) => num(g / 1000, 3) + " kg";
 export const weight = (g: number) => (g >= 1000 ? kg(g) : num(g) + " g");
 const labels = new Map<string, [string, string]>();
-for (const pair of Object.entries({
-  白飯: "Rice",
-  照燒雞腿: "Teriyaki chicken",
-  番茄炒蛋: "Tomato & egg",
-  炒高麗菜: "Stir-fried cabbage",
-  試行大小份: "Portion options",
-  巷口麵館: "Corner Noodles",
-  日光食堂: "Sun Kitchen",
-  牛肉麵: "Beef noodles",
-  雞肉飯: "Chicken rice",
-  下次一碗改小份: "Order one small bowl next time",
-})) {
-  labels.set(pair[0], pair);
-  labels.set(pair[1], pair);
-}
+// Register [Traditional Chinese, English] names used by bundled demo records.
+export const learn = (pairs: [string, string][]) => {
+  for (const pair of pairs) {
+    labels.set(pair[0], pair);
+    labels.set(pair[1], pair);
+  }
+};
+learn(
+  Object.entries({
+    白飯: "Rice",
+    照燒雞腿: "Teriyaki chicken",
+    番茄炒蛋: "Tomato & egg",
+    炒高麗菜: "Stir-fried cabbage",
+    試行大小份: "Portion options",
+    巷口麵館: "Corner Noodles",
+    日光食堂: "Sun Kitchen",
+    牛肉麵: "Beef noodles",
+    雞肉飯: "Chicken rice",
+    下次一碗改小份: "Order one small bowl next time",
+  }),
+);
 export const local = (s: string, t: T) => {
   const pair = labels.get(s);
   return pair ? t(...pair) : s;
