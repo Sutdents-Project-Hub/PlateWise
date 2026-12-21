@@ -1,5 +1,7 @@
 # Campus pilot and acceptance checks
 
+A step-by-step two-week plan, the USB scale acceptance test and the photo check are in [pilot.md](pilot.md).
+
 ## Pilot design
 
 1. Agree on the menu, measurement permission and feasible portion changes with staff. Mark unobservable quantities as missing outside the log. Skip meals when the two waste streams cannot be separated.

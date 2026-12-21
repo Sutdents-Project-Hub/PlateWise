@@ -36,7 +36,7 @@ Use the top-right data settings to switch between simulated and local records, e
 
 PlateWise is a local competition prototype. No deployment, cloud account, API key or backend is required. The app stays usable offline. Two buttons contact outside hosts, and only when pressed: the 91 MB photo model (Hugging Face and jsDelivr) and the weather lookup (Open-Meteo). Photos never leave the browser.
 
-Public benchmarks measure prediction errors and simulated decisions. No school has tested PlateWise, so it makes no claim of measured waste reduction. Physical scales and competition eligibility also remain unconfirmed.
+Public benchmarks measure prediction errors and simulated decisions. No school has tested PlateWise, so it makes no claim of measured waste reduction. Physical scales and competition eligibility also remain unconfirmed. The [pilot plan](docs/pilot.md) describes how a school would run the first test and check a scale.
 
 - [Research results, attribution, licenses and reproducible training](web/research/README.md) cover Kuusisto et al., Malefors, Sari et al. and Taiwan’s Ministry of Education. The Swedish source is restricted to noncommercial use.
 - [Preparation decisions](web/research/SUPPLY.md) and [photo estimates](web/research/VISION.md) give methods, errors and limits.
