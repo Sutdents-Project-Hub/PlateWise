@@ -75,6 +75,40 @@ function PhotoInput({
   );
 }
 
+const samples = [
+  { id: 531, measured: 2 / 35 },
+  { id: 456, measured: 33 / 66 },
+  { id: 342, measured: 20 / 21 },
+];
+
+export async function loadSample(index: number, signal: AbortSignal) {
+  const { id, measured } = samples[index];
+  try {
+    const photos = await Promise.all(
+      ["before", "after"].map(async (side) => {
+        const name = `${id}-${side}.jpg`;
+        const response = await fetch(
+          `${import.meta.env.BASE_URL}samples/${name}`,
+          { signal, cache: "no-store" },
+        );
+        if (!response.ok) throw Error();
+        const blob = await response.blob();
+        if (!blob.size || blob.type !== "image/jpeg") throw Error();
+        return new File([blob], name, { type: blob.type });
+      }),
+    );
+    return { photos, measured, next: (index + 1) % samples.length };
+  } catch {
+    return {
+      error: (t: T) =>
+        t(
+          "無法載入範例照片。請確認網路連線後再試，或選擇裝置上的照片。",
+          "Sample photos unavailable. Check your connection and try again, or choose photos on this device.",
+        ),
+    };
+  }
+}
+
 export function PhotoAssist(props: Props) {
   return <Assistant key={JSON.stringify(props.menu)} {...props} />;
 }
@@ -94,6 +128,31 @@ function Assistant({ t, menu, onPick }: Props) {
   const [result, setResult] = useState<PairResult>(),
     [selected, select] = useState<string | null>(null);
   const [before, after] = photos;
+  const [sample, setSample] = useState<number>();
+  const [next, setNext] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [failure, setFailure] = useState<{ error: (t: T) => string }>();
+
+  async function showSample() {
+    setLoading(true);
+    setFailure(undefined);
+    setInvalid(false);
+    const controller = new AbortController();
+    pending.current = controller;
+    const loaded = await loadSample(next, controller.signal);
+    if (controller.signal.aborted) return;
+    pending.current = null;
+    setLoading(false);
+    if (loaded.error) {
+      setFailure(loaded);
+      return;
+    }
+    setPhotos(loaded.photos);
+    setSample(loaded.measured);
+    setNext(loaded.next);
+    setResult(undefined);
+    setGrams("");
+  }
   const gramsInvalid = grams !== "" && !(+grams >= 0.01 && +grams <= 1e8);
   async function run(vision: boolean) {
     if (!before || !after) return;
@@ -140,16 +199,33 @@ function Assistant({ t, menu, onPick }: Props) {
           "Take both photos from the same angle. Keep faces out. Photos stay on this device.",
         )}
       </p>
+      <button
+        type="button"
+        className="secondary"
+        disabled={busy || loading}
+        onClick={showSample}
+      >
+        {loading
+          ? t("載入範例中…", "Loading sample…")
+          : t("使用範例照片", "Use sample photos")}
+      </button>
+      {failure && (
+        <p className="error" role="alert">
+          {failure.error(t)}
+        </p>
+      )}
       {photos.map((file, i) => (
         <PhotoInput
-          key={i}
+          key={sample === undefined ? i : `sample-${next}-${i}`}
           t={t}
           label={
             i ? t("餐後照片", "After eating") : t("餐前照片", "Before eating")
           }
           file={file}
-          disabled={busy}
+          disabled={busy || loading}
           change={(f) => {
+            setSample(undefined);
+            setFailure(undefined);
             const bad =
               f &&
               (f.size > 12000000 ||
@@ -185,7 +261,7 @@ function Assistant({ t, menu, onPick }: Props) {
       <button
         type="button"
         className="secondary"
-        disabled={busy || !before || !after || gramsInvalid}
+        disabled={busy || loading || !before || !after || gramsInvalid}
         onClick={() => run(false)}
       >
         {t("用顏色估算剩食", "Estimate by colour")}
@@ -213,7 +289,7 @@ function Assistant({ t, menu, onPick }: Props) {
           <button
             type="button"
             className="primary"
-            disabled={busy || !before || !after || gramsInvalid}
+            disabled={busy || loading || !before || !after || gramsInvalid}
             onClick={() => run(true)}
           >
             {t("辨識並估算", "Identify and estimate")}
@@ -253,6 +329,17 @@ function Assistant({ t, menu, onPick }: Props) {
               </span>
             )}
           </output>
+          {sample !== undefined && (
+            <p>
+              {t("量測值", "Measured")} {num(sample * 100)}% ·{" "}
+              {t("來源", "Source")}{" "}
+              <a href="https://doi.org/10.17632/cchsk79jkt.1">LeFood-Set</a> (
+              <a href="https://creativecommons.org/licenses/by/4.0/">
+                CC BY 4.0
+              </a>
+              )
+            </p>
+          )}
           {result.low !== null && (
             <p>
               {t(
@@ -293,7 +380,7 @@ function Assistant({ t, menu, onPick }: Props) {
           <button
             type="button"
             className="primary"
-            disabled={gramsInvalid}
+            disabled={loading || gramsInvalid}
             onClick={() =>
               onPick({
                 dish: selected,
