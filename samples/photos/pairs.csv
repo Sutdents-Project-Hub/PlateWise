@@ -1,0 +1,31 @@
+id,dish,english,before,after,start_g,left_g,measured_fraction,clip_outer_fraction
+531,oseng tahu,Stir-fried tofu,pairs/531-before.jpg,pairs/531-after.jpg,35,2,0.05714285714285714,0.017606690096916122
+204,bali putih telur,Balinese-style egg whites,pairs/204-before.jpg,pairs/204-after.jpg,51,3,0.058823529411764705,0.0
+484,tempe bumbu bacem,Sweet braised tempeh,pairs/484-before.jpg,pairs/484-after.jpg,34,2,0.058823529411764705,0.35415612179584155
+17,nasi,Rice,pairs/017-before.jpg,pairs/017-after.jpg,146,6,0.0410958904109589,0.0
+181,opor telur,Eggs in coconut milk,pairs/181-before.jpg,pairs/181-after.jpg,64,4,0.0625,0.0
+166,kroket daging,Meat croquette,pairs/166-before.jpg,pairs/166-after.jpg,27,1,0.037037037037037035,0.06499845552361434
+82,tim,Soft steamed rice,pairs/082-before.jpg,pairs/082-after.jpg,174,6,0.034482758620689655,0.0
+524,orek tempe,Stir-fried tempeh,pairs/524-before.jpg,pairs/524-after.jpg,30,1,0.03333333333333333,0.0
+456,tempe bb kuning,Turmeric tempeh,pairs/456-before.jpg,pairs/456-after.jpg,66,33,0.5,0.7792428417832532
+263,ayam bumbu laos,Galangal chicken,pairs/263-before.jpg,pairs/263-after.jpg,37,18,0.4864864864864865,0.4746957882554895
+282,ayam bumbu bistik,Chicken in steak sauce,pairs/282-before.jpg,pairs/282-after.jpg,58,30,0.5172413793103449,0.7723991159730731
+244,rendang ayam,Chicken rendang,pairs/244-before.jpg,pairs/244-after.jpg,65,31,0.47692307692307695,0.6375985039216492
+502,tahu bulat,Tofu balls,pairs/502-before.jpg,pairs/502-after.jpg,19,9,0.47368421052631576,0.46292858916210716
+229,ayam bumbu srundeng,Chicken with toasted coconut,pairs/229-before.jpg,pairs/229-after.jpg,64,30,0.46875,0.6480484582010089
+330,telur mata sapi,Fried egg,pairs/330-before.jpg,pairs/330-after.jpg,54,25,0.46296296296296297,0.1134795495442783
+192,ikan acar kuning,Fish with turmeric pickles,pairs/192-before.jpg,pairs/192-after.jpg,39,18,0.46153846153846156,0.7590782975482715
+376,tumis bakso,Sautéed meatballs,pairs/376-before.jpg,pairs/376-after.jpg,13,7,0.5384615384615384,0.3983988107268603
+337,oseng bakso,Stir-fried meatballs,pairs/337-before.jpg,pairs/337-after.jpg,24,13,0.5416666666666666,0.4148301212712477
+305,ikan bb asam manis,Sweet and sour fish,pairs/305-before.jpg,pairs/305-after.jpg,46,20,0.43478260869565216,0.518897200118435
+423,perkedel kentang,Potato patty,pairs/423-before.jpg,pairs/423-after.jpg,35,15,0.42857142857142855,0.32556983346100404
+437,tahu bumbu kecap,Tofu in soy sauce,pairs/437-before.jpg,pairs/437-after.jpg,46,27,0.5869565217391305,0.820138386039281
+217,bali telur,Balinese-style eggs,pairs/217-before.jpg,pairs/217-after.jpg,57,23,0.40350877192982454,0.24471268753284137
+342,oseng sosis,Stir-fried sausage,pairs/342-before.jpg,pairs/342-after.jpg,21,20,0.9523809523809523,0.8668034059266589
+393,bali tahu,Balinese-style tofu,pairs/393-before.jpg,pairs/393-after.jpg,67,64,0.9552238805970149,0.6011777671252305
+354,sambel goreng rempela ati,Gizzards and liver in chili sauce,pairs/354-before.jpg,pairs/354-after.jpg,17,16,0.9411764705882353,0.7128929521210696
+463,tempe goreng,Fried tempeh,pairs/463-before.jpg,pairs/463-after.jpg,34,32,0.9411764705882353,1.0
+1,bubur,Porridge,pairs/001-before.jpg,pairs/001-after.jpg,343,330,0.9620991253644315,1.0
+179,opor ayam,Chicken in coconut milk,pairs/179-before.jpg,pairs/179-after.jpg,52,51,0.9807692307692307,0.9723661675148842
+159,telur orak arik,Scrambled eggs,pairs/159-before.jpg,pairs/159-after.jpg,39,39,1.0,0.9658393394273017
+381,dadar jagung goreng,Fried corn fritter,pairs/381-before.jpg,pairs/381-after.jpg,29,29,1.0,1.0
