@@ -1,0 +1,83 @@
+.schoolReportControls {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  min-width: 0;
+}
+.schoolReportControls select,
+.schoolReportControls textarea {
+  width: 100%;
+  min-width: 0;
+}
+.schoolReportActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.schoolReportControls [role="status"]:empty {
+  margin: 0;
+}
+.schoolReport {
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+.schoolReport section,
+.schoolReport footer {
+  margin-top: 0.85rem;
+}
+.schoolReport h2 {
+  font-size: 1rem;
+  margin-bottom: 0.25rem;
+}
+.schoolReport table {
+  width: 100%;
+  margin-top: 0.25rem;
+}
+.schoolReport th,
+.schoolReport td {
+  border-bottom: 1px solid currentColor;
+  padding: 0.22em 0.35em;
+  text-align: left;
+}
+.schoolReport thead th {
+  vertical-align: bottom;
+}
+.schoolReport footer {
+  border-top: 1px solid currentColor;
+  padding-top: 0.4rem;
+}
+.schoolReportPrint {
+  display: none;
+}
+@media print {
+  @page school-report {
+    size: A4;
+    margin: 12mm;
+  }
+  body:has(> .schoolReportPrint):not(:has(> .rescue-print))
+    > :not(.schoolReportPrint) {
+    display: none !important;
+  }
+  body:not(:has(> .rescue-print)) > .schoolReportPrint {
+    display: block;
+    page: school-report;
+    background: white;
+    color: black;
+    font:
+      10pt/1.25 system-ui,
+      sans-serif;
+  }
+  .schoolReportPrint h1 {
+    font-size: 17pt;
+    margin-bottom: 2mm;
+  }
+  .schoolReportPrint h2 {
+    font-size: 11pt;
+    margin-bottom: 0.5mm;
+  }
+  .schoolReportPrint section,
+  .schoolReportPrint footer {
+    margin-top: 2mm;
+    break-inside: avoid;
+  }
+}
