@@ -1,0 +1,126 @@
+.demoIntro .row {
+  margin-top: -6px;
+}
+.demoDismiss {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  color: var(--forest);
+}
+.demoIntro .demoPosition {
+  color: var(--ink);
+  line-height: 1.5;
+}
+.demoSteps {
+  display: grid;
+  gap: 6px;
+  margin-block: 12px 8px;
+  list-style: none;
+}
+.demoSteps button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: start;
+  gap: 9px;
+  padding: 6px 10px;
+  border: 1px solid #d6dfd5;
+  background: #f2f7ed;
+  text-align: start;
+  color: var(--forest);
+}
+.demoSteps svg {
+  width: 16px;
+  margin-inline-start: auto;
+}
+.demoStepNumber {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--forest);
+  color: white;
+  font-size: 12px;
+}
+.overviewNext {
+  min-width: 0;
+  scroll-margin-block-start: 16px;
+}
+.overviewNext:focus {
+  outline: 3px solid var(--forest);
+  outline-offset: 3px;
+  border-radius: 18px;
+}
+:is(.wasteHero, .wasteTrend) {
+  --plate-waste-color: #318062;
+  --unserved-waste-color: var(--lime);
+}
+.wasteHero {
+  align-self: start;
+}
+.wastePair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-block: 10px;
+}
+.wastePile {
+  padding: 10px;
+  border-radius: 10px;
+  background: #f3f7ef;
+  border-top: 4px solid var(--unserved-waste-color);
+}
+.wastePile.plate {
+  border-top-color: var(--plate-waste-color);
+}
+.wastePile p {
+  line-height: 1.45;
+  font-size: 13px;
+}
+.wasteAmount {
+  font-size: clamp(22px, 7vw, 36px);
+  line-height: 1.2;
+  font-weight: 850;
+  margin-block: 3px;
+  overflow-wrap: anywhere;
+}
+.wasteAmount span {
+  font-size: 13px;
+}
+.wasteSummary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.wasteHero .wasteStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.wasteHero .wasteStats > div {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+.wasteHero .wasteStats b {
+  font-size: 14px;
+}
+.wasteTrend :is(.legend i, .bars b span) {
+  background-color: var(--plate-waste-color);
+}
+.wasteTrend :is(.legend span + span i, .bars b) {
+  background-color: var(--unserved-waste-color);
+}
+@media (min-width: 761px) {
+  .demoSteps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .demoSteps button {
+    height: 100%;
+  }
+}
