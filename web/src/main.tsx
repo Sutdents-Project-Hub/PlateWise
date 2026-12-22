@@ -10,7 +10,7 @@ import { createRoot } from "react-dom/client";
 import {
   FlaskConical,
   LayoutDashboard,
-  ClipboardList,
+  Scale,
   HeartHandshake,
   House,
   ChartNoAxesCombined,
@@ -85,6 +85,8 @@ class Guard extends Component<{ t: T; children: ReactNode }> {
   }
 }
 const key = (mode: string) => "platewise.v1." + mode;
+const demoIntroKey = "demo.introDismissed";
+const lunchPages = ["station", "log", "feedback"] as const;
 const freshDemo = (): Space => ({
   ...demo(),
   ...rescueDemo(),
@@ -134,6 +136,10 @@ function App() {
   const [en, english] = useState(get("lang") !== "zh");
   const t: T = (zh, english) => (en ? english : zh);
   const [page, go] = usePage();
+  const [eventDay, setEventDay] = useState(false);
+  const [introDismissed, setIntroDismissed] = useState(
+    () => get(demoIntroKey) === "1",
+  );
   const [settings, open] = useState(false);
   const [form, edit] = useState<Meal | undefined | null>(null);
   const [store, setStore] = useState(() => load(mode));
@@ -156,7 +162,9 @@ function App() {
   useEffect(() => {
     for (const part of Object.values(parts)) part().catch(() => {});
   }, []);
-  const navigate = (i: Page) => {
+  const navigate = (i: Page, nextEventDay = false) => {
+    const forecastEventDay = i === "forecast" && nextEventDay;
+    if (forecastEventDay !== eventDay) setEventDay(forecastEventDay);
     go(i);
     report("");
   };
@@ -190,7 +198,7 @@ function App() {
   };
   const nav = [
     ["overview", t("總覽", "Overview"), t("總覽", "Overview"), LayoutDashboard],
-    ["log", t("午餐紀錄", "Lunch log"), t("紀錄", "Log"), ClipboardList],
+    ["station", t("秤重", "Weigh"), t("秤重", "Weigh"), Scale],
     [
       "forecast",
       t("供餐預測", "Forecast"),
@@ -201,6 +209,7 @@ function App() {
     ["home", t("家庭外食", "Household"), t("家庭", "Home"), House],
     ["lab", t("研究", "Lab"), t("研究", "Lab"), FlaskConical],
   ] as const;
+  const inLunch = lunchPages.some((id) => id === page);
   const add = (m?: Meal) => edit(m);
   const props = { t, data, simulated, save, add };
   const title: Record<Page, string> = {
@@ -223,14 +232,12 @@ function App() {
           </button>
           <nav>
             {nav.map(([id, label, short, Icon]) => {
-              const active =
-                id === page ||
-                (id === "log" && ["station", "feedback"].includes(page));
+              const active = id === page || (id === "station" && inLunch);
               return (
                 <button
                   key={id}
                   aria-label={label}
-                  aria-current={active ? "page" : undefined}
+                  aria-current={id === page ? "page" : active || undefined}
                   data-page={id}
                   className={cn("navLink", active && "active")}
                   onClick={() => navigate(id)}
@@ -294,9 +301,9 @@ function App() {
             {issue}
           </p>
         )}
-        {["log", "station", "feedback"].includes(page) && (
+        {inLunch && (
           <div className="segments">
-            {(["log", "station", "feedback"] as const).map((id) => (
+            {lunchPages.map((id) => (
               <button
                 key={id}
                 aria-label={title[id]}
@@ -334,10 +341,25 @@ function App() {
             <Suspense fallback={<p>{t("載入中", "Loading…")}</p>}>
               {
                 {
-                  overview: <Overview {...props} go={navigate} />,
+                  overview: (
+                    <Overview
+                      {...props}
+                      go={navigate}
+                      dismissIntro={
+                        introDismissed
+                          ? undefined
+                          : () => {
+                              setIntroDismissed(true);
+                              put(demoIntroKey, "1");
+                            }
+                      }
+                    />
+                  ),
                   log: <Logs {...props} />,
+                  // wire: Add go={navigate} once Station accepts it.
                   station: <Station {...props} recognise={recognise} />,
                   feedback: <Feedback {...props} />,
+                  // wire: Add eventDay={eventDay} once Plan accepts it.
                   forecast: <Plan {...props} />,
                   rescue: <Rescue {...props} />,
                   home: <Home {...props} />,
@@ -410,6 +432,8 @@ function App() {
                 if (!put("demo", raw))
                   return report(t("儲存失敗", "Save failed"));
                 clearNotes(true);
+                setIntroDismissed(false);
+                put(demoIntroKey, "0");
                 setStore(load("demo"));
                 restart(epoch + 1);
                 report("");

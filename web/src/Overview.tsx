@@ -1,7 +1,9 @@
 import "./review/review.css";
+import "./overview/overview.css";
+import { DemoIntro } from "./overview/DemoIntro";
 import { findings } from "./review/findings";
 import { Proposal, Trial } from "./Trial";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowUpRight,
   ArrowDownRight,
@@ -42,7 +44,7 @@ function Trend({ list, t, edit }: { list: Meal[]; t: T; edit: View["add"] }) {
     Math.ceil(Math.max(...series.map((r) => r.per)) / 4),
   );
   return (
-    <section className="card">
+    <section className="card wasteTrend">
       <div className="row">
         <h2>{t("每人剩食趨勢", "Waste per diner")}</h2>
         <small>{t("公克 / 人", "g / diner")}</small>
@@ -64,7 +66,7 @@ function Trend({ list, t, edit }: { list: Meal[]; t: T; edit: View["add"] }) {
           </div>
         ))}
         <div className="bars">
-          {series.map(({ m, per, plate, people }, i) => {
+          {series.map(({ m, per, plate, unserved, people }, i) => {
             const label =
               m.date +
               " · " +
@@ -76,7 +78,7 @@ function Trend({ list, t, edit }: { list: Meal[]; t: T; edit: View["add"] }) {
               " g · " +
               t("未供應", "Unserved") +
               " " +
-              num(per - plate / people) +
+              num(unserved / people) +
               " g";
             return (
               <button
@@ -116,7 +118,13 @@ export function Overview({
   save,
   simulated,
   go,
-}: { go: (page: Page) => void } & View) {
+  dismissIntro,
+}: {
+  go: (page: Page, eventDay?: boolean) => void;
+  dismissIntro?: () => void;
+} & View) {
+  const wasteHeading = useRef<HTMLHeadingElement>(null);
+  const next = useRef<HTMLDivElement>(null);
   const [n, setN] = useState(7);
   const measured = weighed(data.meals);
   const list = measured.slice(0, n),
@@ -130,10 +138,44 @@ export function Overview({
     ) : null;
   const cutoff = day(-(new Date().getDay() || 7));
   const props = { t, data, add, save, simulated };
+  const showNext = () => {
+    next.current?.focus({ preventScroll: true });
+    next.current?.scrollIntoView({ block: "start" });
+  };
+  const intro = simulated && dismissIntro && (
+    <DemoIntro
+      t={t}
+      dismiss={() => {
+        dismissIntro();
+        (wasteHeading.current ?? next.current)?.focus({ preventScroll: true });
+      }}
+      weigh={() => go("station")}
+      review={showNext}
+      plan={() => go("forecast", true)}
+    />
+  );
+  const proposal = (list.length > 0 || simulated) && (
+    <div
+      className="overviewNext"
+      ref={next}
+      role="region"
+      aria-label={t("下次午餐試什麼", "What to try next")}
+      tabIndex={-1}
+    >
+      <Proposal
+        key={data.trials.length}
+        cutoff={cutoff}
+        {...props}
+        items={findings(measured.filter((m) => m.date <= cutoff))}
+      />
+    </div>
+  );
   if (!list.length)
     return (
       <>
+        {intro}
         {waiting ?? <Empty add={add} t={t} />}
+        {proposal}
         <Trial {...props} />
       </>
     );
@@ -146,6 +188,7 @@ export function Overview({
     count = sum(Object.values(v));
   return (
     <>
+      {intro}
       <div className="row range flex-wrap">
         <span className="inline-flex items-center gap-2">
           <CalendarDays />
@@ -166,13 +209,38 @@ export function Overview({
         </select>
       </div>
       <div className="duo">
-        <section className="hero reviewHero">
-          <img src="/fields.svg" alt="" />
-          <div className="relative">
-            <h2>{t("平均每人剩食", "Average waste per diner")}</h2>
-            <div className="amount">
-              {num(a.per)} <span>g</span>
-            </div>
+        <section className="card wasteHero">
+          <h2 ref={wasteHeading} tabIndex={-1}>
+            {t("平均每人剩食", "Average waste per diner")}
+          </h2>
+          <div className="wastePair">
+            {[
+              {
+                kind: "unserved",
+                label: t("未供應", "Unserved"),
+                grams: a.unserved,
+                action: t("核對人數與備餐。", "Check headcount and prep."),
+              },
+              {
+                kind: "plate",
+                label: t("餐盤剩食", "Plate waste"),
+                grams: a.plate,
+                action: t("調整份量與菜單。", "Review portions and menus."),
+              },
+            ].map(({ kind, label, grams, action }) => (
+              <div key={kind} className={`wastePile ${kind}`}>
+                <h3>{label}</h3>
+                <div className="wasteAmount">
+                  {num(grams / a.people)} <span>{t("公克", "g")}</span>
+                </div>
+                <p>{action}</p>
+              </div>
+            ))}
+          </div>
+          <div className="wasteSummary">
+            <small>
+              {t("每人合計", "Total per diner")} · {num(a.per)} {t("公克", "g")}
+            </small>
             {change != null ? (
               <div className="flex gap-2 items-center text-sm">
                 <strong
@@ -198,33 +266,28 @@ export function Overview({
               <small>
                 {t(
                   "已記錄 " + list.length + " 餐",
-                  "Based on " + list.length + " meals",
+                  `Based on ${list.length} ${list.length === 1 ? "meal" : "meals"}`,
                 )}
               </small>
             )}
-            <div className="stats">
-              {[
-                [<Scale />, t("剩食總重", "Total waste"), weight(a.waste)],
-                [<UsersRound />, t("用餐人次", "Diners"), num(a.people)],
-                [<ChartPie />, t("剩食比例", "Waste rate"), num(a.rate) + "%"],
-              ].map(([icon, name, value]) => (
-                <div key={String(name)}>
-                  <p>
-                    {icon}
-                    {name}
-                  </p>
-                  <b>{value}</b>
-                </div>
-              ))}
-            </div>
+          </div>
+          <div className="stats wasteStats">
+            {[
+              [<Scale />, t("剩食總重", "Total waste"), weight(a.waste)],
+              [<UsersRound />, t("用餐人次", "Diners"), num(a.people)],
+              [<ChartPie />, t("剩食比例", "Waste rate"), num(a.rate) + "%"],
+            ].map(([icon, name, value]) => (
+              <div key={String(name)}>
+                <p>
+                  {icon}
+                  {name}
+                </p>
+                <b>{value}</b>
+              </div>
+            ))}
           </div>
         </section>
-        <Proposal
-          key={data.trials.length}
-          cutoff={cutoff}
-          {...props}
-          items={findings(measured.filter((m) => m.date <= cutoff))}
-        />
+        {proposal}
       </div>
       <Trial key={data.trials.length} {...props} />
       <div className="duo">
