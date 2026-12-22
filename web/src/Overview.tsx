@@ -3,6 +3,7 @@ import "./overview/overview.css";
 import { DemoIntro } from "./overview/DemoIntro";
 import { findings } from "./review/findings";
 import { Proposal, Trial } from "./Trial";
+import { SchoolReport } from "./report/SchoolReport";
 import { useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -126,6 +127,18 @@ export function Overview({
   const wasteHeading = useRef<HTMLHeadingElement>(null);
   const next = useRef<HTMLDivElement>(null);
   const [n, setN] = useState(7);
+  const [reportOpen, setReportOpen] = useState(false);
+  const reportButton = (
+    <button className="secondary mt-3" onClick={() => setReportOpen(true)}>
+      {t("學校報告", "School report")}
+    </button>
+  );
+  const reportModal = reportOpen && (
+    <SchoolReport
+      {...{ data, t, simulated }}
+      close={() => setReportOpen(false)}
+    />
+  );
   const measured = weighed(data.meals);
   const list = measured.slice(0, n),
     last = measured.slice(n, n * 2);
@@ -175,6 +188,8 @@ export function Overview({
       <>
         {intro}
         {waiting ?? <Empty add={add} t={t} />}
+        {reportButton}
+        {reportModal}
         {proposal}
         <Trial {...props} />
       </>
@@ -286,8 +301,10 @@ export function Overview({
               </div>
             ))}
           </div>
+          {reportButton}
         </section>
         {proposal}
+        {reportModal}
       </div>
       <Trial key={data.trials.length} {...props} />
       <div className="duo">
