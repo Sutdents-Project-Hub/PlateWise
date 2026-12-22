@@ -359,8 +359,13 @@ function App() {
                   // wire: Add go={navigate} once Station accepts it.
                   station: <Station {...props} recognise={recognise} />,
                   feedback: <Feedback {...props} />,
-                  // wire: Add eventDay={eventDay} once Plan accepts it.
-                  forecast: <Plan {...props} />,
+                  forecast: (
+                    <Plan
+                      key={String(eventDay)}
+                      {...props}
+                      eventDay={eventDay}
+                    />
+                  ),
                   rescue: <Rescue {...props} />,
                   home: <Home {...props} />,
                   lab: <Research t={t} />,

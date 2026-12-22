@@ -48,7 +48,7 @@
 }
 .overviewNext {
   min-width: 0;
-  scroll-margin-block-start: 16px;
+  scroll-margin-block-start: 80px;
 }
 .overviewNext:focus {
   outline: 3px solid var(--forest);
