@@ -110,6 +110,14 @@ function reportSections(
                 `在已秤重的午餐中，未供應占剩食重量的 ${share}%。`,
                 `Unserved food made up ${share}% of waste by weight in weighed lunches.`,
               ),
+        ...(data.kinds && summary.unserved
+          ? [
+              t(
+                `未供應平均每人：活動日 ${num(data.kinds.event)} 公克（${data.kinds.events} 餐），一般日 ${num(data.kinds.usual)} 公克（${data.kinds.regular} 餐）。`,
+                `Unserved per diner was ${num(data.kinds.event)} g on event days (${data.kinds.events} lunches) and ${num(data.kinds.usual)} g on regular days (${data.kinds.regular} lunches).`,
+              ),
+            ]
+          : []),
       ],
     },
     ...(data.weighed
@@ -209,7 +217,7 @@ function reportSections(
             lines: [
               t(
                 `已秤重午餐中有 ${summary.short} 次缺餐。`,
-                `${summary.short} shortages among weighed lunches.`,
+                `Weighed lunches with a shortage: ${summary.short}.`,
               ),
             ],
           },

@@ -125,6 +125,26 @@ describe("schoolReport", () => {
     expect(schoolReport(data, end, 4).previous).toEqual(totals(prior));
   });
 
+  it("compares event and regular days only with three weighed lunches of each", () => {
+    const meals = [9, 10, 11, 12, 13, 14].map((d, i) =>
+      lunch("2026-03-" + String(d).padStart(2, "0"), {
+        event: i < 3,
+        people: i < 3 ? 5 : 10,
+      }),
+    );
+    const run = (list: Meal[]) =>
+      schoolReport(
+        { meals: list, surplus: [], trials: [], readings: [] },
+        end,
+        4,
+      ).kinds;
+    expect(run(meals)).toEqual({ events: 3, regular: 3, event: 60, usual: 30 });
+    expect(run(meals.slice(1))).toBeNull();
+    expect(
+      run(meals.map((m, i) => (i === 5 ? { ...m, pending: true } : m))),
+    ).toBeNull();
+  });
+
   it("preserves missing factors independently from available ones", () => {
     const meal = lunch(end);
     meal.dishes[0].price = null;

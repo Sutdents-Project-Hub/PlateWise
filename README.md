@@ -23,7 +23,7 @@ The first visit opens in English with simulated meals. The language button switc
 
 | View | Try this |
 | --- | --- |
-| Overview | Follow the three demo steps. Compare unserved food with plate waste and read the weekly finding, then register a 10-lunch trial. Open the finished demo trial to see its comparison and dates. |
+| Overview | Follow the three demo steps. Compare unserved food with plate waste and read the weekly finding, then register a 10-lunch trial. Open the finished demo trial to see its comparison and dates. **School report** makes a one-page summary to print or copy. |
 | Lunch log | Record diners, prepared food, unserved food and plate waste in grams. Tick **weighed later** to keep a lunch out of results until its waste is on the scale. |
 | Weighing station | The demo starts with a simulated scale. Tare, then add 1.5 kg and 1.2 kg. Each steady increase is logged once. Finish, apply the totals and continue to the forecast. A USB scale and camera assist are optional. |
 | Feedback station | Collect anonymous votes on one device. Repeat votes are possible. |

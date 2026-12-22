@@ -39,6 +39,9 @@
   padding: 0.22em 0.35em;
   text-align: left;
 }
+.schoolReport tbody th {
+  overflow-wrap: normal;
+}
 .schoolReport thead th {
   vertical-align: bottom;
 }

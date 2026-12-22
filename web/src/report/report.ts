@@ -28,6 +28,22 @@ export function schoolReport(
     ),
   );
   const summary = totals(ready);
+  // Too few lunches of either kind would say more about one day than the kind.
+  const events = ready.filter((meal) => meal.event);
+  const regular = ready.filter((meal) => !meal.event);
+  const perDiner = (meals: typeof ready) => {
+    const { unserved, people } = totals(meals);
+    return unserved / people;
+  };
+  const kinds =
+    events.length >= 3 && regular.length >= 3
+      ? {
+          events: events.length,
+          regular: regular.length,
+          event: perDiner(events),
+          usual: perDiner(regular),
+        }
+      : null;
   const weekly = Array.from({ length: weeks }, (_, index) => {
     const first = offset(start, index * 7);
     const last = offset(first, 6);
@@ -77,6 +93,7 @@ export function schoolReport(
     priorCount: prior.length,
     previous: prior.length >= 5 ? totals(prior) : null,
     summary,
+    kinds,
     weekly,
     dishes: rank(ready)
       .filter((dish) => dish.waste > 0)
