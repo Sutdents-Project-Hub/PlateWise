@@ -857,7 +857,7 @@ function Session({
             </div>
             {source === "simulated" && (
               <div className="flex flex-wrap gap-2">
-                {[50, 120, 0].map((g) => (
+                {[1500, 1200, 0].map((g) => (
                   <button
                     key={g}
                     className="primary flex-1 px-2! min-h-14!"

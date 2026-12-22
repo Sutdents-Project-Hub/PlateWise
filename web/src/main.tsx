@@ -356,8 +356,9 @@ function App() {
                     />
                   ),
                   log: <Logs {...props} />,
-                  // wire: Add go={navigate} once Station accepts it.
-                  station: <Station {...props} recognise={recognise} />,
+                  station: (
+                    <Station {...props} recognise={recognise} go={navigate} />
+                  ),
                   feedback: <Feedback {...props} />,
                   forecast: (
                     <Plan

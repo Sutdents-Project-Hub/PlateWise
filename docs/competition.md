@@ -10,7 +10,7 @@ Record the app at phone size (390 × 844), in English and with a clean browser p
 | --- | --- | --- |
 | 0–20 | Photo of a lunch line, or the overview | From January 2027 Taiwan stops feeding food waste to pigs. Some cities already have schools record their lunch waste. A single number does not tell a kitchen what to change. |
 | 20–35 | Overview | Two kinds of waste, side by side. Never served means check the headcount and the batch. Left on plates means check portions and the menu. |
-| 35–70 | Step 1, Weigh | Tare, add 120 g and 50 g. Each steady weight is logged without typing. Finish weighing, apply, and follow the button to the forecast. |
+| 35–70 | Step 1, Weigh | Tare, add 1.5 kg and 1.2 kg. Each steady weight is logged without typing. Finish weighing. Apply replaces the earlier 2.654 kg for rice left on plates with 2.7 kg. Follow the button to the forecast. |
 | 70–85 | Overview, step 2 | On event days much more food is never served. One class is away and the kitchen was not told. |
 | 85–120 | Step 3, Forecast | With School event on, the app expects about 90 diners and suggests 16.5 kg of rice. The last five event lunches averaged 20.72 kg cooked with 5.177 kg never served. Turn the event off to see about 110 diners and 21 kg. Turn it back on and raise the cost of running short from 4× to 9×. The suggestion climbs to 18 kg, because a shortage hurts more than leftovers. |
 | 120–135 | Forecast | Point at the shortage risk. The app has 14 similar lunches and wants 20, so it shows no percentage. It says when it does not know. |
