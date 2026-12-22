@@ -10,7 +10,7 @@ import { createRoot } from "react-dom/client";
 import {
   FlaskConical,
   LayoutDashboard,
-  Scale,
+  Utensils,
   HeartHandshake,
   House,
   ChartNoAxesCombined,
@@ -204,7 +204,7 @@ function App() {
   };
   const nav = [
     ["overview", t("總覽", "Overview"), t("總覽", "Overview"), LayoutDashboard],
-    ["station", t("秤重", "Weigh"), t("秤重", "Weigh"), Scale],
+    ["station", t("剩食", "Leftovers"), t("剩食", "Waste"), Utensils],
     [
       "forecast",
       t("供餐預測", "Forecast"),
@@ -235,7 +235,7 @@ function App() {
   const title: Record<Page, string> = {
     overview: t("校園總覽", "Campus overview"),
     log: t("午餐紀錄", "Lunch log"),
-    station: t("秤重站", "Weighing station"),
+    station: t("剩食登記", "Leftover log"),
     feedback: t("用餐回饋站", "Feedback station"),
     forecast: t("供餐預測", "Meal forecast"),
     rescue: t("餘食媒合", "Surplus rescue"),
@@ -344,7 +344,7 @@ function App() {
                 {
                   {
                     log: t("紀錄", "Log"),
-                    station: t("秤重", "Weigh"),
+                    station: t("剩食", "Leftovers"),
                     feedback: t("回饋", "Feedback"),
                   }[id]
                 }

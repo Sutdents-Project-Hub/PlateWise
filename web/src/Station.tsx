@@ -176,9 +176,7 @@ function Session({
 }: Props & Shared & { meal: Meal }) {
   const [kind, change] = useState<Reading["kind"]>("plate");
   const [dish, pick] = useState(meal.dishes[0].name);
-  const [source, switchTo] = useState<Reading["source"]>(
-    simulated ? "simulated" : "manual",
-  );
+  const [source, switchTo] = useState<Reading["source"]>("manual");
   const [unit, setUnit] = useState<Unit>("");
   const [invalid, reject] = useState<{
     line: string;
@@ -350,7 +348,7 @@ function Session({
         " · " +
         weight(sum(list)) +
         " · " +
-        t("已記錄第 " + count + " 次", "Saved weighing " + count),
+        t("已記錄第 " + count + " 筆", "Saved entry " + count),
     );
     type("");
     return true;
@@ -573,7 +571,7 @@ function Session({
   };
   const totals = { plate: weighed("plate"), unserved: weighed("unserved") };
   const shownTotal = (grams: number | null) =>
-    grams === null ? t("尚未秤", "not weighed yet") : weight(grams);
+    grams === null ? t("尚未登記", "not logged yet") : weight(grams);
   const name = (x: Target) => local(x.dish, t) + " · " + kinds[x.kind];
   return (
     <>
@@ -596,8 +594,8 @@ function Session({
       </div>
       <div className="text-sm">
         {t(
-          "分開秤是因為對策不同：未供應看人數與備餐，餐盤看份量與菜單。",
-          "Weighed apart because the fixes differ: prep and headcount versus portions and menu.",
+          "分開記是因為對策不同：未供應看人數與備餐，餐盤看份量與菜單。",
+          "Logged apart because the fixes differ: prep and headcount versus portions and menu.",
         )}{" "}
         <details className="inline">
           <summary className="inline underline cursor-pointer">
@@ -621,25 +619,30 @@ function Session({
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap gap-2">
-        {(["manual", "scale", "simulated"] as const).map((s) =>
-          s === "simulated" && !simulated ? null : (
-            <button
-              key={s}
-              className="secondary grow px-2! whitespace-nowrap"
-              aria-pressed={source === s}
-              onClick={() => {
-                if (source !== s) {
-                  disconnect();
-                  switchTo(s);
-                }
-              }}
-            >
-              {sources[s]}
-            </button>
-          ),
-        )}
-      </div>
+      <details>
+        <summary>
+          {t("連接電子秤（選填）", "Connect a scale (optional)")}
+        </summary>
+        <div className="flex flex-wrap gap-2">
+          {(["manual", "scale", "simulated"] as const).map((s) =>
+            s === "simulated" && !simulated ? null : (
+              <button
+                key={s}
+                className="secondary grow px-2! whitespace-nowrap"
+                aria-pressed={source === s}
+                onClick={() => {
+                  if (source !== s) {
+                    disconnect();
+                    switchTo(s);
+                  }
+                }}
+              >
+                {sources[s]}
+              </button>
+            ),
+          )}
+        </div>
+      </details>
       {source === "scale" && (
         <>
           <p className="text-sm">
@@ -796,9 +799,12 @@ function Session({
             }}
           >
             <label>
-              {t("含容器總重 (g)", "Gross weight (g)")}
+              {offset
+                ? t("含容器總重 (g)", "Weight with container (g)")
+                : t("重量 (g)", "Weight (g)")}
               <input
                 inputMode="numeric"
+                placeholder={t("例如 2700", "e.g. 2700")}
                 value={manual}
                 onChange={(e) => type(e.target.value)}
               />
@@ -810,13 +816,13 @@ function Session({
                 disabled={!valid}
                 onClick={tare}
               >
-                {t("容器歸零", "Tare")}
+                {t("設為空容器重", "Set as empty container")}
               </button>
               <button
                 className="primary flex-1"
                 disabled={!valid || raw <= offset}
               >
-                {t("記錄淨重", "Record net")}{" "}
+                {t("記錄", "Record")}{" "}
                 {valid && raw > offset ? weight(raw - offset) : ""}
               </button>
             </div>
@@ -913,21 +919,31 @@ function Session({
             </p>
           </>
         )}
-        <p className="text-sm">
-          {t("容器重量", "Tare")} · {weight(offset)}
-        </p>
+        {(source !== "manual" || offset > 0) && (
+          <p className="text-sm">
+            {t("容器重量", "Container")} · {weight(offset)}
+          </p>
+        )}
         <p role="status" aria-atomic="true" className="font-bold">
           {message}
         </p>
         {(totals.plate !== null || totals.unserved !== null) && (
           <p className="text-sm" data-testid="weighed-totals">
-            {t("這餐已秤到的合計", "Weighed for this lunch")} ·{" "}
+            {t("這餐已登記的合計", "Logged for this lunch")} ·{" "}
             {t("餐盤剩食", "Plate waste")} <b>{shownTotal(totals.plate)}</b>
             {" · "}
             {t("供餐剩餘", "Unserved")} <b>{shownTotal(totals.unserved)}</b>
             {lunchRows.some((r) => r.source === "simulated") &&
               " · " + t("含模擬讀值", "includes simulated readings")}
           </p>
+        )}
+        {lunchRows.length > 0 && (
+          <button
+            className="secondary w-full"
+            onClick={() => document.getElementById("leftover-totals")?.focus()}
+          >
+            {t("核對並套用到午餐", "Review and apply to lunch")} ↓
+          </button>
         )}
         <button
           className="secondary"
@@ -947,7 +963,7 @@ function Session({
               );
           }}
         >
-          {t("撤銷上次秤重", "Undo last")} {last && weight(last.grams)}
+          {t("撤銷上一筆", "Undo last")} {last && weight(last.grams)}
         </button>
       </div>
       {source !== "manual" && (
@@ -1158,8 +1174,12 @@ function Totals({
     else complain(failed);
   }
   return (
-    <section className="card space-y-4 self-start">
-      <h2>{t("秤重總計", "Station totals")}</h2>
+    <section
+      id="leftover-totals"
+      tabIndex={-1}
+      className="card space-y-4 self-start scroll-mt-20"
+    >
+      <h2>{t("剩食總計", "Leftover totals")}</h2>
       <p>
         {t(
           "套用會取代午餐重量並保留讀值。關閉分頁前都能復原。",
@@ -1189,7 +1209,7 @@ function Totals({
       )}
       {meal.pending && (
         <div className="space-y-2">
-          <strong>{t("待秤午餐", "Weighing pending")}</strong>
+          <strong>{t("待登記的午餐", "Leftovers pending")}</strong>
           {missing.length > 0 && (
             <p>
               {t("尚待確認", "Still needed")} ·{" "}
@@ -1207,10 +1227,10 @@ function Totals({
                   m.id === meal.id ? { ...m, pending: false } : m,
                 ),
               };
-              say(save(next) ? t("這餐已秤完", "Weighing complete") : failed);
+              say(save(next) ? t("這餐已登記完", "Lunch complete") : failed);
             }}
           >
-            {t("這餐已秤完", "Finish weighing this lunch")}
+            {t("這餐已登記完", "Finish this lunch")}
           </button>
         </div>
       )}
@@ -1317,15 +1337,15 @@ function Totals({
             >
               <strong>{title}</strong>
               <div>
-                {t("秤重", "Station")} · <b>{weight(total)}</b> ({rows.length}{" "}
-                {t("次", "weighed")})
+                {t("已登記", "Logged")} · <b>{weight(total)}</b> ({rows.length}{" "}
+                {t("筆", rows.length === 1 ? "entry" : "entries")})
               </div>
               <div>
                 {t("午餐", "Lunch")} · {weight(d[kind])}
               </div>
               {different && (rows.length > 0 || receipt || meal.pending) && (
                 <p className={rows.length || receipt ? "error" : "text-sm"}>
-                  {t("午餐與秤重不一致", "Lunch and station differ")}
+                  {t("午餐與登記不一致", "Lunch and log differ")}
                 </p>
               )}
               {(["manual", "scale", "simulated"] as const).map((s) => {
@@ -1379,7 +1399,7 @@ function Totals({
       {rest.length > 0 && (
         <details className="border-t border-gray-200">
           <summary>
-            {t("未在這裡秤重", "Not weighed here")} · {rest.length}
+            {t("未在這裡登記", "Not logged here")} · {rest.length}
           </summary>
           {rest.map((f) => (
             <div key={f.id} className="row text-sm py-1.5">

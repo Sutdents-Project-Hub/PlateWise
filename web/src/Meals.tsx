@@ -111,8 +111,8 @@ export function MealForm({
           if (!readings.every((r) => r !== null))
             return err(
               t(
-                "移除的菜已有秤重紀錄，請先在秤重站撤銷。",
-                "A removed dish has weighings. Undo them in the weighing station first.",
+                "移除的菜已有剩食紀錄，請先到剩食登記撤銷。",
+                "A removed dish has leftover entries. Undo them in the leftover log first.",
               ),
             );
           const weather =
