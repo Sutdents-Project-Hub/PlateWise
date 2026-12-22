@@ -82,16 +82,18 @@ function reportSections(
       ),
     );
   }
-  const burden = [];
-  if (summary.price != null)
-    burden.push(t("食材成本", "Food cost") + " · NT$ " + num(summary.price, 0));
-  if (summary.carbon != null)
-    burden.push(
-      t("碳足跡", "Carbon footprint") +
-        " · " +
-        num(summary.carbon) +
-        " kg CO₂e",
-    );
+  const missing = t(
+    "部分菜色缺係數，未估算",
+    "not estimated, some dishes have no factor",
+  );
+  const burden = [
+    t("食材成本", "Food cost") +
+      " · " +
+      (summary.price == null ? missing : "NT$ " + num(summary.price, 0)),
+    t("碳足跡", "Carbon footprint") +
+      " · " +
+      (summary.carbon == null ? missing : num(summary.carbon) + " kg CO₂e"),
+  ];
   return [
     {
       title: t("本期結論", "Summary"),
@@ -207,7 +209,7 @@ function reportSections(
         ),
       ],
     },
-    ...(burden.length
+    ...(data.weighed
       ? [{ title: t("估算剩食負擔", "Estimated waste burden"), lines: burden }]
       : []),
     ...(data.weighed
@@ -240,11 +242,11 @@ function ReportBody({
   return (
     <>
       {printTitle && <h1>{printTitle}</h1>}
-      <header>
+      <div>
         {intro.map((line, index) => (
           <p key={line}>{index === 0 ? <strong>{line}</strong> : line}</p>
         ))}
-      </header>
+      </div>
       {sections.map(({ title, lines, table }) => (
         <section key={title}>
           <h2>{title}</h2>
