@@ -16,14 +16,15 @@ The goal is a baseline, not a verdict. Two weeks of weighed lunches show whether
 
 - Get written approval from the school and the kitchen. No photos of people. Diners are counted, never named.
 - Pick one device and switch it to **Local data** (Data settings). Use the same browser profile every day. Export a JSON backup after every lunch.
-- Agree on bins: one per dish for unserved food, one shared bin for plate waste. Weigh each empty bin once and write its weight on it.
+- Agree on bins. Keep unserved food and plate waste apart every time. Weigh each empty bin once and write its weight on it.
+- Choose one way to log and keep it. With one bin per dish on both sides, log each dish. With one mixed plate bin, log the lunch as a single entry named **Whole lunch** with the totals for all dishes. That still shows the two causes, but gives no advice per dish. Never split a mixed bin by guessing.
 - Run one practice lunch. Its numbers are not kept.
 
 **Each lunch**
 
 1. Before service, save a forecast for each dish (Forecast → View forecast and save).
 2. Log the lunch: date, diners, events and any shortage. Tick **Waste will be weighed later**.
-3. After service, weigh unserved food per dish and plate waste in one bin. Use the weighing station with a scale, or a kitchen scale and manual entry.
+3. After service, weigh unserved food and plate waste the way you chose. Use the weighing station with a scale, or a kitchen scale and manual entry.
 4. Apply the totals, untick it and export the backup.
 5. Write anything unusual in a shared notebook, such as a menu swap or a fire drill. Use the lunch's intervention field only for a change being tested.
 
@@ -39,7 +40,7 @@ The goal is a baseline, not a verdict. Two weeks of weighed lunches show whether
 | --- | --- |
 | Lunches fully weighed | 8 of 10 or more |
 | Minutes of weighing per lunch | Recorded each day, aim for under 15 |
-| Dishes with unserved food and plate waste kept apart | All weighed dishes |
+| Lunches with unserved food and plate waste kept apart | All weighed lunches |
 | Forecast error per dish | Reported with its sign, no target |
 | Problems staff raised | Listed, with what was changed |
 
