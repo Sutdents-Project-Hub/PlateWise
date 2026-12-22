@@ -1,6 +1,10 @@
 # PlateWise
 
-A kilogram of rice left in the serving tray calls for a different decision than a kilogram scraped from plates. PlateWise helps students and cafeteria staff weigh both, decide how much to prepare, pass on safe surplus and test one change at a time.
+**School lunch waste comes in two kinds, and they need different fixes.** Food that was never served points to headcount and batch size. Food left on plates points to portions, menu or time to eat. A single total hides which one you have.
+
+PlateWise is an offline phone app for school kitchens and the students who help them. Weigh the two apart, see what to change and get a suggested quantity for tomorrow's lunch.
+
+It matters now because Taiwan bans feeding food waste to pigs from January 2027, and schools in cities such as Taipei and Tainan already record their lunch waste. [Why now, who decides and what exists already](docs/market.md) lists the sources. No school has used PlateWise yet, and all campus records in the demo are simulated.
 
 ## Try it locally
 
@@ -19,11 +23,11 @@ The first visit opens in English with simulated meals. The language button switc
 
 | View | Try this |
 | --- | --- |
-| Overview | Read waste per diner and the weekly finding, then register a 10-lunch trial. Open the finished demo trial to see its comparison and dates. |
+| Overview | Follow the three demo steps. Compare unserved food with plate waste and read the weekly finding, then register a 10-lunch trial. Open the finished demo trial to see its comparison and dates. |
 | Lunch log | Record diners, prepared food, unserved food and plate waste in grams. Tick **weighed later** to keep a lunch out of results until its waste is on the scale. |
-| Weighing station | Choose **Simulated**, tare, then add 120 g and 50 g. Each steady increase is logged once. Apply the totals to the lunch. A USB scale and camera assist are optional. |
+| Weighing station | The demo starts with a simulated scale. Tare, then add 120 g and 50 g. Each steady increase is logged once. Finish, apply the totals and continue to the forecast. A USB scale and camera assist are optional. |
 | Feedback station | Collect anonymous votes on one device. Repeat votes are possible. |
-| Forecast | Start from the estimated attendance or type your own count. Choose dishes and how costly running short would be. Compare the suggested preparation with the usual amount and its shortage risk. |
+| Forecast | Start from the estimated attendance or type your own count. Tick **School event** and choose how costly running short would be. Compare the suggestion with what was cooked and left at similar past lunches. |
 | Rescue | Match unserved food with nearby partners by time, storage, allergens and daily capacity. Reserve, hand over and correct the collected weight. Nothing is sent automatically. |
 | Household | Log waste at home, use up a purchase in parts and get a shopping amount based on recent weeks. Dining out shows the last leftovers for a chosen restaurant branch. No location tracking. |
 | Lab | Compare two photos of one dish, replay a Finnish school day, inspect the Swedish preparation simulation and search Taiwanese menus. |
@@ -40,7 +44,8 @@ Public benchmarks measure prediction errors and simulated decisions. No school h
 
 - [Research results, attribution, licenses and reproducible training](web/research/README.md) cover Kuusisto et al., Malefors, Sari et al. and Taiwan’s Ministry of Education. The Swedish source is restricted to noncommercial use.
 - [Preparation decisions](web/research/SUPPLY.md) and [photo estimates](web/research/VISION.md) give methods, errors and limits.
-- [Three-minute demo and comparison with HLA Eco-OS](docs/competition.md)
+- [Three-minute demo, judge questions and comparison with HLA Eco-OS](docs/competition.md) and [Devpost draft](docs/devpost.md)
+- [Market research](docs/market.md) and [user tests and interview questions](docs/user-tests.md)
 - [Campus pilot and acceptance checks](docs/project-overview.md)
 - [Architecture and model boundaries](docs/architecture.md)
 - [Development commands](web/README.md) and [project profile](docs/project-profile.md)
