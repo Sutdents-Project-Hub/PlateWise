@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { day, ordered, sum, type Reading, type Meal, type Space } from "./core";
 import { Empty, Modal, local, weight, type Page, type View } from "./ui";
 import {
@@ -41,10 +41,17 @@ type Shared = {
   notes: Note[];
   desk: Desk;
   update: (change: (desk: Desk) => Desk) => void;
+  // A USB scale that has not settled blocks applying. The state drives the
+  // page, the function answers for this exact moment.
+  moving: boolean;
+  markMoving: (moving: boolean) => void;
+  movingNow: RefObject<() => boolean>;
 };
 function useDesk(demo: boolean): Shared {
   const name = receiptKey(demo);
   const [notes, setNotes] = useState(() => readNotes(demo));
+  const [moving, markMoving] = useState(false);
+  const movingNow = useRef(() => false);
   const [desk, show] = useState<Desk>(() => {
     try {
       return {
@@ -72,7 +79,7 @@ function useDesk(demo: boolean): Shared {
     }
     show(next);
   }
-  return { notes, desk, update };
+  return { notes, desk, update, moving, markMoving, movingNow };
 }
 
 export function Station(props: Props) {
@@ -163,6 +170,9 @@ function Session({
   meal,
   recognise,
   notes,
+  desk,
+  markMoving,
+  movingNow,
 }: Props & Shared & { meal: Meal }) {
   const [kind, change] = useState<Reading["kind"]>("plate");
   const [dish, pick] = useState(meal.dishes[0].name);
@@ -224,13 +234,14 @@ function Session({
     const timer = window.setInterval(() => {
       const now = performance.now();
       handler.current.tick(now);
+      markMoving(movingNow.current());
       markStale(now - lastSample.current > 4500);
       markOverdue(
         waitingSince.current !== null && now - waitingSince.current > 4500,
       );
     }, 500);
     return () => window.clearInterval(timer);
-  }, [connection]);
+  }, [connection, markMoving, movingNow]);
   const error = t(
     "未儲存，請檢查空間或重新整理。",
     "Not saved. Check storage or reload.",
@@ -238,6 +249,7 @@ function Session({
   const menu = meal.dishes.map((d) => d.name);
   function reset() {
     detect.current = null;
+    markMoving(false);
     hold.current = null;
     wait(null);
     waitingSince.current = null;
@@ -432,6 +444,7 @@ function Session({
     const bin = detect.current;
     if (!bin) return;
     follow(bin.push(input, now));
+    markMoving(movingNow.current());
     const view = detect.current?.view();
     if (!view) return;
     if (view.unrecorded(input.grams)) {
@@ -468,6 +481,8 @@ function Session({
   }
   useLayoutEffect(() => {
     handler.current = { receive, unreadable, lost, tick, leave };
+    movingNow.current = () =>
+      source === "scale" && !!detect.current?.view().moving(performance.now());
   });
   useLayoutEffect(() => {
     // Reloading or closing the tab skips React's cleanup.
@@ -548,6 +563,17 @@ function Session({
       "Weight not recorded. Let the scale settle or check the division.",
     ),
   };
+  // No reading and no confirmed zero means unknown, not zero.
+  const weighed = (k: Reading["kind"]) => {
+    const rows = lunchRows.filter((r) => r.kind === k);
+    return rows.length ||
+      menu.every((d) => desk.receipts[JSON.stringify([meal.id, d, k])])
+      ? sum(rows.map((r) => r.grams))
+      : null;
+  };
+  const totals = { plate: weighed("plate"), unserved: weighed("unserved") };
+  const shownTotal = (grams: number | null) =>
+    grams === null ? t("尚未秤", "not weighed yet") : weight(grams);
   const name = (x: Target) => local(x.dish, t) + " · " + kinds[x.kind];
   return (
     <>
@@ -893,30 +919,12 @@ function Session({
         <p role="status" aria-atomic="true" className="font-bold">
           {message}
         </p>
-        {lunchRows.length > 0 && (
+        {(totals.plate !== null || totals.unserved !== null) && (
           <p className="text-sm" data-testid="weighed-totals">
             {t("這餐已秤到的合計", "Weighed for this lunch")} ·{" "}
-            {t("餐盤剩食", "Plate waste")}{" "}
-            <b>
-              {weight(
-                sum(
-                  lunchRows
-                    .filter((r) => r.kind === "plate")
-                    .map((r) => r.grams),
-                ),
-              )}
-            </b>
+            {t("餐盤剩食", "Plate waste")} <b>{shownTotal(totals.plate)}</b>
             {" · "}
-            {t("供餐剩餘", "Unserved")}{" "}
-            <b>
-              {weight(
-                sum(
-                  lunchRows
-                    .filter((r) => r.kind === "unserved")
-                    .map((r) => r.grams),
-                ),
-              )}
-            </b>
+            {t("供餐剩餘", "Unserved")} <b>{shownTotal(totals.unserved)}</b>
             {lunchRows.some((r) => r.source === "simulated") &&
               " · " + t("含模擬讀值", "includes simulated readings")}
           </p>
@@ -992,19 +1000,23 @@ function Totals({
   desk,
   notes,
   update,
+  moving,
+  movingNow,
   go,
 }: View & Shared & { meal: Meal; go?: Props["go"] }) {
   const [message, say] = useState("");
   const [ask, setAsk] = useState<Ask | null>(null);
   const [problem, complain] = useState("");
-  const [done, finished] = useState<{ title: string; amount: number } | null>(
+  const [done, finished] = useState<{ id: string; amount: number } | null>(
     null,
   );
+  const status = useRef<HTMLParagraphElement>(null);
   const result = useRef<HTMLDivElement>(null);
   const language = t("中", "en");
   useLayoutEffect(() => say(""), [language]);
-  const blocked = notes.some((n) => n.meal === meal.id);
-  const blockedNow = () => readNotes(simulated).some((n) => n.meal === meal.id);
+  const blocked = moving || notes.some((n) => n.meal === meal.id);
+  const blockedNow = () =>
+    movingNow.current() || readNotes(simulated).some((n) => n.meal === meal.id);
   const labels = {
     plate: t("餐盤剩食", "Plate waste"),
     unserved: t("供餐剩餘", "Unserved"),
@@ -1106,11 +1118,11 @@ function Totals({
         " · " +
         (undo ? t("已復原", "Restored") : t("已確認", "Confirmed")),
     );
-    finished(undo ? null : { title: f.title, amount });
-    // The apply button is disabled now, so move focus to the result.
+    finished(undo ? null : { id: f.id, amount });
+    // The button is disabled or gone now, so move focus to the outcome.
     window.setTimeout(() => {
       if (!document.activeElement || document.activeElement === document.body)
-        result.current?.focus();
+        (result.current ?? status.current)?.focus();
     }, 50);
     return true;
   }
@@ -1202,7 +1214,9 @@ function Totals({
           </button>
         </div>
       )}
-      <p role="status">{message}</p>
+      <p role="status" ref={status} tabIndex={-1}>
+        {message}
+      </p>
       {done && (
         <div
           ref={result}
@@ -1211,8 +1225,8 @@ function Totals({
           data-testid="apply-result"
         >
           <strong>
-            {done.title} · {t("午餐重量已更新為", "Lunch weight is now")}{" "}
-            {weight(done.amount)}
+            {fields.find((f) => f.id === done.id)?.title} ·{" "}
+            {t("午餐重量已更新為", "Lunch weight is now")} {weight(done.amount)}
           </strong>
           {go && (
             <div>

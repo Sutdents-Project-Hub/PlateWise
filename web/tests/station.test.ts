@@ -457,3 +457,20 @@ it("is unsure after silence or a lift, and sure again once steady", () => {
   for (const at of [900, 1500, 2200]) push(400, at);
   expect(bin.view().unsure(2300)).toBe(false);
 });
+it("counts as moving until the latest readings agree, even within tolerance", () => {
+  const bin = detector(400);
+  const push = (grams: number, at: number, stable = true) =>
+    bin.push({ grams, stable }, at);
+  expect(bin.view().moving(0)).toBe(true);
+  for (const at of [100, 700, 1300]) push(400, at);
+  expect(bin.view().moving(1400)).toBe(false);
+  // An unstable flag inside the tolerance raises no warning, but still moves.
+  push(402, 1500, false);
+  expect(bin.view().unrecorded(402)).toBe(false);
+  expect(bin.view().moving(1500)).toBe(true);
+  for (const at of [1700, 2300, 2900]) push(402, at);
+  expect(bin.view().moving(3000)).toBe(false);
+  expect(bin.view().moving(6000)).toBe(true);
+  bin.skip(3100);
+  expect(bin.view().moving(3100)).toBe(true);
+});

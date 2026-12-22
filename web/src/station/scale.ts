@@ -84,7 +84,8 @@ export function detector(tare = 0, division = 1, started = 0) {
   let level = tare,
     last = started,
     bad = 0,
-    stopped = false;
+    stopped = false,
+    settled = false;
   let suspect: number | null = null,
     below: number | null = null;
   const still = steady(division);
@@ -97,6 +98,7 @@ export function detector(tare = 0, division = 1, started = 0) {
     if (now - last > 3000) {
       suspect ??= last + 3000;
       still.clear();
+      settled = false;
       below = null;
     }
     if (suspect !== null && now - suspect >= 10000) return stop("moved");
@@ -113,6 +115,7 @@ export function detector(tare = 0, division = 1, started = 0) {
     } else below = null;
     if (level - grams >= threshold) suspect ??= now;
     const low = still.push({ grams, stable }, now);
+    settled = low !== null;
     if (low === null) return step;
     const delta = low - level;
     if (delta < -tolerance) return stop("dropped");
@@ -129,6 +132,7 @@ export function detector(tare = 0, division = 1, started = 0) {
       const step = tick(now);
       if (stopped) return step;
       still.clear();
+      settled = false;
       return ++bad >= BAD_LINES ? stop("lines") : step;
     },
     view: () => ({
@@ -137,6 +141,9 @@ export function detector(tare = 0, division = 1, started = 0) {
       unrecorded: (grams: number) => Math.abs(grams - level) > tolerance,
       // Something may have changed while the scale was silent or lifted.
       unsure: (now: number) => suspect !== null || now - last > 3000,
+      // The latest readings do not yet agree on a weight.
+      moving: (now: number) =>
+        !settled || suspect !== null || now - last > 3000,
     }),
   };
 }
