@@ -26,7 +26,12 @@ export function DemoIntro({
   return (
     <section className="card demoIntro" aria-labelledby="demo-intro-title">
       <div className="row">
-        <h2 id="demo-intro-title">{t("三步試用", "Try the demo")}</h2>
+        <h2 id="demo-intro-title">
+          {t(
+            "兩種午餐剩食，兩種改法",
+            "Two kinds of lunch waste, two different fixes",
+          )}
+        </h2>
         <button
           type="button"
           className="demoDismiss"
@@ -38,8 +43,8 @@ export function DemoIntro({
       </div>
       <p className="demoPosition">
         {t(
-          "分開秤學校午餐的未供應量和餐盤剩食，找出該改什麼、下一餐煮多少。",
-          "Weigh unserved school lunch and plate waste separately to see what to change and how much to cook next.",
+          "把沒打出去的菜和盤裡沒吃完的分開秤，看出該改什麼、明天煮多少。",
+          "Weigh what was never served apart from what came back on plates. See what to change and how much to cook tomorrow.",
         )}
       </p>
       <ol className="demoSteps">
