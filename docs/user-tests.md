@@ -31,7 +31,7 @@ Ask about what they did last week, not whether they like the idea.
 1. When do you learn how many people will eat tomorrow? Who tells you, and how often is it wrong?
 2. Tell me about the last day with a lot left over. What had happened?
 3. Can you change the amount cooked? How late, and who has to agree?
-4. Do you weigh waste now? Who does it, how long does it take and where does the number go?
+4. Do you weigh waste now? Who does it, how long does it take and where does the number go? What is the longest you could spend on it each day?
 5. Is food left in the trays kept apart from food scraped off plates? Could it be?
 6. What happens when a dish runs out?
 7. What happens to food that was never served? What are you not allowed to do with it?

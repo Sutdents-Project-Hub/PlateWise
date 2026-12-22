@@ -22,16 +22,16 @@ The goal is a baseline, not a verdict. Two weeks of weighed lunches show whether
 
 **Each lunch**
 
-1. Before service, save a forecast for each dish (Forecast → View forecast and save).
-2. Log the lunch: date, diners, events and any shortage. Tick **Waste will be weighed later**.
+1. Before service, open **Forecast**, choose the date, open **View forecast and save** for each dish and press **Save first estimate**. New Local data has nothing to forecast from, so skip this until a dish has three weighed lunches that did not run short.
+2. Log the lunch: date, diners, events and any shortage. Tick the box that says waste will be weighed later.
 3. After service, weigh unserved food and plate waste the way you chose. Use the weighing station with a scale, or a kitchen scale and manual entry.
-4. Apply the totals, untick it and export the backup.
+4. Under **Station totals**, apply and confirm each weight. Press **Confirm zero** where nothing was left. Then press **Finish weighing this lunch** and export the backup.
 5. Write anything unusual in a shared notebook, such as a menu swap or a fire drill. Use the lunch's intervention field only for a change being tested.
 
 **Each Friday**
 
-- Read the weekly finding together with the kitchen lead. Decide whether one change is worth testing later.
-- Compare saved forecasts with what was actually taken.
+- If the overview shows a weekly finding, read it with the kitchen lead. Early weeks may have too little data for one. Decide whether one change is worth testing later.
+- Compare any saved forecasts with what was actually taken.
 - Check the export opens, then store it where the teacher keeps school records.
 
 **What counts as done**

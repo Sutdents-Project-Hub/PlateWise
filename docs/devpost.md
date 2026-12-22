@@ -8,9 +8,9 @@ Draft for the student team to rewrite in their own words. Anything in [brackets]
 
 ## Inspiration
 
-Before this hackathon we surveyed 284 families in Taiwan. 95.6% said they care about climate change, yet 19% threw away food every week. Caring was not the problem. Nobody told them what to do next.
+Before this hackathon we surveyed 284 families in Taiwan. Almost all said they care about climate change, yet 19% threw away food every week. [Check both figures against the original answers.] That made us look at a place where one decision affects hundreds of meals: school lunch.
 
-School lunch has the same gap on a bigger scale. From January 2027 Taiwan bans feeding food waste to pigs, and schools in Taipei and Tainan already record how much lunch they throw away. One total cannot say whether the kitchen cooked too much or students did not eat it. [What a lunch secretary, nutritionist or student told you, if you interviewed one.]
+From January 2027 Taiwan bans feeding food waste to pigs, and schools in Taipei and Tainan already record how much lunch they throw away. One total cannot say whether the kitchen cooked too much or students did not eat it. [What a lunch secretary, nutritionist or student told you, if you interviewed one.]
 
 ## What it does
 
@@ -37,7 +37,7 @@ AI tools helped a lot. Codex and Claude wrote or reviewed most of the code, inte
 
 ## What we are proud of
 
-- In a replay of 10,136 public lunch days at 34 Swedish sites, our rule left 2.2 fewer portions per site a day than using the last headcount with the same buffer, at the same average shortage (95% interval 0.5 to 5.0). This is a simulation on attendance, chosen after seeing earlier results, and gains were uneven.
+- In a replay of 10,136 public lunch days at 34 Swedish sites, our rule left 2.2 fewer portions per site a day than using the last headcount with the same buffer, at the same average shortage (95% interval 0.5 to 5.0). Against a percentage retuned daily it left 4.8 fewer (2.1 to 8.8). This is a simulation on attendance, chosen after seeing earlier results, and gains were uneven.
 - [Result of the first-look test: how many people, what they understood, what you changed.]
 
 ## What we learned

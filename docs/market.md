@@ -52,7 +52,7 @@ So Rescue covers only food that never reached the serving line, checked by staff
 
 ## Our own survey
 
-Before this hackathon the student team surveyed 284 families in Taiwan during clean-plate challenges. 95.6% said they care about climate change and 19% still threw away food every week. It shows that caring is not enough without a next step. It says nothing about school kitchens, and it is earlier work that the submission must disclose.
+Before this hackathon the student team surveyed 284 families in Taiwan during clean-plate challenges. Almost all said they care about climate change and 19% still threw away food every week. The earlier entry printed 95.6%, but no whole number of families out of 284 gives that figure (271 is 95.4%, 272 is 95.8%). Do not quote it until the team has checked the original count. The survey does not show why families waste food and says nothing about school kitchens. It is earlier work that the submission must disclose.
 
 ## What would prove us wrong
 

@@ -4,19 +4,19 @@
 
 **Track.** Healthcare & Environmental. The strength is measuring and deciding, so do not sell it as an AI project.
 
-Record the app at phone size (390 × 844), in English and with a clean browser profile. Say up front that the campus lunches are simulated. Reset the demo data before each take (Data settings → Reset demo data).
+Record the app at phone size (390 × 844), in English and with a clean browser profile. Say up front that the campus lunches are simulated. Before each take, press **Demo data** at the top of the page, then **Reset demo data**. The spoken lines should total under 400 words.
 
 | Seconds | Screen | What to show and say |
 | --- | --- | --- |
 | 0–20 | Photo of a lunch line, or the overview | From January 2027 Taiwan stops feeding food waste to pigs. Some cities already have schools record their lunch waste. A single number does not tell a kitchen what to change. |
 | 20–35 | Overview | Two kinds of waste, side by side. Never served means check the headcount and the batch. Left on plates means check portions and the menu. |
-| 35–70 | Step 1, Weigh | Tare, add 1.5 kg and 1.2 kg. Each steady weight is logged without typing. Finish weighing. Apply replaces the earlier 2.654 kg for rice left on plates with 2.7 kg. Follow the button to the forecast. |
+| 35–70 | Step 1, Weigh | Tare, add 1.5 kg and 1.2 kg. Each steady weight is logged without typing. Press Finish weighing, Apply, then Confirm. Rice left on plates goes from 2.654 kg to 2.7 kg. That number is about portions, so do not say it changes the batch. Go back to the overview. |
 | 70–85 | Overview, step 2 | On event days much more food is never served. One class is away and the kitchen was not told. |
-| 85–120 | Step 3, Forecast | With School event on, the app expects about 90 diners and suggests 16.5 kg of rice. The last five event lunches averaged 20.72 kg cooked with 5.177 kg never served. Turn the event off to see about 110 diners and 21 kg. Turn it back on and raise the cost of running short from 4× to 9×. The suggestion climbs to 18 kg, because a shortage hurts more than leftovers. |
+| 85–120 | Overview, step 3 | Enter from step 3, which turns School event on. The weighing page button opens a regular day instead. The app expects about 90 diners and suggests 16.5 kg of rice. The last five event lunches averaged 20.72 kg cooked, 5.177 kg never served. A regular day needs 21 kg. Raise the cost of running short from 4× to 9× and the suggestion climbs to 18 kg. |
 | 120–135 | Forecast | Point at the shortage risk. The app has 14 similar lunches and wants 20, so it shows no percentage. It says when it does not know. |
 | 135–150 | Rescue | Prevention comes first. If untouched food remains and local rules allow it, staff can match it by time, storage and allergens. |
-| 150–170 | Lab | The attendance rule was replayed on 10,136 public Swedish lunch days. At the same average shortage it left 2.2 fewer portions per site a day than using the last count with the same buffer, and 4.8 fewer than a simple percentage. Gains were uneven between sites. |
-| 170–180 | Team | What the students learned from testing it with people, and the next step: one school, two weeks. |
+| 150–170 | Lab, tap View the Swedish preparation simulation | We replayed our rule on 10,136 public Swedish lunch days. At the same average shortage it left 2.2 fewer portions per site a day than the last count with the same buffer, and 4.8 fewer than a daily percentage. Gains were uneven. |
+| 170–180 | Team | If the user tests have happened, one thing the students learned. If not, only the next step: one school, two weeks. |
 
 The forecast figures held on every start date from 22 December 2026 to 4 January 2027. Check them once more on the day of filming. The scenario makes the kitchen overcook on event days, so never present the difference as a saving.
 
