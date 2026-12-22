@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { day, ordered, sum, type Reading, type Meal } from "./core";
-import { Empty, local, weight, type View } from "./ui";
+import { day, ordered, sum, type Reading, type Meal, type Space } from "./core";
+import { Empty, Modal, local, weight, type Page, type View } from "./ui";
 import {
   apply,
   confirmed as receiptFor,
@@ -32,7 +32,10 @@ import {
   type Note,
   type Target,
 } from "./station/notes";
-type Props = View & { recognise?: Recognise };
+type Props = View & {
+  recognise?: Recognise;
+  go?: (page: Page, eventDay?: boolean) => void;
+};
 type Desk = { receipts: Record<string, Receipt> };
 type Shared = {
   notes: Note[];
@@ -88,10 +91,10 @@ function StationDesk(props: Props) {
   return (
     <div className="duo">
       <section className="card space-y-4">
-        <label>
-          {props.t("午餐", "Lunch")}
+        <label className="flex! items-center gap-3">
+          <span className="shrink-0">{props.t("午餐", "Lunch")}</span>
           <select
-            className="min-h-14!"
+            className="min-h-14! grow"
             value={meal.id}
             onChange={(e) => {
               select(e.target.value);
@@ -163,7 +166,9 @@ function Session({
 }: Props & Shared & { meal: Meal }) {
   const [kind, change] = useState<Reading["kind"]>("plate");
   const [dish, pick] = useState(meal.dishes[0].name);
-  const [source, switchTo] = useState<Reading["source"]>("manual");
+  const [source, switchTo] = useState<Reading["source"]>(
+    simulated ? "simulated" : "manual",
+  );
   const [unit, setUnit] = useState<Unit>("");
   const [invalid, reject] = useState<{
     line: string;
@@ -210,6 +215,7 @@ function Session({
   const [stable, settled] = useState(false);
   const rows = readings(data, meal.id, dish, kind);
   const last = rows.at(-1);
+  const lunchRows = data.readings.filter((r) => r.meal === meal.id);
   const recorded = sum(
     rows.filter((r) => sessionIds.has(r.id)).map((r) => r.grams),
   );
@@ -562,10 +568,25 @@ function Session({
           </button>
         ))}
       </div>
+      <div className="text-sm">
+        {t(
+          "分開秤是因為對策不同：未供應看人數與備餐，餐盤看份量與菜單。",
+          "Weighed apart because the fixes differ: prep and headcount versus portions and menu.",
+        )}{" "}
+        <details className="inline">
+          <summary className="inline underline cursor-pointer">
+            {t("食物混在一起？", "Food mixed together?")}
+          </summary>{" "}
+          {t(
+            "無法分菜時，請把整餐記成一筆「整份午餐」，不要猜測拆分。",
+            "If it cannot be split by dish, log one “Whole lunch” entry. Do not guess a split.",
+          )}
+        </details>
+      </div>
       <div className="grid grid-cols-2 gap-2">
         {menu.map((name) => (
           <button
-            className="secondary min-h-16!"
+            className="secondary min-h-12!"
             key={name}
             aria-pressed={name === dish}
             onClick={() => choose(name)}
@@ -788,16 +809,16 @@ function Session({
               <div>
                 {t("秤上淨重", "Net on scale")}
                 <br />
-                <strong className="text-2xl">
+                <strong className="text-xl">
                   {gross === null && source === "scale"
                     ? "…"
                     : weight(raw - offset)}
                 </strong>
               </div>
               <div>
-                {t("本次已記錄", "Recorded since tare")}
+                {t("本次已記錄", "Recorded")}
                 <br />
-                <strong className="text-2xl">{weight(recorded)}</strong>
+                <strong className="text-xl">{weight(recorded)}</strong>
               </div>
             </div>
             {armed && booked !== recorded && (
@@ -872,6 +893,34 @@ function Session({
         <p role="status" aria-atomic="true" className="font-bold">
           {message}
         </p>
+        {lunchRows.length > 0 && (
+          <p className="text-sm" data-testid="weighed-totals">
+            {t("這餐已秤到的合計", "Weighed for this lunch")} ·{" "}
+            {t("餐盤剩食", "Plate waste")}{" "}
+            <b>
+              {weight(
+                sum(
+                  lunchRows
+                    .filter((r) => r.kind === "plate")
+                    .map((r) => r.grams),
+                ),
+              )}
+            </b>
+            {" · "}
+            {t("供餐剩餘", "Unserved")}{" "}
+            <b>
+              {weight(
+                sum(
+                  lunchRows
+                    .filter((r) => r.kind === "unserved")
+                    .map((r) => r.grams),
+                ),
+              )}
+            </b>
+            {lunchRows.some((r) => r.source === "simulated") &&
+              " · " + t("含模擬讀值", "includes simulated readings")}
+          </p>
+        )}
         <button
           className="secondary"
           disabled={!last}
@@ -926,6 +975,14 @@ function Session({
   );
 }
 
+type Ask = {
+  id: string;
+  undo: boolean;
+  date: string;
+  title: string;
+  before: number;
+  amount: number;
+};
 function Totals({
   meal,
   data,
@@ -935,8 +992,15 @@ function Totals({
   desk,
   notes,
   update,
-}: View & Shared & { meal: Meal }) {
+  go,
+}: View & Shared & { meal: Meal; go?: Props["go"] }) {
   const [message, say] = useState("");
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const [problem, complain] = useState("");
+  const [done, finished] = useState<{ title: string; amount: number } | null>(
+    null,
+  );
+  const result = useRef<HTMLDivElement>(null);
   const language = t("中", "en");
   useLayoutEffect(() => say(""), [language]);
   const blocked = notes.some((n) => n.meal === meal.id);
@@ -977,10 +1041,110 @@ function Totals({
     ? fields
     : fields.filter((f) => f.rows.length || f.receipt);
   const rest = fields.filter((f) => !shown.includes(f));
+  const changed = t(
+    "資料已在別處改變，請關閉後重新確認。",
+    "This changed elsewhere. Close this window and review again.",
+  );
   const failed = t(
     "未儲存，請檢查空間或重新整理。",
     "Not saved. Check storage or reload.",
   );
+  type Field = (typeof fields)[number];
+  // Always built from the latest data, so a stale window can be detected.
+  function plan(f: Field, undo: boolean) {
+    const amount = undo && f.receipt ? f.receipt.before : f.total;
+    const next =
+      !undo && f.rows.length
+        ? apply(data, meal.id, f.d.name, f.kind, simulated)
+        : replaceWeight(
+            data,
+            meal.id,
+            f.d.name,
+            f.kind,
+            amount,
+            undo && f.receipt?.pending,
+          );
+    if (typeof next === "string")
+      return {
+        amount,
+        next: null,
+        error: {
+          empty: t("沒有讀值", "No readings"),
+          prepared: t(
+            "餐盤剩食加上供餐剩餘超過備餐量。",
+            "Plate waste plus unserved exceeds prepared food.",
+          ),
+          rescue: t(
+            "供餐剩餘不足以涵蓋餘食媒合登記量。",
+            "Unserved would fall below the amount listed in Rescue.",
+          ),
+          simulated: t(
+            "正式紀錄不能套用模擬讀值。",
+            "Simulated weights cannot be applied to live records.",
+          ),
+        }[next],
+      };
+    return { amount, next, error: "" };
+  }
+  function commit(f: Field, undo: boolean, next: Space, amount: number) {
+    if (!save(next)) return false;
+    update((desk) => {
+      const receipts = { ...desk.receipts };
+      if (undo) delete receipts[f.id];
+      else
+        receipts[f.id] = receiptFor(
+          receipts[f.id],
+          f.d[f.kind],
+          amount,
+          !!meal.pending,
+          f.ids,
+        );
+      return { ...desk, receipts };
+    });
+    say(
+      f.title +
+        " · " +
+        (undo ? t("已復原", "Restored") : t("已確認", "Confirmed")),
+    );
+    finished(undo ? null : { title: f.title, amount });
+    // The apply button is disabled now, so move focus to the result.
+    window.setTimeout(() => {
+      if (!document.activeElement || document.activeElement === document.body)
+        result.current?.focus();
+    }, 50);
+    return true;
+  }
+  // The open window must still describe what would be saved.
+  const asked = ask && fields.find((f) => f.id === ask.id);
+  const live = ask && asked ? plan(asked, ask.undo) : null;
+  const fresh =
+    !!ask &&
+    !!asked &&
+    !!live &&
+    !live.error &&
+    meal.date === ask.date &&
+    asked.title === ask.title &&
+    asked.d[asked.kind] === ask.before &&
+    live.amount === ask.amount;
+  const holdOff = !!ask && !ask.undo && blocked;
+  function confirmAsk() {
+    if (!ask || !asked || !live) return;
+    if (!fresh || !live.next) {
+      complain(changed);
+      return;
+    }
+    if (!ask.undo && blockedNow()) {
+      complain(
+        t(
+          "請等秤穩定或核對警示後再套用。",
+          "Wait for a steady weight or review warnings before applying.",
+        ),
+      );
+      return;
+    }
+    if (commit(asked, ask.undo, live.next, live.amount)) setAsk(null);
+    else complain(failed);
+  }
   return (
     <section className="card space-y-4 self-start">
       <h2>{t("秤重總計", "Station totals")}</h2>
@@ -1039,91 +1203,95 @@ function Totals({
         </div>
       )}
       <p role="status">{message}</p>
+      {done && (
+        <div
+          ref={result}
+          tabIndex={-1}
+          className="space-y-2 rounded-2xl bg-green-50 p-3"
+          data-testid="apply-result"
+        >
+          <strong>
+            {done.title} · {t("午餐重量已更新為", "Lunch weight is now")}{" "}
+            {weight(done.amount)}
+          </strong>
+          {go && (
+            <div>
+              <button className="primary" onClick={() => go("forecast")}>
+                {t("看明天備餐", "See tomorrow’s plan")}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {ask && (
+        <Modal
+          t={t}
+          title={t("確認午餐重量？", "Confirm lunch weight?")}
+          close={() => setAsk(null)}
+        >
+          <div className="space-y-3">
+            <p>
+              {ask.date} · {ask.title}
+            </p>
+            <p className="text-lg">
+              <b>{weight(ask.before)}</b> → <b>{weight(ask.amount)}</b>
+            </p>
+            {!fresh && (
+              <p role="alert" className="error">
+                {changed}
+              </p>
+            )}
+            {holdOff && fresh && (
+              <p role="alert" className="error">
+                {t(
+                  "請等秤穩定或核對警示後再套用。",
+                  "Wait for a steady weight or review warnings before applying.",
+                )}
+              </p>
+            )}
+            {problem && (
+              <p role="alert" className="error">
+                {problem}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button className="secondary" onClick={() => setAsk(null)}>
+                {t("取消", "Cancel")}
+              </button>
+              <button
+                className="primary"
+                disabled={!fresh || holdOff}
+                onClick={confirmAsk}
+              >
+                {t("確認", "Confirm")}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {shown.map(
-        ({
-          id,
-          d,
-          kind,
-          rows,
-          total,
-          ids,
-          receipt,
-          different,
-          checked,
-          title,
-        }) => {
+        ({ id, d, kind, rows, total, receipt, different, checked, title }) => {
           const action = (undo: boolean) => {
             if (!undo && blockedNow()) return;
-            const amount = undo && receipt ? receipt.before : total;
-            const next =
-              !undo && rows.length
-                ? apply(data, meal.id, d.name, kind, simulated)
-                : replaceWeight(
-                    data,
-                    meal.id,
-                    d.name,
-                    kind,
-                    amount,
-                    undo && receipt?.pending,
-                  );
-            if (typeof next === "string") {
-              say(
-                {
-                  empty: t("沒有讀值", "No readings"),
-                  prepared: t(
-                    "餐盤剩食加上供餐剩餘超過備餐量。",
-                    "Plate waste plus unserved exceeds prepared food.",
-                  ),
-                  rescue: t(
-                    "供餐剩餘不足以涵蓋餘食媒合登記量。",
-                    "Unserved would fall below the amount listed in Rescue.",
-                  ),
-                  simulated: t(
-                    "正式紀錄不能套用模擬讀值。",
-                    "Simulated weights cannot be applied to live records.",
-                  ),
-                }[next],
-              );
+            const field = fields.find((f) => f.id === id)!;
+            const made = plan(field, undo);
+            if (made.error || !made.next) {
+              say(made.error);
               return;
             }
-            if (
-              (!undo || d[kind] !== amount) &&
-              !window.confirm(
-                meal.date +
-                  " · " +
-                  title +
-                  "\n" +
-                  t("確認午餐重量？", "Confirm lunch weight?") +
-                  " " +
-                  weight(d[kind]) +
-                  " → " +
-                  weight(amount),
-              )
-            )
-              return;
-            if (!undo && blockedNow()) return;
-            if (!save(next)) {
-              say(failed);
+            if (undo && d[kind] === made.amount) {
+              if (!commit(field, undo, made.next, made.amount)) say(failed);
               return;
             }
-            update((desk) => {
-              const receipts = { ...desk.receipts };
-              if (undo) delete receipts[id];
-              else
-                receipts[id] = receiptFor(
-                  receipts[id],
-                  d[kind],
-                  amount,
-                  !!meal.pending,
-                  ids,
-                );
-              return { ...desk, receipts };
+            complain("");
+            setAsk({
+              id,
+              undo,
+              date: meal.date,
+              title,
+              before: d[kind],
+              amount: made.amount,
             });
-            say(
-              title +
-                " · " +
-                (undo ? t("已復原", "Restored") : t("已確認", "Confirmed")),
-            );
           };
           const label = rows.length
             ? t("套用", "Apply")
@@ -1169,7 +1337,10 @@ function Totals({
                     className="secondary min-h-12!"
                     aria-label={label + " " + title}
                     disabled={checked || blocked}
-                    onClick={() => action(false)}
+                    onClick={(e) => {
+                      e.currentTarget.focus();
+                      action(false);
+                    }}
                   >
                     {checked ? t("已確認", "Confirmed") : label}
                   </button>
@@ -1178,7 +1349,10 @@ function Totals({
                   <button
                     className="secondary min-h-12!"
                     aria-label={t("復原套用", "Undo apply") + " " + title}
-                    onClick={() => action(true)}
+                    onClick={(e) => {
+                      e.currentTarget.focus();
+                      action(true);
+                    }}
                   >
                     {t("復原套用", "Undo apply")} · {weight(receipt.before)}
                   </button>
