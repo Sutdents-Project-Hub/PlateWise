@@ -6,10 +6,19 @@ import { attendance } from "./supply/attendance";
 import { Replay } from "./supply/Replay";
 import { forecast, inputs } from "./forecast";
 import { Empty, local, num, weight, type View } from "./ui";
-export function Plan({ t, data, add, save, simulated }: View) {
+import { recentPreparation } from "./plan/history";
+
+export function Plan({
+  t,
+  data,
+  add,
+  save,
+  simulated,
+  eventDay = false,
+}: View & { eventDay?: boolean }) {
   const [failure, fail] = useState(false);
   const [manual, setManual] = useState<number | null>(null),
-    [event, set] = useState(false),
+    [event, set] = useState(eventDay),
     [date, pick] = useState(day(1));
   const estimate = useMemo(
     () => attendance(data.meals, { date, event }),
@@ -33,10 +42,7 @@ export function Plan({ t, data, add, save, simulated }: View) {
       "Based on up to 20 recent lunches.",
     ),
     weekday: t("依相同星期幾的午餐估計。", "Based on lunches on this weekday."),
-    event: t(
-      "依同樣有無活動的午餐估計。",
-      "Based on lunches with matching event status.",
-    ),
+    event: t("依同類午餐估計。", "Based on similar lunches."),
     last: t(
       "過往以上一餐人數估計最準。",
       "The last count had the lowest past error.",
@@ -91,6 +97,14 @@ export function Plan({ t, data, add, save, simulated }: View) {
           <h2>{t("安排下一餐", "Plan a lunch")}</h2>
           <CalendarCheck2 />
         </div>
+        {simulated && (
+          <p className="mb-2">
+            {t(
+              "模擬情境：活動日有一班外出，廚房仍照平常人數備餐。",
+              "Simulation: one class is away on event days, but the kitchen cooks for the usual crowd.",
+            )}
+          </p>
+        )}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 sm:gap-x-4 items-end">
           <label>
             {t("供餐日期", "Service date")}
@@ -123,7 +137,7 @@ export function Plan({ t, data, add, save, simulated }: View) {
             {t("校園活動日", "School event")}
           </label>
         </div>
-        <div className="soft mt-3 flex flex-wrap gap-2 items-center justify-between">
+        <div className="soft flex flex-wrap gap-2 items-center justify-between">
           <div aria-live="polite">
             <b>
               {automatic
@@ -163,23 +177,7 @@ export function Plan({ t, data, add, save, simulated }: View) {
             </button>
           )}
         </div>
-        <div className="flex gap-2 flex-wrap mt-5">
-          {dishes.map(([k, label]) => (
-            <button
-              key={k}
-              className="secondary"
-              aria-pressed={menu.includes(k)}
-              onClick={() =>
-                choose(
-                  menu.includes(k) ? menu.filter((i) => i !== k) : [...menu, k],
-                )
-              }
-            >
-              {local(label, t)}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-x-3 sm:gap-x-4 mt-4 items-end">
+        <div className="grid grid-cols-2 gap-3 items-end mt-3">
           <label>
             {t("缺餐代價", "Cost of running short")}
             <select value={ratio} onChange={(e) => setRatio(+e.target.value)}>
@@ -190,6 +188,37 @@ export function Plan({ t, data, add, save, simulated }: View) {
               ))}
             </select>
           </label>
+          <div>
+            <p>
+              {t(
+                "與同重量未供應食物的代價相比",
+                "Relative to the same weight left over",
+              )}
+            </p>
+          </div>
+        </div>
+        <details className="mt-2">
+          <summary className="min-h-11 py-2 cursor-pointer">
+            {t("更多設定", "More settings")}
+          </summary>
+          <div className="flex gap-2 flex-wrap mt-5">
+            {dishes.map(([k, label]) => (
+              <button
+                key={k}
+                className="secondary"
+                aria-pressed={menu.includes(k)}
+                onClick={() =>
+                  choose(
+                    menu.includes(k)
+                      ? menu.filter((i) => i !== k)
+                      : [...menu, k],
+                  )
+                }
+              >
+                {local(label, t)}
+              </button>
+            ))}
+          </div>
           <label>
             {t("每批重量（向上取整）", "Batch size (round up)")}
             <select value={batch} onChange={(e) => setBatch(+e.target.value)}>
@@ -200,27 +229,15 @@ export function Plan({ t, data, add, save, simulated }: View) {
               ))}
             </select>
           </label>
-        </div>
-        <p className="mt-2">
-          {t(
-            `缺餐的代價是同重量剩餘的 ${ratio} 倍。`,
-            `Running short costs ${ratio} times as much as the same weight left over.`,
-          )}
-        </p>
-        <Weather key={date} date={date} t={t} fields={fields} change={change} />
+          <Weather
+            key={date}
+            date={date}
+            t={t}
+            fields={fields}
+            change={change}
+          />
+        </details>
       </section>
-      <div className="hint">
-        <CircleAlert />
-        {automatic
-          ? t(
-              "備餐緩衝已計入過去人數與取用量的合併誤差，請由供餐人員確認。",
-              "Buffers use past errors in attendance and food taken together. Staff decide how much to prepare.",
-            )
-          : t(
-              "請由供餐人員確認備餐量並保留餘裕。",
-              "Staff must review quantities and allow a buffer.",
-            )}
-      </div>
       {!valid || !menu.length ? (
         <p className="error">
           {t(
@@ -249,6 +266,9 @@ export function Plan({ t, data, add, save, simulated }: View) {
                 batch,
               });
               const q = r?.decision;
+              const history =
+                q &&
+                recentPreparation(data.meals, k, date, event, q.prepare, batch);
               const recorded = data.predictions.find(
                 (p) => p.date === date && key(p.dish) === k,
               );
@@ -257,7 +277,11 @@ export function Plan({ t, data, add, save, simulated }: View) {
                   <div className="row items-start!">
                     <h2>{local(label, t)}</h2>
                     {q && (
-                      <div className="text-right shrink-0">
+                      <div
+                        className="text-right shrink-0"
+                        aria-live="polite"
+                        aria-atomic="true"
+                      >
                         <small>{t("建議備餐", "Suggested preparation")}</small>
                         <div className="text-3xl font-extrabold">
                           {weight(q.prepare)}
@@ -286,12 +310,41 @@ export function Plan({ t, data, add, save, simulated }: View) {
                     <>
                       {q && (
                         <>
+                          {history && (
+                            <div className="soft mt-3">
+                              <b>
+                                {history.change === 0
+                                  ? t(
+                                      "與過去差不多",
+                                      "About the same as before",
+                                    )
+                                  : history.change < 0
+                                    ? t(
+                                        `這次建議少煮 ${weight(-history.change)}`,
+                                        `Cook ${weight(-history.change)} less this time`,
+                                      )
+                                    : t(
+                                        `這次建議多煮 ${weight(history.change)}`,
+                                        `Cook ${weight(history.change)} more this time`,
+                                      )}
+                              </b>
+                              <p>
+                                {t(
+                                  `最近 ${history.count} 餐${event ? "活動日" : "一般日"}午餐，平均備餐 ${weight(history.prepared)}，未供應 ${weight(history.unserved)}。`,
+                                  `Last ${history.count} ${event ? "event" : "regular"} ${history.count === 1 ? "lunch" : "lunches"}: cooked ${weight(history.prepared)} on average, ${weight(history.unserved)} unserved.`,
+                                )}
+                              </p>
+                              <small>
+                                {t(
+                                  "依過去紀錄比較，實際減量仍需秤重確認。",
+                                  "Past records only. Weigh leftovers to verify any savings.",
+                                )}
+                              </small>
+                            </div>
+                          )}
                           <div className="pair">
-                            {t(
-                              "過往平均（依人數調整）",
-                              "Usual prep, scaled to diners",
-                            )}
-                            <b>{weight(Math.round(r.usual))}</b>
+                            {t("預估剩餘", "Expected surplus")}
+                            <b>{weight(Math.round(q.surplus))}</b>
                           </div>
                           <div className="pair flex-wrap">
                             {t(
@@ -353,8 +406,11 @@ export function Plan({ t, data, add, save, simulated }: View) {
                         </p>
                         {q && (
                           <div className="pair">
-                            {t("預估剩餘", "Expected surplus")}
-                            <b>{weight(Math.round(q.surplus))}</b>
+                            {t(
+                              "過往平均（依人數調整）",
+                              "Usual prep, scaled to diners",
+                            )}
+                            <b>{weight(Math.round(r.usual))}</b>
                           </div>
                         )}
                         <div className="pair">
@@ -474,6 +530,18 @@ export function Plan({ t, data, add, save, simulated }: View) {
             })}
         </div>
       )}
+      <div className="hint">
+        <CircleAlert />
+        {automatic
+          ? t(
+              "備餐緩衝已計入過去人數與取用量的合併誤差，請由供餐人員確認。",
+              "Buffers use past errors in attendance and food taken together. Staff decide how much to prepare.",
+            )
+          : t(
+              "請由供餐人員確認備餐量並保留餘裕。",
+              "Staff must review quantities and allow a buffer.",
+            )}
+      </div>
       {failure && <p className="error">{t("無法保存預測", "Save failed")}</p>}
       {data.predictions.length > 0 && (
         <section className="card">

@@ -354,6 +354,8 @@ export const freshDish = (): Dish => ({
   price: null,
   carbon: null,
 });
+// Simulated scenario, not evidence: one class is away on event days,
+// but the kitchen still cooks for the usual turnout with a small buffer.
 export function demo(): Space {
   const meals: Meal[] = [];
   let offset = 0;
@@ -361,10 +363,11 @@ export function demo(): Space {
     while (i && [0, 6].includes(new Date(day(-offset)).getUTCDay())) offset++;
     const date = day(-offset++);
     const event = i % 5 === 2 || i % 5 === 3;
+    const usual = 110;
     const people =
-      108 +
-      Math.round(6 * Math.sin(i * 2.1) + 4 * Math.cos(i * 0.8)) -
-      (event ? 9 : 0);
+      usual +
+      Math.round(Math.sin(i * 1.3)) -
+      (event ? 20 + Math.round(Math.cos(i * 1.3)) : 0);
     const trial = i >= 14 && i < 24;
     const dishes = [
       "Rice",
@@ -374,17 +377,11 @@ export function demo(): Space {
     ].map((name, j) => {
       const serving = [180, 95, i % 2 ? 115 : 130, 80][j];
       const prepared =
-        Math.round(
-          ((people + (event ? 5 : 1) + 3 * Math.cos(i * 1.7 + j)) * serving) /
-            100,
-        ) * 100;
-      const unserved = Math.round(
-        prepared *
-          (0.052 +
-            0.012 * Math.sin(i * 1.7 + j) +
-            0.011 * Math.cos(i * 0.67) +
-            (event ? 0.045 : 0)),
-      );
+        Math.round(((usual + 5 + Math.cos(i * 1.7 + j)) * serving) / 100) * 100;
+      const take =
+        serving *
+        (0.95 + 0.05 * Math.sin(i * 1.7 + 1.6 * j) + 0.01 * Math.cos(i * 0.67));
+      const unserved = prepared - Math.round(people * take);
       const plate = Math.round(
         prepared *
           ([0.115, 0.14, 0.054, 0.081][j] +

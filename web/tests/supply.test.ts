@@ -1,5 +1,9 @@
+import { recentPreparation } from "../src/plan/history";
+import { homeDemo } from "../src/home-core";
+import { rescueDemo } from "../src/rescue-core";
+import { reviewDemo } from "../src/review/findings";
 import { attendance } from "../src/supply/attendance";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { demo, day, space } from "../src/core";
 import { forecast } from "../src/forecast";
 import { decide } from "../src/supply/decision";
@@ -429,4 +433,85 @@ test("A day without an estimate adds no calibration error", () => {
   const usual = forecast(rows, dish, target).result!;
   const after = forecast(odd, dish, target).result!;
   expect(after.alike).toBe(usual.alike - 1);
+});
+
+test("Compare only previous weighed, matching lunches with this dish and no shortage", () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({
+    ...meals[0],
+    date: day(-i),
+    pending: i === 1,
+    short: i === 2,
+    event: i !== 3,
+    dishes: [
+      {
+        ...meals[0].dishes[0],
+        name: i === 4 ? "Noodles" : "Rice",
+        prepared: i * 1000,
+        unserved: i * 100,
+      },
+    ],
+  })).reverse();
+  const compare = (name: string, event = true, prepare = 6500) =>
+    recentPreparation(rows, name, day(), event, prepare, 500);
+  expect(compare(" rice ")).toEqual({
+    count: 5,
+    prepared: 7000,
+    unserved: 700,
+    change: -500,
+  });
+  expect(compare("Rice", false)).toEqual({
+    count: 1,
+    prepared: 3000,
+    unserved: 300,
+    change: 3500,
+  });
+  expect(compare("Noodles", true, 4499)).toEqual({
+    count: 1,
+    prepared: 4000,
+    unserved: 400,
+    change: 0,
+  });
+  expect(compare("Tofu")).toBeNull();
+});
+
+test("Rolling demo suggests less than logged event preparation over two weeks", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    for (let i = 0; i < 14; i++) {
+      vi.setSystemTime(new Date(2026, 11, 22 + i, 12));
+      const { meals } = space.parse({
+        ...demo(),
+        ...homeDemo(),
+        ...rescueDemo(),
+        ...reviewDemo(),
+      });
+      const menu = meals[0].dishes.map((d) => d.name);
+      const date = day(1);
+      const { people, predicted } = attendance(meals, { date, event: true });
+      expect(people).toBeLessThan(
+        attendance(meals, { date, event: false }).people,
+      );
+      for (const name of new Set(
+        meals.flatMap((m) => m.dishes.map((d) => d.name)),
+      )) {
+        const result = forecast(meals, name, {
+          date,
+          event: true,
+          people,
+          predicted,
+          menu: menu.includes(name)
+            ? menu
+            : menu.map((d, j) => (j === 2 ? name : d)),
+          ratio: 4,
+          batch: 500,
+        }).result!;
+        const prepare = result.decision!.prepare;
+        expect(prepare).toBeLessThan(
+          recentPreparation(meals, name, date, true, prepare, 500)!.prepared,
+        );
+      }
+    }
+  } finally {
+    vi.useRealTimers();
+  }
 });
