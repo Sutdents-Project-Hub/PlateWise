@@ -1,6 +1,6 @@
-# Pilot and hardware plan
+# Pilot plan
 
-Nothing in this file has been carried out. It describes how a school could run the first real test and how a USB scale would be checked. Results so far come from simulated lunches and public datasets.
+Nothing in this file has been carried out. It describes how a school could run the first real test and how an optional USB scale would be checked. Results so far come from simulated lunches and public datasets.
 
 ## One school, two weeks
 
@@ -24,8 +24,8 @@ The goal is a baseline, not a verdict. Two weeks of weighed lunches show whether
 
 1. Before service, open **Forecast**, choose the date, open **View forecast and save** for each dish and press **Save first estimate**. New Local data has nothing to forecast from, so skip this until a dish has three weighed lunches that did not run short.
 2. Log the lunch: date, diners, events and any shortage. Tick the box that says waste will be weighed later.
-3. After service, weigh unserved food and plate waste the way you chose. Use the weighing station with a scale, or a kitchen scale and manual entry.
-4. Under **Station totals**, apply and confirm each weight. Press **Confirm zero** where nothing was left. Then press **Finish weighing this lunch** and export the backup.
+3. After service, weigh unserved food and plate waste the way you chose. Weigh on any kitchen scale, or use the weight the caterer already takes, and type it into the leftover log.
+4. Under **Leftover totals**, apply and confirm each weight. Press **Confirm zero** where nothing was left. Then press **Finish this lunch** and export the backup.
 5. Write anything unusual in a shared notebook, such as a menu swap or a fire drill. Use the lunch's intervention field only for a change being tested.
 
 **Each Friday**
@@ -48,9 +48,9 @@ Report every lunch, including days with no waste and days when the forecast did 
 
 **Stop the pilot** if weighing delays service, if food safety is in doubt, or if staff ask to stop.
 
-## USB scale
+## Optional later: USB scale
 
-The weighing station reads scales that send weight as text over a serial connection. This was tested only with a simulated port in Chromium.
+PlateWise needs no hardware. The leftover log can also read scales that send weight as text over a serial connection. This was tested only with a simulated port in Chromium.
 
 **What a scale needs**
 
@@ -60,7 +60,7 @@ The weighing station reads scales that send weight as text over a serial connect
 
 **Acceptance test for a new scale**
 
-1. Connect it in the weighing station and confirm readings appear and settle.
+1. Open **Connect a scale** in the leftover log and confirm readings appear and settle.
 2. Tare an empty bin. Add three known weights one at a time, for example 100 g, 250 g and 500 g. Each should be logged once, within one division.
 3. Press the bin briefly by hand and let go within a second. Nothing should be logged.
 4. Lift the bin off for a few seconds, then put it back. Recording should stop with a warning. A quicker swap may go unnoticed.

@@ -1,6 +1,6 @@
 # User tests and interviews
 
-Nobody has done these yet. Fill in only what really happened. Record no names, faces or voices without written permission, and ask a parent for anyone under 18.
+Optional. The submission does not depend on this file, and nobody has done these yet. Fill in only what really happened. Record no names, faces or voices without written permission, and ask a parent for anyone under 18.
 
 ## First look, 5 people who have not seen PlateWise
 

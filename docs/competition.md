@@ -1,24 +1,18 @@
-# Three-minute demo
+# Competition notes
 
 **One line.** PlateWise tells a school kitchen what its lunch waste means: food that was never served needs a different fix from food left on plates.
 
 **Track.** Healthcare & Environmental. The strength is measuring and deciding, so do not sell it as an AI project.
 
-Record the app at phone size (390 × 844), in English and with a clean browser profile. Say up front that the campus lunches are simulated. Before each take, press **Demo data** at the top of the page, then **Reset demo data**. The spoken lines should total under 400 words.
+**No hardware.** PlateWise is a phone app. Staff type the weights a school or caterer already takes. An electronic scale is an optional input and is not part of the pitch.
 
-| Seconds | Screen | What to show and say |
-| --- | --- | --- |
-| 0–20 | Photo of a lunch line, or the overview | From January 2027 Taiwan stops feeding food waste to pigs. Some cities already have schools record their lunch waste. A single number does not tell a kitchen what to change. |
-| 20–35 | Overview | Two kinds of waste, side by side. Never served means check the headcount and the batch. Left on plates means check portions and the menu. |
-| 35–70 | Step 1, Weigh | Tare, add 1.5 kg and 1.2 kg. Each steady weight is logged without typing. Press Finish weighing, Apply, then Confirm. Rice left on plates goes from 2.654 kg to 2.7 kg. That number is about portions, so do not say it changes the batch. Go back to the overview. |
-| 70–85 | Overview, step 2 | On event days much more food is never served. One class is away and the kitchen was not told. |
-| 85–120 | Overview, step 3 | Enter from step 3, which turns School event on. The weighing page button opens a regular day instead. The app expects about 90 diners and suggests 16.5 kg of rice. The last five event lunches averaged 20.72 kg cooked, 5.177 kg never served. A regular day needs 21 kg. Raise the cost of running short from 4× to 9× and the suggestion climbs to 18 kg. |
-| 120–135 | Forecast | Point at the shortage risk. The app has 14 similar lunches and wants 20, so it shows no percentage. It says when it does not know. |
-| 135–150 | Rescue | Prevention comes first. If untouched food remains and local rules allow it, staff can match it by time, storage and allergens. |
-| 150–170 | Lab, tap View the Swedish preparation simulation | We replayed our rule on 10,136 public Swedish lunch days. At the same average shortage it left 2.2 fewer portions per site a day than the last count with the same buffer, and 4.8 fewer than a daily percentage. Gains were uneven. |
-| 170–180 | Team | If the user tests have happened, one thing the students learned. If not, only the next step: one school, two weeks. |
+## Path for a judge opening the app
 
-The forecast figures held on every start date from 22 December 2026 to 4 January 2027. Check them once more on the day of filming. The scenario makes the kitchen overcook on event days, so never present the difference as a saving.
+1. **Log two kinds of leftovers.** Type 2700 for rice left on plates, press Record, then apply and confirm. The lunch goes from 2.654 kg to 2.7 kg.
+2. **See what to change.** Much more food is never served on event days than on regular days.
+3. **Plan the next event lunch.** About 90 diners and 16.5 kg of rice. The last five event lunches averaged 20.72 kg cooked, 5.177 kg never served. A regular day has about 110 diners and 21 kg. Raising the cost of running short from 4× to 9× moves the event suggestion to 18 kg.
+
+These figures were the same on every start date from 22 December 2026 to 4 January 2027. The lunches are simulated and the kitchen overcooks on event days by design, so never present the difference as a saving.
 
 ## Questions judges may ask
 
@@ -26,7 +20,9 @@ The forecast figures held on every start date from 22 December 2026 to 4 January
 | --- | --- |
 | Could a spreadsheet do this? | The sums, yes. Someone would still have to split the waste, find similar days, weigh a shortage against leftovers and notice when there is too little data. The app does that between lunch and the next order. |
 | Where is the AI? | Attendance uses whichever simple rule had the lowest error on the school's own past lunches. A learned input joins the food estimate only after it clearly beats the plain average. On-device image models estimate leftovers from two photos as a side tool. |
-| Who asked for this? | Quote [user tests and interviews](user-tests.md) only once they have happened. Until then, say that no school has used it. |
+| Who asked for this? | No school has used it and we ran no survey. Public evidence shows the need: Taichung plans daily weight reports from every school, legislators asked for an audit of leftovers, and a survey found only 27.9% of recorded dishes finished. Sources are in [market.md](market.md). |
+| Does forecasting really cut waste? | In a Swedish study, two canteens with a forecasting tool cut serving waste by 34 g a portion, against 11 g in seven reference canteens. That tool was not ours. |
+| Do I need a scale connected? | No. Type the weight. |
 | Did it reduce waste? | Not shown. The campus data is simulated and the Swedish study is a replay of attendance. |
 | Commercial systems exist, so what is new? | Leanpath and others track waste too, with paid hardware for professional kitchens. We found no free tool for Taiwanese schools that starts from the weighing they already do. See [market.md](market.md). |
 | Is it safe to give the surplus away? | Only food that never reached the serving line, checked by staff, where local rules allow it. Several places in Taiwan do not. |

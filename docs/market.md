@@ -1,6 +1,6 @@
 # Why now, for whom and against what
 
-Desk research checked on 22 December 2026. "Source" means we read the page. "Our inference" means we did not find it written anywhere. No school, kitchen or lunch secretary has been interviewed yet. Questions for the first interviews are in [user-tests.md](user-tests.md).
+Desk research checked on 22 December 2026. "Source" means we read the page. "Our inference" means we did not find it written anywhere. We have not interviewed a school or run a survey for this project. The case below rests on official statements, news reports, a published survey and peer-reviewed studies, each linked so anyone can check it.
 
 ## The problem in one paragraph
 
@@ -17,7 +17,37 @@ From 1 January 2027 Taiwan bans feeding food waste to pigs, which closes one out
 | In Taipei the caterer weighs lunch waste and school staff record the weight | [Central News Agency, 10 Sep 2026](https://cna.com.tw/news/aloc/202609100234.aspx) | A councillor said teachers were pushed to police leftovers. The city denies setting any target |
 | In Tainan a councillor said schools upload weights daily and are compared on reductions, and parents said children were told to take leftovers home | [United Daily News, 30 Apr 2026](https://udn.com/news/story/7326/9472814) | The city denies asking students to take food home |
 | Lunch secretaries are mostly teachers who also teach, with longer hours than other teachers | [Harvest Magazine in United Daily News, 10 May 2026](https://udn.com/news/story/123535/9488603) | A magazine report without a survey |
+| Taichung plans to have contractors weigh lunch waste at each school from 1 January 2027. The school confirms the weight and enters it in a city reporting system | [United Daily News, 6 Dec 2026](https://udn.com/news/story/6885/9923191), [Liberty Times, 8 Dec 2026](https://news.ltn.com.tw/news/life/breakingnews/5665996) | A plan. The bureau said it will adjust after hearing from schools. One lunch secretary expected 30 more minutes a day |
+| Taichung's education chief put lunch waste at about 80 g per student. A councillor said it had fallen from 130 g to 83 g | [Liberty Times, 19 Aug 2026](https://news.ltn.com.tw/news/Taichung/breakingnews/5545030) | Statements at the city council. The budget still assumes 150 g because undrained waste is heavier |
+| The environment ministry has also given about 500 tonnes a day nationally, or 325 tonnes without bones and liquid | [TVBS, 22 May 2026](https://news.tvbs.com.tw/esg/3207840) | This does not match the 210 tonnes above. The definitions differ, so quote one figure with its source and never add them |
+| On 16 December 2026 a legislator asked the environment and education ministries to audit lunch portions and leftovers. The agency agreed | [Yam News, 17 Dec 2026](https://n.yam.com/Article/20261217537477) | A commitment to look, not data |
+| Edible leftovers may cost about NT$2.2 billion a year | [News & Market, 5 Jan 2026](https://www.newsmarket.com.tw/blog/232908/) | The outlet's estimate. It assumes 15% of the food is left, NT$38.5 of ingredients per meal, 1.92 million diners and 200 days |
 | Composting contracts run from NT$3,000 to NT$10,000 a tonne | [Central News Agency, 12 Jun 2026](https://www.cna.com.tw/news/ahel/202606120066.aspx) | One restaurant group's observation, not a school price |
+
+## What students say, from a published survey
+
+The Child Welfare League Foundation's [2023 lunch survey](https://www.children.org.tw/publication_research/research_report/2641) asked 8,690 junior high students online. Volunteers also recorded what was left of 179 dishes on 32 class days.
+
+- Only 27.9% of the dishes were finished. For vegetables, 65.4% had between a quarter and half a bin or more left.
+- Of the junior high students, 80.6% had at some point not been full after lunch. Cutting every portion is therefore the wrong answer.
+- They disliked lunch because of dishes they do not like (74.8%) and flavors they do not like (60.1%).
+
+It was an online survey with volunteer records, so it does not represent every school. It covers food left in class, not food the kitchen never sent out.
+
+## Does this approach work elsewhere?
+
+No study has tested PlateWise. These studies tested the ideas it is built on.
+
+| Question | Finding | Limit |
+| --- | --- | --- |
+| Does forecasting diners cut waste in real schools? | In Swedish canteens that used a guest forecasting tool, serving waste fell by 34 g a portion. It fell by 11 g in the reference canteens. [Malefors et al., 2022](https://doi.org/10.1016/j.resconrec.2021.105997) | Two canteens used the tool and seven were the reference |
+| Does showing people plate waste help? | An awareness campaign cut plate waste by 13 g a portion, 6 g more than in the reference group. Same study | Two canteens |
+| How much waste was never served? | Sala, Sweden: 64% serving waste and 33% plate waste, 75 g a portion in all. [Eriksson et al., 2017](https://doi.org/10.1016/j.wasman.2017.01.035) | All 30 public kitchens in one town, including preschools and care homes |
+| Is it the same everywhere? | No. In 78 Italian primary schools, plate waste was almost 90 g of a 117 g daily total. [Falasconi et al., 2025](https://doi.org/10.3390/su17177836) | 110,656 meals, different serving rules |
+
+Sweden mostly wasted food it never served, while Italy mostly wasted food on plates. The same total can hide opposite problems, so a school has to split its own waste before choosing a fix. We found no published figure that splits Taiwanese school lunch waste this way.
+
+We also ran our own check on public data: a replay of 10,136 lunch days at 34 Swedish sites, described in [SUPPLY.md](../web/research/SUPPLY.md).
 
 ## Who decides
 
@@ -25,9 +55,9 @@ From 1 January 2027 Taiwan bans feeding food waste to pigs, which closes one out
 | --- | --- | --- |
 | Lunch secretary, often a teacher | Headcounts and contact with the kitchen or caterer | An estimated headcount for tomorrow and the last lunches like it |
 | Nutritionist or kitchen lead | Menu, batch size and portions | A suggested quantity, how often it would have run short, and which bin the waste came from |
-| Student weighers | Two bins after lunch | Tare, weigh, done. No photos of people and no names |
+| Whoever records leftovers | The weight the school or caterer already takes | Type two numbers on a phone. No device to buy, no photos of people and no names |
 
-The first school should cook on site and be able to change batch sizes. Where a caterer's contract fixes the number of meals, the useful part is the portion side, not the batch suggestion. This is our inference and the first thing to ask.
+The first school should cook on site and be able to change batch sizes. Where a caterer's contract fixes the number of meals, the useful part is the portion side, not the batch suggestion. Contracts can be strict. [News & Market](https://www.newsmarket.com.tw/blog/232908/) reports that caterers may not cook less even when they know food will be left, and must prepare 3% extra.
 
 ## What exists already
 
@@ -52,12 +82,12 @@ So Rescue covers only food that never reached the serving line, checked by staff
 
 ## Our own survey
 
-Before this hackathon the student team surveyed 284 families in Taiwan during clean-plate challenges. Almost all said they care about climate change and 19% still threw away food every week. The earlier entry printed 95.6%, but no whole number of families out of 284 gives that figure (271 is 95.4%, 272 is 95.8%). Do not quote it until the team has checked the original count. The survey does not show why families waste food and says nothing about school kitchens. It is earlier work that the submission must disclose.
+Before this hackathon the student team surveyed 284 families in Taiwan during clean-plate challenges. Almost all said they care about climate change and 19% still threw away food every week. The earlier entry printed 95.6%, but no whole number of families out of 284 gives that figure (271 is 95.4%, 272 is 95.8%). Do not quote it until the team has checked the original count. The survey does not show why families waste food and says nothing about school kitchens. It is earlier work, and the submission does not use it.
 
 ## What would prove us wrong
 
 - Kitchens cannot change the batch, or already get an accurate headcount in the morning.
 - Staff can only collect one mixed bin.
-- The two-bin routine takes longer than the school accepts.
+- Logging two numbers takes longer than the school accepts.
 
-Each has a question in [user-tests.md](user-tests.md).
+Public data cannot settle these. They need a school, and [user-tests.md](user-tests.md) has questions ready if the chance comes.
