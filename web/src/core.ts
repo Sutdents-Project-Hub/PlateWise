@@ -11,6 +11,12 @@ export function day(offset = 0) {
     String(d.getDate()).padStart(2, "0"),
   ].join("-");
 }
+// The next weekday after today.
+export function nextLunch() {
+  let offset = 1;
+  while ([0, 6].includes(new Date(day(offset)).getUTCDay())) offset++;
+  return day(offset);
+}
 const text = z.string().trim().min(1).max(60);
 const count = z.int().min(1).max(50000);
 const grams = z.int().min(0).max(100000000);

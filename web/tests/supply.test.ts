@@ -4,7 +4,7 @@ import { rescueDemo } from "../src/rescue-core";
 import { reviewDemo } from "../src/review/findings";
 import { attendance } from "../src/supply/attendance";
 import { expect, test, vi } from "vitest";
-import { demo, day, space } from "../src/core";
+import { demo, day, nextLunch, space } from "../src/core";
 import { forecast } from "../src/forecast";
 import { decide } from "../src/supply/decision";
 import { replay, summarize } from "../src/supply/backtest";
@@ -475,6 +475,7 @@ test("Compare only previous weighed, matching lunches with this dish and no shor
 });
 
 test("Rolling demo suggests less than logged event preparation over two weeks", () => {
+  const rice = new Set<number>();
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
     for (let i = 0; i < 14; i++) {
@@ -486,7 +487,8 @@ test("Rolling demo suggests less than logged event preparation over two weeks", 
         ...reviewDemo(),
       });
       const menu = meals[0].dishes.map((d) => d.name);
-      const date = day(1);
+      const date = nextLunch();
+      expect([0, 6]).not.toContain(new Date(date).getUTCDay());
       const { people, predicted } = attendance(meals, { date, event: true });
       expect(people).toBeLessThan(
         attendance(meals, { date, event: false }).people,
@@ -506,11 +508,14 @@ test("Rolling demo suggests less than logged event preparation over two weeks", 
           batch: 500,
         }).result!;
         const prepare = result.decision!.prepare;
+        // The figures quoted in docs/competition.md.
+        if (name === "Rice") rice.add(prepare);
         expect(prepare).toBeLessThan(
           recentPreparation(meals, name, date, true, prepare, 500)!.prepared,
         );
       }
     }
+    expect([...rice]).toEqual([16500]);
   } finally {
     vi.useRealTimers();
   }

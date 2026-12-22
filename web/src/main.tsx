@@ -86,6 +86,9 @@ class Guard extends Component<{ t: T; children: ReactNode }> {
 }
 const key = (mode: string) => "platewise.v1." + mode;
 const demoIntroKey = "demo.introDismissed";
+// Raise this when demo() changes, so saved demo records are flagged as old.
+const demoVersion = "2";
+const demoVersionKey = "demo.version";
 const lunchPages = ["station", "log", "feedback"] as const;
 const freshDemo = (): Space => ({
   ...demo(),
@@ -164,7 +167,9 @@ function App() {
   }, []);
   const navigate = (i: Page, nextEventDay = false) => {
     const forecastEventDay = i === "forecast" && nextEventDay;
-    if (forecastEventDay !== eventDay) setEventDay(forecastEventDay);
+    // Pressing Forecast again keeps what was typed there.
+    if (i !== page && forecastEventDay !== eventDay)
+      setEventDay(forecastEventDay);
     go(i);
     report("");
   };
@@ -191,6 +196,7 @@ function App() {
     };
     const raw = JSON.stringify(parsed);
     if (!put(mode, raw)) return false;
+    if (simulated && store.raw === null) put(demoVersionKey, demoVersion);
     setStore({ parsed, raw, broken: false });
     // Ask the browser not to evict real records when space runs low.
     if (!simulated) void navigator.storage?.persist?.().catch(() => {});
@@ -209,6 +215,20 @@ function App() {
     ["home", t("家庭外食", "Household"), t("家庭", "Home"), House],
     ["lab", t("研究", "Lab"), t("研究", "Lab"), FlaskConical],
   ] as const;
+  const resetDemo = () => {
+    const raw = JSON.stringify(space.parse(freshDemo()));
+    if (!put("demo", raw)) return report(t("儲存失敗", "Save failed"));
+    put(demoVersionKey, demoVersion);
+    clearNotes(true);
+    setIntroDismissed(false);
+    put(demoIntroKey, "0");
+    setStore(load("demo"));
+    restart(epoch + 1);
+    navigate("overview");
+    open(false);
+  };
+  const oldDemo =
+    simulated && store.raw !== null && get(demoVersionKey) !== demoVersion;
   const inLunch = lunchPages.some((id) => id === page);
   const add = (m?: Meal) => edit(m);
   const props = { t, data, simulated, save, add };
@@ -296,6 +316,17 @@ function App() {
             )}
         </div>
         <Update t={t} />
+        {oldDemo && (
+          <div className="hint row flex-wrap" role="status">
+            {t(
+              "這份示範資料來自舊版，數字可能與說明不符。重設會清除示範模式的修改。",
+              "This demo data is from an older version, so its numbers may not match the text. Resetting clears changes made in demo mode.",
+            )}
+            <button className="secondary" onClick={resetDemo}>
+              {t("重設示範資料", "Reset demo data")}
+            </button>
+          </div>
+        )}
         {issue && (
           <p role="alert" className="error">
             {issue}
@@ -430,23 +461,7 @@ function App() {
             ))}
           </div>
           {simulated && (
-            <button
-              className="secondary mb-5"
-              onClick={() => {
-                const fresh = freshDemo();
-                const raw = JSON.stringify(space.parse(fresh));
-                if (!put("demo", raw))
-                  return report(t("儲存失敗", "Save failed"));
-                clearNotes(true);
-                setIntroDismissed(false);
-                put(demoIntroKey, "0");
-                setStore(load("demo"));
-                restart(epoch + 1);
-                report("");
-                navigate("overview");
-                open(false);
-              }}
-            >
+            <button className="secondary mb-5" onClick={resetDemo}>
               <RotateCcw />
               {t("重設示範資料", "Reset demo data")}
             </button>

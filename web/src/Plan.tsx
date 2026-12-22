@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { CircleAlert, CalendarCheck2 } from "lucide-react";
-import { day, key } from "./core";
+import { day, key, nextLunch } from "./core";
 import { Weather, type Fields } from "./supply/Weather";
 import { attendance } from "./supply/attendance";
 import { Replay } from "./supply/Replay";
@@ -19,7 +19,7 @@ export function Plan({
   const [failure, fail] = useState(false);
   const [manual, setManual] = useState<number | null>(null),
     [event, set] = useState(eventDay),
-    [date, pick] = useState(day(1));
+    [date, pick] = useState(nextLunch);
   const estimate = useMemo(
     () => attendance(data.meals, { date, event }),
     [data.meals, date, event],

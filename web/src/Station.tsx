@@ -1231,7 +1231,7 @@ function Totals({
           {go && (
             <div>
               <button className="primary" onClick={() => go("forecast")}>
-                {t("看明天備餐", "See tomorrow’s plan")}
+                {t("看下一餐備餐", "See the next lunch plan")}
               </button>
             </div>
           )}

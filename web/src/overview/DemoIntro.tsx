@@ -18,7 +18,7 @@ export function DemoIntro({
     { label: t("分兩桶秤重", "Weigh two bins"), action: weigh },
     { label: t("看看可以改什麼", "See what to change"), action: review },
     {
-      label: t("規劃明天的活動午餐", "Plan tomorrow's event lunch"),
+      label: t("規劃下一次活動午餐", "Plan the next event lunch"),
       action: plan,
     },
   ];
@@ -43,8 +43,8 @@ export function DemoIntro({
       </div>
       <p className="demoPosition">
         {t(
-          "把沒打出去的菜和盤裡沒吃完的分開秤，看出該改什麼、明天煮多少。",
-          "Weigh what was never served apart from what came back on plates. See what to change and how much to cook tomorrow.",
+          "把沒打出去的菜和盤裡沒吃完的分開秤，看出該改什麼、下一餐煮多少。",
+          "Weigh what was never served apart from what came back on plates. See what to change and how much to cook next.",
         )}
       </p>
       <ol className="demoSteps">
