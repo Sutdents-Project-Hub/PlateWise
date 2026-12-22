@@ -518,6 +518,12 @@ export function Rescue({ t, data, save }: View) {
         if (e.currentTarget.contains(button)) pressed.current = button;
       }}
     >
+      <p className="rescue-muted">
+        {t(
+          "只登記沒有上桌、經人員確認的食物，並先確認當地學校規定允許。",
+          "List only food that was never served and was checked by staff. Confirm your local school rules allow it first.",
+        )}
+      </p>
       <section className="card rescue-intro">
         <dl className="rescue-metrics">
           <div>
