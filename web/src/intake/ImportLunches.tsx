@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
-import type { View } from "../ui";
+import { weight, type View } from "../ui";
 import {
   decode,
   MAX_BYTES,
+  preparedPerDiner,
   readLunches,
   template,
   type Text,
@@ -42,6 +43,10 @@ export function ImportLunches({
           })
         : null,
     [source.text, unit, data.meals, simulated],
+  );
+
+  const perDiner = preparedPerDiner(
+    result?.status === "ready" ? result.meals : [],
   );
 
   function load(text: string, name = "") {
@@ -194,6 +199,17 @@ export function ImportLunches({
                     {t(
                       ` · ${result.dishes} 種菜色 · 待秤重 ${result.pending} 餐`,
                       ` · Dishes: ${result.dishes} · Awaiting weighing: ${result.pending}`,
+                    )}
+                    <br />
+                    {t("每人備餐量約 ", "Prepared per diner: about ")}
+                    {weight(perDiner.median)}
+                  </p>
+                )}
+                {perDiner.odd > 0 && (
+                  <p className="error">
+                    {t(
+                      `${perDiner.odd} 餐的每人備餐量少於 20 g 或超過 3 kg，請確認重量單位與人數。`,
+                      `Lunches with under 20 g or over 3 kg prepared per diner: ${perDiner.odd}. Check the weight unit and diner count.`,
                     )}
                   </p>
                 )}

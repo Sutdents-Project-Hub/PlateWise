@@ -5,6 +5,7 @@ import {
   MAX_BYTES,
   MAX_ROWS,
   parseDate,
+  preparedPerDiner,
   readLunches,
   table,
   template,
@@ -153,6 +154,16 @@ describe("spreadsheets", () => {
     expect(read(text)).toEqual({ status: "unit" });
     expect(ready(read(text, [], "kg")).meals[0].dishes[0].prepared).toBe(5000);
     expect(ready(read(text, [], "g")).meals[0].dishes[0].prepared).toBe(5);
+  });
+
+  it("flags weights that make no sense per diner", () => {
+    const text =
+      "日期,用餐人數,菜名,備餐,未供應,餐盤剩食\n2026-03-02,100,飯,15,1,1\n2026-03-02,,菜,10,1,1";
+    const at = (unit: Unit) =>
+      preparedPerDiner(ready(read(text, [], unit)).meals);
+    expect(at("kg")).toEqual({ median: 250, odd: 0 });
+    expect(at("g")).toEqual({ median: 0.25, odd: 1 });
+    expect(preparedPerDiner([])).toEqual({ median: 0, odd: 0 });
   });
 
   it("accepts Minguo and slash dates", () => {

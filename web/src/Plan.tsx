@@ -416,7 +416,7 @@ export function Plan({
                                   )
                                 : r.selected &&
                                   t(
-                                    `依過往誤差暫採「${labels[r.selected]}」估算。`,
+                                    `把「${labels[r.selected]}」算進去，過往預估誤差比較小。`,
                                     `Using ${labels[r.selected]} reduced past errors.`,
                                   )}
                             </p>

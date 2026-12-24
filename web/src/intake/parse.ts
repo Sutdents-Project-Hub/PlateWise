@@ -565,6 +565,17 @@ export function readLunches(
   };
 }
 
+// Grams read as kilograms are 1000 times off, which shows up per diner.
+export function preparedPerDiner(meals: Meal[]) {
+  const each = meals
+    .map((m) => m.dishes.reduce((sum, d) => sum + d.prepared, 0) / m.people)
+    .sort((a, b) => a - b);
+  return {
+    median: each.length ? each[Math.floor(each.length / 2)] : 0,
+    odd: each.filter((grams) => grams < 20 || grams > 3000).length,
+  };
+}
+
 // The two latest weekdays before today, oldest first.
 function recentWeekdays() {
   const dates: string[] = [];
