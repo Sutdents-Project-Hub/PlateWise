@@ -95,6 +95,7 @@ export function Plan({
     people >= 1 &&
     people <= 50000 &&
     Number.isInteger(people) &&
+    Number(away) >= 0 &&
     date >= day() &&
     /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     (!!weather || (!fields.high && !fields.rain));

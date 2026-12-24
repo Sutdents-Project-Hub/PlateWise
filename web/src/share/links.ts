@@ -26,7 +26,7 @@ const offerSchema = z
     declared: z.boolean(),
     useBy: z.iso.datetime(),
   })
-  .refine((o) => fingerprint(o) === o.fingerprint);
+  .refine((o) => fingerprint(o, o.partnerId) === o.fingerprint);
 const replySchema = z.discriminatedUnion("accept", [
   z.strictObject({
     ...common,
@@ -44,8 +44,10 @@ export function fingerprint(
     Surplus,
     "food" | "grams" | "storage" | "allergens" | "declared" | "useBy"
   >,
+  partnerId: string,
 ) {
   const fields = [
+    partnerId,
     item.food,
     item.grams,
     item.storage,
@@ -96,9 +98,12 @@ export const decodeReply = (hash: string) =>
   decode(hash, "#reply=", replySchema);
 
 // Chat apps open links in their own browser, which has no school records.
-// Staff can paste the whole message instead.
-export const findReply = (message: string) =>
-  decodeReply(message.match(/#reply=[\w-]+/)?.[0] ?? "");
+// Staff can paste the whole message instead. A partner may change their mind,
+// so two different replies are never narrowed down to one.
+export function findReply(message: string): Reply | "several" | null {
+  const links = new Set(message.match(/#reply=[\w-]+/g));
+  return links.size > 1 ? "several" : decodeReply([...links][0] ?? "");
+}
 
 export function encodeOffer(
   item: Surplus,
@@ -120,7 +125,7 @@ export function encodeOffer(
     allergens,
     declared,
     useBy,
-    fingerprint: fingerprint(item),
+    fingerprint: fingerprint(item, partner.id),
   });
   return result.success ? encode("#offer=", result.data) : null;
 }
@@ -146,7 +151,8 @@ export function checkReply(
   const item = data.surplus.find((row) => row.id === reply.id);
   if (!item) return "missing";
   if (item.status !== "open") return "closed";
-  if (fingerprint(item) !== reply.fingerprint) return "changed";
+  if (fingerprint(item, reply.partnerId) !== reply.fingerprint)
+    return "changed";
   const partner = data.partners.find((row) => row.id === reply.partnerId);
   if (!partner) return "partner";
   const deadline = Date.parse(item.useBy);
@@ -155,5 +161,5 @@ export function checkReply(
   const eta = Date.parse(reply.arrival);
   if (!(eta > now && eta < deadline && isOpen(partner, eta))) return "arrival";
   if (compatible(item, partner).manual) return "manual";
-  return reserveListing(data, item, partner, now) ?? "blocked";
+  return reserveListing(data, item, partner, now, false, eta) ?? "blocked";
 }

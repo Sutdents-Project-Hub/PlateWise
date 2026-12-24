@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Surplus } from "../core";
 import { local, learn, weight, type T, type View } from "../ui";
 import { parseTaipei, taipeiInput } from "../rescue-core";
@@ -134,6 +135,12 @@ export function PartnerView({ hash }: { hash: string }) {
   const [accept, setAccept] = useState(false);
   const [reply, setReply] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
+  // The pressed button disappears, so move focus to what replaced it.
+  const answer = useRef<HTMLDivElement>(null);
+  const choice = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (reply) answer.current?.focus();
+  }, [reply]);
   useEffect(() => {
     document.documentElement.lang = en ? "en" : "zh-Hant";
   }, [en]);
@@ -206,7 +213,11 @@ export function PartnerView({ hash }: { hash: string }) {
             </p>
           </div>
           {reply && !stale ? (
-            <div className="rescue-form">
+            <div
+              ref={answer}
+              tabIndex={-1}
+              className="rescue-form outline-none"
+            >
               <strong>
                 {accept
                   ? t(
@@ -231,8 +242,11 @@ export function PartnerView({ hash }: { hash: string }) {
               <button
                 className="link"
                 onClick={() => {
-                  setReply(null);
-                  setAccept(false);
+                  flushSync(() => {
+                    setReply(null);
+                    setAccept(false);
+                  });
+                  choice.current?.focus();
                 }}
               >
                 {t("修改回覆", "Change reply")}
@@ -241,6 +255,7 @@ export function PartnerView({ hash }: { hash: string }) {
           ) : (
             <>
               <button
+                ref={choice}
                 className="primary"
                 disabled={expired}
                 onClick={() => {
@@ -315,18 +330,23 @@ export function PasteReply({
           onChange={(e) => setText(e.target.value)}
         />
       </label>
-      {text.trim() && !reply && (
+      {text.trim() && (!reply || reply === "several") && (
         <p role="alert" className="error">
-          {t(
-            "這段文字裡沒有有效的回覆連結。",
-            "This text has no valid reply link.",
-          )}
+          {reply
+            ? t(
+                "這段文字裡有多則不同的回覆，請只貼上夥伴最新的一則。",
+                "This text holds several different replies. Paste only the partner's latest one.",
+              )
+            : t(
+                "這段文字裡沒有有效的回覆連結。",
+                "This text has no valid reply link.",
+              )}
         </p>
       )}
       <button
         className="primary"
-        disabled={!reply}
-        onClick={() => reply && receive(reply)}
+        disabled={!reply || reply === "several"}
+        onClick={() => reply && reply !== "several" && receive(reply)}
       >
         {t("查看回覆", "Read reply")}
       </button>
@@ -360,8 +380,12 @@ export function ReplyView({
   const partner = data.partners.find((row) => row.id === reply.partnerId);
   const reasons = {
     mode: t(
-      "示範與本機模式不符，請切換至原模式再開啟。",
-      "Demo and local modes differ. Reopen in the original mode.",
+      simulated
+        ? "這是本機資料的回覆。請先從右上角切換到本機資料，再用「貼上夥伴回覆」貼上整則訊息。"
+        : "這是示範資料的回覆。請先從右上角切換到示範資料，再用「貼上夥伴回覆」貼上整則訊息。",
+      simulated
+        ? "This reply belongs to Local data. Switch at the top right, then use Paste a reply with the whole message."
+        : "This reply belongs to Demo data. Switch at the top right, then use Paste a reply with the whole message.",
     ),
     missing: t(
       "這裡沒有這筆餘食。如果是從聊天室點開的，請複製整則訊息，回到 PlateWise 按「貼上夥伴回覆」。",

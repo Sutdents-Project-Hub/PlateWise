@@ -77,6 +77,10 @@ describe("rescue links", () => {
     expect(
       findReply(`夥伴可以收。\n請貼上：\nhttps://example.org/${link}\n謝謝`),
     ).toEqual(reply);
+    const no = encodeReply(offer, null, now)!;
+    expect(findReply(`${link}\n${no}`)).toBe("several");
+    expect(findReply(`${no}\n${link}`)).toBe("several");
+    expect(findReply(`${link}\n${link}`)).toEqual(reply);
     expect(findReply("可以收！")).toBeNull();
     expect(findReply("https://example.org/#reply=broken")).toBeNull();
     expect(findReply("https://example.org/" + hash)).toBeNull();
@@ -117,6 +121,30 @@ describe("rescue links", () => {
         now,
       ),
     ).toBe("closed");
+  });
+  it("refuses a reply from a partner who was not asked", () => {
+    const other = { ...partner, id: "other" };
+    expect(
+      checkReply(
+        { ...current, partners: [partner, other] },
+        true,
+        { ...reply, partnerId: other.id },
+        now,
+      ),
+    ).toBe("changed");
+  });
+  it("judges opening hours by the agreed arrival, not by travel time", () => {
+    // It is 12:00 in Taipei and the partner opens at 12:30.
+    const later = { ...partner, open: "12:30", close: "15:00" };
+    const at = (minutes: number) =>
+      checkReply(
+        { ...current, partners: [later] },
+        true,
+        decodeReply(encodeReply(offer, now + minutes * 60000, now)!)!,
+        now,
+      );
+    expect(at(40)).toMatchObject({ status: "reserved", partner: partner.id });
+    expect(at(20)).toBe("arrival");
   });
   it("validates time at both ends", () => {
     for (const time of [NaN, now, Date.parse(item.useBy)])
@@ -159,7 +187,7 @@ describe("rescue links", () => {
       checkReply(
         { ...current, surplus: [unknown] },
         true,
-        { ...reply, fingerprint: fingerprint(unknown) },
+        { ...reply, fingerprint: fingerprint(unknown, partner.id) },
         now,
       ),
     ).toBe("manual");
