@@ -201,9 +201,12 @@ export function parseDate(
     : { date };
 }
 
+// 0,015 and 000 are pieces of a decimal comma or a split thousand.
 function number(text: string) {
   const value = text.normalize("NFKC").trim();
-  return /^-?((\d{1,3}(,\d{3})+|\d+)(\.\d+)?|\.\d+)(e[+-]?\d+)?$/i.test(value)
+  return /^-?(([1-9]\d{0,2}(,\d{3})+|0|[1-9]\d*)(\.\d+)?|\.\d+)(e[+-]?\d+)?$/i.test(
+    value,
+  )
     ? Number(value.replaceAll(",", ""))
     : NaN;
 }
@@ -264,6 +267,9 @@ export function readLunches(
     );
   if (input.length > MAX_BYTES) return tooLarge();
   // Row numbers match the spreadsheet, where row 1 holds the column names.
+  // Files separated by semicolons usually write 1.25 as 1,250 or 1,25.
+  const commaDecimals = delimiterOf(input.replace(/^\uFEFF/, "")) === ";";
+  const unclear = (text: string) => commaDecimals && /[,，]/.test(text);
   const rows = table(input).map((cells, index) => ({
     row: index + 1,
     cells: cells.map(unguard),
@@ -327,6 +333,7 @@ export function readLunches(
       "This file holds simulated records exported in demo mode. It cannot be imported as real data.",
     );
 
+  const weighed = ["prepared", "unserved", "plate"] as const;
   const today = options.today ?? day();
   const groups = new Map<string, Group>();
   const problems: Problem[] = [];
@@ -351,7 +358,9 @@ export function readLunches(
       const people = read(cells, "people");
       if (
         previous &&
-        read(cells, "dish") &&
+        (read(cells, "dish") || weighed.some((field) => read(cells, field))) &&
+        // Rows labelled as a total or average are not dishes.
+        !/計|平均|total|sum|average/i.test(raw) &&
         // A future date is readable, so that row is a lunch of its own.
         !parsed?.future &&
         (!people || number(people) === previous.shared.get("people"))
@@ -381,10 +390,11 @@ export function readLunches(
       groups.set(date, group);
     }
     previous = group;
-    if (cells.slice(head.cells.length).some((c) => c.trim()))
+    // Even a blank extra cell can mean that 1,000 was split in two.
+    if (cells.length > head.cells.length)
       issue(
-        "儲存格比欄名多，請檢查分隔符號或引號",
-        "More cells than column names. Check separators and quotes",
+        "儲存格比欄名多。含逗號的數字請去掉逗號，或在前後加引號",
+        "More cells than column names. Remove commas from numbers or put quotes around them",
       );
 
     // Values that describe the lunch: blank rows follow the filled ones.
@@ -405,7 +415,7 @@ export function readLunches(
     ) => {
       const text = read(cells, field);
       if (!text) return null;
-      const value = number(text);
+      const value = unclear(text) ? NaN : number(text);
       if (value >= low && value <= high && (!whole || Number.isInteger(value)))
         return value;
       issue(
@@ -453,12 +463,13 @@ export function readLunches(
       const text = read(cells, field);
       if (!text) return null;
       const scale = (units.get(field) ?? options.unit) === "kg" ? 1000 : 1;
-      const value = number(text);
+      const value = unclear(text) ? NaN : number(text);
       const result = Math.round(value * scale);
       if (value >= 0 && result <= MAX_GRAMS) return result;
+      const comma = /[,，]/.test(text);
       issue(
-        `${label(field)[0]}「${text}」不是有效的重量`,
-        `Invalid ${label(field)[1]} weight "${text}"`,
+        `${label(field)[0]}「${text}」不是有效的重量${comma ? "。小數請用點，千分位請去掉逗號" : ""}`,
+        `Invalid ${label(field)[1]} weight "${text}"${comma ? ". Write decimals with a point and drop thousands separators" : ""}`,
       );
       return NaN;
     };

@@ -490,8 +490,9 @@ export function csv(data: Space, mode: string) {
         m.weather?.rain ?? null,
         d.name,
         d.prepared,
-        m.pending ? null : d.unserved,
-        m.pending ? null : d.plate,
+        // In a pending lunch, zero only means that nothing was weighed yet.
+        m.pending ? d.unserved || null : d.unserved,
+        m.pending ? d.plate || null : d.plate,
         d.price,
         d.carbon,
         ...reasons.map((r) => (i ? null : m.votes[r])),

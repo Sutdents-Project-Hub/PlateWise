@@ -819,7 +819,7 @@ function Session({
                 {t("設為空容器重", "Set as empty container")}
               </button>
               <button
-                className="primary flex-1"
+                className="primary grow whitespace-nowrap"
                 disabled={!valid || raw <= offset}
               >
                 {t("記錄", "Record")}{" "}
@@ -1047,7 +1047,10 @@ function Totals({
       const saved = desk.receipts[id];
       // A lunch edited elsewhere has nothing here left to undo.
       const receipt = saved?.after === d[kind] ? saved : undefined;
-      const different = d[kind] !== total;
+      // Imported lunches can hold a weight that has no reading behind it.
+      const held = meal.pending && !rows.length && d[kind] > 0;
+      const kept = held && receipt?.ids === ids;
+      const different = d[kind] !== total && !kept;
       const checked = receipt?.ids === ids && !different;
       return {
         id,
@@ -1059,6 +1062,7 @@ function Totals({
         receipt,
         different,
         checked,
+        held,
         title: local(d.name, t) + " · " + labels[kind],
       };
     }),
@@ -1250,7 +1254,15 @@ function Totals({
           </strong>
           {go && (
             <div className="flex flex-wrap gap-2">
-              <button className="primary" onClick={() => go("forecast")}>
+              {simulated && (
+                <button className="primary" onClick={() => go("overview")}>
+                  {t("回總覽看要改什麼", "See what to change")}
+                </button>
+              )}
+              <button
+                className={simulated ? "secondary" : "primary"}
+                onClick={() => go("forecast")}
+              >
                 {t("看下一餐備餐", "See the next lunch plan")}
               </button>
               {meal.date === day() &&
@@ -1311,7 +1323,18 @@ function Totals({
         </Modal>
       )}
       {shown.map(
-        ({ id, d, kind, rows, total, receipt, different, checked, title }) => {
+        ({
+          id,
+          d,
+          kind,
+          rows,
+          total,
+          receipt,
+          different,
+          checked,
+          held,
+          title,
+        }) => {
           const action = (undo: boolean) => {
             if (!undo && blockedNow()) return;
             const field = fields.find((f) => f.id === id)!;
@@ -1352,7 +1375,12 @@ function Totals({
               </div>
               {different && (rows.length > 0 || receipt || meal.pending) && (
                 <p className={rows.length || receipt ? "error" : "text-sm"}>
-                  {t("午餐與登記不一致", "Lunch and log differ")}
+                  {held && !receipt
+                    ? t(
+                        "這項已有重量，可沿用或重新登記。",
+                        "This already has a weight. Keep it or log it again.",
+                      )
+                    : t("午餐與登記不一致", "Lunch and log differ")}
                 </p>
               )}
               {(["manual", "scale", "simulated"] as const).map((s) => {
@@ -1373,6 +1401,22 @@ function Totals({
                 ) : null;
               })}
               <div className="flex flex-wrap gap-2">
+                {held && !checked && (
+                  <button
+                    className="secondary min-h-12!"
+                    aria-label={t("沿用", "Keep") + " " + title}
+                    disabled={blocked}
+                    onClick={(e) => {
+                      e.currentTarget.focus();
+                      if (blockedNow()) return;
+                      const field = fields.find((f) => f.id === id)!;
+                      // The weight stays the same. Only the check is new.
+                      if (!commit(field, false, data, d[kind])) say(failed);
+                    }}
+                  >
+                    {t("沿用", "Keep")} {weight(d[kind])}
+                  </button>
+                )}
                 {(rows.length > 0 || meal.pending) && (
                   <button
                     className="secondary min-h-12!"

@@ -334,8 +334,8 @@ export function PasteReply({
         <p role="alert" className="error">
           {reply
             ? t(
-                "這段文字裡有多則不同的回覆，請只貼上夥伴最新的一則。",
-                "This text holds several different replies. Paste only the partner's latest one.",
+                "這段文字裡有不只一則回覆，或其中一則不完整。請只貼上夥伴最新的一則。",
+                "This text holds more than one reply, or part of one. Paste only the partner's latest message.",
               )
             : t(
                 "這段文字裡沒有有效的回覆連結。",

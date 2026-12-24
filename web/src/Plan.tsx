@@ -24,12 +24,18 @@ export function Plan({
     () => attendance(data.meals, { date, event }),
     [data.meals, date, event],
   );
-  // An absence count starts from a regular day. Event history already
-  // reflects who was away, so subtracting from it would count them twice.
-  const usual = useMemo(
-    () => attendance(data.meals, { date, event: false }).people,
-    [data.meals, date],
-  );
+  // An absence count starts from a regular day. Event lunches already reflect
+  // who was away, so averaging them in would count those students twice.
+  const usual = useMemo(() => {
+    const target = { date, event: false };
+    const all = attendance(data.meals, target);
+    return all.method === "event"
+      ? all.people
+      : attendance(
+          data.meals.filter((m) => !m.event),
+          target,
+        ).people;
+  }, [data.meals, date]);
   const [away, setAway] = useState("");
   const counted = away !== "";
   const people = counted ? usual - Number(away) : (manual ?? estimate.people);
@@ -123,7 +129,9 @@ export function Plan({
               value={date}
               onChange={(e) => {
                 pick(e.target.value);
+                // Weather and absences belong to one day.
                 change({ high: "", rain: "" });
+                setAway("");
               }}
             />
           </label>
@@ -147,7 +155,11 @@ export function Plan({
               min={0}
               max={Math.max(0, usual - 1)}
               disabled={!usual}
-              placeholder={t("例如 20", "e.g. 20")}
+              placeholder={
+                usual
+                  ? t("例如 20", "e.g. 20")
+                  : t("需有平日紀錄", "Needs a regular day")
+              }
               value={away}
               onChange={(e) => {
                 setAway(e.target.value);
@@ -196,8 +208,8 @@ export function Plan({
                   : reasons[estimate.method]
                 : counted
                   ? t(
-                      "請依課表填入校外教學、考試或請假的人數。風險假設這個人數正確。",
-                      "Count trips, exams and leave from the timetable. Risk assumes this count is accurate.",
+                      "請依課表填入校外教學、考試或請假的人數。平日人數仍是預估，風險已算入它過去的誤差。",
+                      "Count trips, exams and leave from the timetable. The usual count is still an estimate, and the risk includes its past error.",
                     )
                   : t(
                       "風險與區間假設輸入人數正確。",
@@ -300,7 +312,8 @@ export function Plan({
                 support,
               } = forecast(data.meals, k, {
                 people,
-                predicted: automatic ? estimate.predicted : undefined,
+                // A typed count is taken as exact. Usual minus away is not.
+                predicted: manual === null ? estimate.predicted : undefined,
                 event,
                 date,
                 weather,
@@ -462,7 +475,7 @@ export function Plan({
                         </div>
                         {q && (
                           <p>
-                            {automatic
+                            {manual === null
                               ? t(
                                   "約 80% 領取量區間（含人數誤差）",
                                   "Approx. 80% take range including attendance error",

@@ -92,15 +92,20 @@ test("Protect CSV cells and count each attendance figure once", () => {
   expect(text).toContain("'=1+1");
   expect(text.split("\n")[2]).toContain(',"",');
 });
-test("Leave unweighed waste blank in the CSV", () => {
-  const text = csv({ ...demo(), meals: [{ ...m, pending: true }] }, "demo");
+test("Leave unweighed waste blank in the CSV and keep weights already taken", () => {
+  const dishes = [{ ...m.dishes[0], unserved: 1500, plate: 0 }];
+  const text = csv(
+    { ...demo(), meals: [{ ...m, dishes, pending: true }] },
+    "demo",
+  );
   const [head, row] = text
     .slice(1)
     .split("\r\n")
     .map((line) => line.slice(1, -1).split('","'));
   const cell = (name: string) => row[head.indexOf(name)];
   expect(cell("weighing_pending")).toBe("1");
-  expect(cell("unserved_g") + cell("plate_g")).toBe("");
+  expect(cell("unserved_g")).toBe("1500");
+  expect(cell("plate_g")).toBe("");
   expect(Number(cell("prepared_g"))).toBeGreaterThan(0);
 });
 test("Match prior controls once with the same menu and event status", () => {

@@ -233,6 +233,13 @@ function App() {
   const oldDemo = savedDemo && get(demoVersionKey) !== demoVersion;
   // Saved demo lunches keep their dates, so yesterday's surplus has expired.
   const pastDemo = savedDemo && !!data.meals[0] && data.meals[0].date < day();
+  // Demo food also expires within hours of opening or resetting the demo.
+  const waiting = data.surplus.filter((item) => item.status === "open");
+  const spoiltDemo =
+    simulated &&
+    page === "rescue" &&
+    waiting.length > 0 &&
+    waiting.every((item) => Date.parse(item.useBy) <= Date.now());
   const inLunch = lunchPages.some((id) => id === page);
   const add = (m?: Meal) => edit(m);
   const props = { t, data, simulated, save, add };
@@ -320,17 +327,22 @@ function App() {
             )}
         </div>
         <Update t={t} />
-        {(oldDemo || pastDemo) && (
+        {(oldDemo || pastDemo || spoiltDemo) && (
           <div className="hint row flex-wrap" role="status">
             {oldDemo
               ? t(
                   "這份示範資料來自舊版，數字可能與說明不符。重設會清除示範模式的修改。",
                   "This demo data is from an older version, so its numbers may not match the text. Resetting clears changes made in demo mode.",
                 )
-              : t(
-                  "這份示範資料是之前存的，餘食可能已過期。重設會換成今天的日期，並清除示範模式的修改。",
-                  "This demo was saved on an earlier day, so its surplus food may have expired. Resetting moves it to today and clears changes made in demo mode.",
-                )}
+              : pastDemo
+                ? t(
+                    "這份示範資料是之前存的，餘食可能已過期。重設會換成今天的日期，並清除示範模式的修改。",
+                    "This demo was saved on an earlier day, so its surplus food may have expired. Resetting moves it to today and clears changes made in demo mode.",
+                  )
+                : t(
+                    "示範餘食的食用期限已過。重設會從現在重新計時，並清除示範模式的修改。",
+                    "The demo food is past its use-by time. Resetting starts the clock again and clears changes made in demo mode.",
+                  )}
             <button className="secondary" onClick={resetDemo}>
               {t("重設示範資料", "Reset demo data")}
             </button>

@@ -395,8 +395,13 @@ type Decision = {
   rejected: { partner: Partner; reasons: string[]; allergens: string[] }[];
 };
 
-// arrival is a time the partner gave. Without one, travel time is estimated.
-export function matching(data: RescueData, now: number, arrival?: number) {
+// agreed is a time one partner gave for one listing. It replaces the estimated
+// travel time for that pair only.
+export function matching(
+  data: RescueData,
+  now: number,
+  agreed?: { item: string; partner: string; at: number },
+) {
   const used = capacityUsed(data.surplus, now);
   const capacity = new Map(
     data.partners.map((p) => [p.id, p.capacity - (used.get(p.id) ?? 0)]),
@@ -428,9 +433,10 @@ export function matching(data: RescueData, now: number, arrival?: number) {
       const reasons: string[] = [...issues];
       const { storage, allergens, manual } = compatible(item, partner);
       const eta =
-        arrival ??
-        now +
-          (Math.ceil((partner.km / travelKph) * 60) + bufferMinutes) * minute;
+        agreed?.item === item.id && agreed.partner === partner.id
+          ? agreed.at
+          : now +
+            (Math.ceil((partner.km / travelKph) * 60) + bufferMinutes) * minute;
       const margin = Math.floor((Date.parse(item.useBy) - eta) / minute);
       const available = capacity.get(partner.id) ?? 0;
       const received = recent.get(partner.id) ?? 0;
@@ -546,8 +552,14 @@ export function reserveListing(
   arrival?: number,
 ) {
   const current = data.surplus.find((row) => row.id === item.id);
-  if (!current) return null;
-  const decision = matching(data, now, arrival).decisions.get(current.id);
+  if (!current || (arrival !== undefined && !(arrival > now))) return null;
+  const decision = matching(
+    data,
+    now,
+    arrival === undefined
+      ? undefined
+      : { item: current.id, partner: partner.id, at: arrival },
+  ).decisions.get(current.id);
   const eligible =
     decision?.choices.some((choice) => choice.partner.id === partner.id) ||
     (reviewed &&

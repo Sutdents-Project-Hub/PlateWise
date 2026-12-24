@@ -99,9 +99,9 @@ export const decodeReply = (hash: string) =>
 
 // Chat apps open links in their own browser, which has no school records.
 // Staff can paste the whole message instead. A partner may change their mind,
-// so two different replies are never narrowed down to one.
+// so two replies are never narrowed down to one, even when one is cut short.
 export function findReply(message: string): Reply | "several" | null {
-  const links = new Set(message.match(/#reply=[\w-]+/g));
+  const links = new Set(message.match(/(#|%23)reply=[\w-]*/gi));
   return links.size > 1 ? "several" : decodeReply([...links][0] ?? "");
 }
 

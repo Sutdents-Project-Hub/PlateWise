@@ -82,7 +82,7 @@ describe("PlateWise export", () => {
       pending: true,
       weather: null,
       action: "",
-      dishes: [{ ...meal.dishes[0], unserved: 0, plate: 0 }],
+      dishes: [{ ...meal.dishes[0], unserved: 500, plate: 0 }],
     };
     const text = csv({ ...empty(), meals: [meal, waiting] }, "live");
     const result = ready(read(text));
@@ -164,6 +164,40 @@ describe("spreadsheets", () => {
     expect(at("kg")).toEqual({ median: 250, odd: 0 });
     expect(at("g")).toEqual({ median: 0.25, odd: 1 });
     expect(preparedPerDiner([])).toEqual({ median: 0, odd: 0 });
+  });
+
+  it("refuses numbers a comma may have split or changed", () => {
+    const head = "Date,Diners,Dish,Prepared (g),Unserved (g),Plate (g)";
+    // 1,000 without quotes becomes 1 and 000, with a blank left over.
+    for (const row of [
+      "2026-03-02,100,Rice,25000,1,000,",
+      "2026-03-02,100,Rice,25000,1,000",
+    ]) {
+      const split = ready(read(head + "\n" + row));
+      expect(split.meals).toEqual([]);
+      expect(split.failed).toBe(1);
+    }
+    const european = (weights: string) =>
+      ready(
+        read(
+          "Date;Diners;Dish;Prepared (kg);Unserved (kg);Plate (kg)\n2026-03-02;100;Rice;" +
+            weights,
+        ),
+      );
+    expect(european("25;0,015;0,001").meals).toEqual([]);
+    expect(european("25;1,250;0").meals).toEqual([]);
+    expect(european("25;1.25;0").meals[0].dishes[0].unserved).toBe(1250);
+  });
+
+  it("keeps a lunch out when a row in the middle lost its date and dish", () => {
+    const lost = rows(
+      "2026-03-02,100,飯,25000,1000,0",
+      ",,,5000,0,0",
+      "2026-03-02,,湯,10000,1000,0",
+    );
+    expect(lost.meals).toEqual([]);
+    const total = rows("2026-03-02,100,飯,25000,1000,0", "合計,,,25000,1000,0");
+    expect(total.meals).toHaveLength(1);
   });
 
   it("accepts Minguo and slash dates", () => {

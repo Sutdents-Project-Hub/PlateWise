@@ -828,6 +828,18 @@ export function Rescue({
                 t={t}
                 preview
               />
+              <p>
+                {t(
+                  "夥伴會傳回一則訊息。複製整則後，按這裡貼上。",
+                  "The partner sends a message back. Copy all of it, then paste it here.",
+                )}
+              </p>
+              <button
+                className="secondary"
+                onClick={() => setDialog({ type: "paste" })}
+              >
+                {t("貼上夥伴回覆", "Paste a reply")}
+              </button>
             </div>
           )}
           {dialog.type === "paste" && (

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { rescueDemo } from "../src/rescue-core";
+import { matching, rescueDemo, reserveListing } from "../src/rescue-core";
 import {
   checkReply,
   decodeOffer,
@@ -81,6 +81,9 @@ describe("rescue links", () => {
     expect(findReply(`${link}\n${no}`)).toBe("several");
     expect(findReply(`${no}\n${link}`)).toBe("several");
     expect(findReply(`${link}\n${link}`)).toEqual(reply);
+    // The newer reply may be cut short by the chat app.
+    expect(findReply(`${link}\n${no.slice(0, 20)}…`)).toBe("several");
+    expect(findReply(`${link}\nhttps://example.org/#reply=\n`)).toBe("several");
     expect(findReply("可以收！")).toBeNull();
     expect(findReply("https://example.org/#reply=broken")).toBeNull();
     expect(findReply("https://example.org/" + hash)).toBeNull();
@@ -145,6 +148,27 @@ describe("rescue links", () => {
       );
     expect(at(40)).toMatchObject({ status: "reserved", partner: partner.id });
     expect(at(20)).toBe("arrival");
+  });
+  it("applies the agreed arrival to that pair only and never in the past", () => {
+    expect(
+      reserveListing(current, item, partner, now, false, now - 60000),
+    ).toBeNull();
+    const other = {
+      ...item,
+      id: "soon",
+      useBy: new Date(now + 40 * 60000).toISOString(),
+    };
+    const near = { ...partner, km: 1 };
+    const both = { ...current, surplus: [item, other], partners: [near] };
+    const plain = matching(both, now).decisions.get("soon")!;
+    const agreed = matching(both, now, {
+      item: item.id,
+      partner: near.id,
+      at: now + 60 * 60000,
+    }).decisions;
+    expect(plain.choices).toHaveLength(1);
+    expect(agreed.get("soon")).toEqual(plain);
+    expect(agreed.get(item.id)!.choices[0].eta).toBe(now + 60 * 60000);
   });
   it("validates time at both ends", () => {
     for (const time of [NaN, now, Date.parse(item.useBy)])
