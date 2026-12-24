@@ -10,9 +10,9 @@
 
 1. **Log two kinds of leftovers.** Type 2700 for rice left on plates, press Record, then apply and confirm. The lunch goes from 2.654 kg to 2.7 kg.
 2. **See what to change.** Much more food is never served on event days than on regular days.
-3. **Plan the next event lunch.** Or type 20 under **Away that day** on a regular day: 110 diners become 90 and rice drops from 21 kg to 16 kg. For an event day the app expects about 90 diners and 16.5 kg of rice. The last five event lunches averaged 20.72 kg cooked, 5.177 kg never served. A regular day has about 110 diners and 21 kg. Raising the cost of running short from 4× to 9× moves the event suggestion to 18 kg.
+3. **Plan the next event lunch.** Or type 20 under **Away that day** on a regular day: 110 diners become 90 and rice drops from 21 kg to 17.5 kg. For an event day the app expects about 90 diners and 16.5 kg of rice. The last five event lunches averaged 20.72 kg cooked, 5.177 kg never served. A regular day has about 110 diners and 21 kg. Raising the cost of running short from 4× to 9× moves the event suggestion to 18 kg.
 
-4. **Pass on untouched food.** Press **Ask this partner** on Sweet potato rice, then **Open partner view**. Answer as the partner, open the reply link and confirm the reservation. The school and the partner never need an account.
+4. **Pass on untouched food.** Press **Ask this partner** on Sweet potato rice, then **Open partner view**. Answer as the partner and press **Copy message**. Back in the first tab, press **Paste a reply** and confirm the reservation. The demo food expires after 90 minutes. The page then offers a reset. The school and the partner never need an account.
 
 The figures in steps 1 to 3 were the same on every start date from 22 December 2026 to 4 January 2027. The lunches are simulated and the kitchen overcooks on event days by design, so never present the difference as a saving.
 

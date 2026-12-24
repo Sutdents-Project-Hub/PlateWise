@@ -45,7 +45,7 @@ No study has tested PlateWise. These studies tested the ideas it is built on.
 | How much waste was never served? | Sala, Sweden: 64% serving waste and 33% plate waste, 75 g a portion in all. [Eriksson et al., 2017](https://doi.org/10.1016/j.wasman.2017.01.035) | All 30 public kitchens in one town, including preschools and care homes |
 | Is it the same everywhere? | No. In 78 Italian primary schools, plate waste was almost 90 g of a 117 g daily total. [Falasconi et al., 2025](https://doi.org/10.3390/su17177836) | 110,656 meals, different serving rules |
 
-Sweden mostly wasted food it never served, while Italy mostly wasted food on plates. The same total can hide opposite problems, so a school has to split its own waste before choosing a fix. We found no published figure that splits Taiwanese school lunch waste this way.
+The kitchens in the Swedish town mostly wasted food they never served, while the 78 Italian schools mostly wasted food on plates. These two samples do not describe whole countries, but they show that the same total can hide opposite problems. A school has to measure the two apart before choosing a fix. We found no published figure that splits Taiwanese school lunch waste this way.
 
 We also ran our own check on public data: a replay of 10,136 lunch days at 34 Swedish sites, described in [SUPPLY.md](../web/research/SUPPLY.md).
 
@@ -55,7 +55,7 @@ We also ran our own check on public data: a replay of 10,136 lunch days at 34 Sw
 | --- | --- | --- |
 | Lunch secretary, often a teacher | Headcounts and contact with the kitchen or caterer | An estimated headcount for tomorrow and the last lunches like it |
 | Nutritionist or kitchen lead | Menu, batch size and portions | A suggested quantity, how often it would have run short, and which bin the waste came from |
-| Whoever records leftovers | The weight the school or caterer already takes | Type two numbers on a phone. No device to buy, no photos of people and no names |
+| Whoever records leftovers | The weight the school or caterer already takes | Type two weights for each dish on a phone, next to the diner count and the amount cooked. No device to buy, no photos of people and no names |
 
 The first school should cook on site and be able to change batch sizes. Where a caterer's contract fixes the number of meals, the useful part is the portion side, not the batch suggestion. Contracts can be strict. [News & Market](https://www.newsmarket.com.tw/blog/232908/) reports that caterers may not cook less even when they know food will be left, and must prepare 3% extra.
 
@@ -71,7 +71,7 @@ The first school should cook on site and be able to change batch sizes. Where a 
 | [Food banks](https://www.foodbank-taiwan.org.tw/wheres-the-food) | Match and move donated food | Take suitable donations, do not reduce what is cooked |
 | A spreadsheet or the city's reporting form | Free and familiar | Holds a total. Someone still has to split it, compare similar days and decide |
 
-**The gap, by our inference.** Leanpath already separates plate waste, so separating it is not new. We found no free tool made for a Taiwanese school that takes the weighing some schools already do, splits it into two causes, works offline on a phone and carries the result into tomorrow's quantities. We did not search every local supplier.
+**The gap, by our inference.** Leanpath already separates plate waste, so separating it is not new. We found no free tool made for a Taiwanese school that records unserved food and plate waste apart, works offline on a phone and carries the result into tomorrow's quantities. PlateWise cannot split one mixed total, so a school that weighs a single bin has to start weighing the two apart. We did not search every local supplier.
 
 ## Surplus food is a side path in Taiwan
 
@@ -88,6 +88,6 @@ Before this hackathon the student team surveyed 284 families in Taiwan during cl
 
 - Kitchens cannot change the batch, or already get an accurate headcount in the morning.
 - Staff can only collect one mixed bin.
-- Logging two numbers takes longer than the school accepts.
+- Weighing and logging two numbers for each dish takes longer than the school accepts.
 
 Public data cannot settle these. They need a school, and [user-tests.md](user-tests.md) has questions ready if the chance comes.
