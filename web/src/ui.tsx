@@ -166,7 +166,12 @@ export function Empty({ t, add }: Pick<View, "t" | "add">) {
   return (
     <section className="card text-center py-12">
       <h2>{t("這裡還沒有午餐紀錄", "No lunches yet")}</h2>
-      <p className="my-3">{t("從一道菜開始。", "Start with one dish.")}</p>
+      <p className="my-3">
+        {t(
+          "從一道菜開始。已有試算表的話，可以到右上角的資料管理匯入。",
+          "Start with one dish. Already have a spreadsheet? Import it from the data button at the top right.",
+        )}
+      </p>
       <button className="primary" onClick={() => add()}>
         <Plus />
         {t("記錄午餐", "Log lunch")}

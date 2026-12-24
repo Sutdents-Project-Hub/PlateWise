@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import {
   csv,
+  day,
   demo,
   empty,
   ordered,
@@ -43,6 +44,7 @@ import {
 import { freezeTrials, reviewDemo } from "./review/findings";
 import { homeDemo } from "./home-core";
 import { clearNotes } from "./station/notes";
+import { ImportLunches } from "./intake/ImportLunches";
 import "@fontsource-variable/manrope";
 import "./style.css";
 const parts = {
@@ -227,8 +229,10 @@ function App() {
     navigate("overview");
     open(false);
   };
-  const oldDemo =
-    simulated && store.raw !== null && get(demoVersionKey) !== demoVersion;
+  const savedDemo = simulated && store.raw !== null;
+  const oldDemo = savedDemo && get(demoVersionKey) !== demoVersion;
+  // Saved demo lunches keep their dates, so yesterday's surplus has expired.
+  const pastDemo = savedDemo && !!data.meals[0] && data.meals[0].date < day();
   const inLunch = lunchPages.some((id) => id === page);
   const add = (m?: Meal) => edit(m);
   const props = { t, data, simulated, save, add };
@@ -316,12 +320,17 @@ function App() {
             )}
         </div>
         <Update t={t} />
-        {oldDemo && (
+        {(oldDemo || pastDemo) && (
           <div className="hint row flex-wrap" role="status">
-            {t(
-              "這份示範資料來自舊版，數字可能與說明不符。重設會清除示範模式的修改。",
-              "This demo data is from an older version, so its numbers may not match the text. Resetting clears changes made in demo mode.",
-            )}
+            {oldDemo
+              ? t(
+                  "這份示範資料來自舊版，數字可能與說明不符。重設會清除示範模式的修改。",
+                  "This demo data is from an older version, so its numbers may not match the text. Resetting clears changes made in demo mode.",
+                )
+              : t(
+                  "這份示範資料是之前存的，餘食可能已過期。重設會換成今天的日期，並清除示範模式的修改。",
+                  "This demo was saved on an earlier day, so its surplus food may have expired. Resetting moves it to today and clears changes made in demo mode.",
+                )}
             <button className="secondary" onClick={resetDemo}>
               {t("重設示範資料", "Reset demo data")}
             </button>
@@ -474,7 +483,8 @@ function App() {
               {t("重設示範資料", "Reset demo data")}
             </button>
           )}
-          <h3>{t("匯出目前模式", "Export this mode")}</h3>
+          <ImportLunches {...props} />
+          <h3 className="mt-6">{t("匯出目前模式", "Export this mode")}</h3>
           <p className="mb-4">
             {t(
               "CSV 只含校園午餐。完整備份含外食紀錄和照片特徵，請妥善保管。",
