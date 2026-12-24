@@ -1,0 +1,41 @@
+.intake {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1.25rem;
+  /* Long cells and file names must not widen the sheet. */
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.intake > button,
+.intakePreview > button {
+  justify-self: start;
+}
+.intake textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 6px;
+  padding: 9px 12px;
+  background: white;
+  border: 1px solid #cbd6cb;
+  border-radius: 10px;
+  font:
+    500 16px/1.5 ui-monospace,
+    monospace;
+  tab-size: 8;
+}
+.intakePreview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  font-size: 14px;
+}
+.intakeProblems {
+  list-style: disc;
+  padding-left: 1.2rem;
+  color: #a63924;
+  font-size: 13px;
+  line-height: 1.6;
+}

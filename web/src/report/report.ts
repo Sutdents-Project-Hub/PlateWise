@@ -1,6 +1,7 @@
 import { ordered, rank, totals, weighed, type Space } from "../core";
 import { impact } from "../rescue-core";
 import { assess } from "../review/findings";
+import type { T } from "../ui";
 
 export type ReportWeeks = 4 | 8;
 
@@ -104,6 +105,49 @@ export function schoolReport(
       (reading) => reading.source === "simulated" && readyIds.has(reading.meal),
     ),
   };
+}
+
+// Tab separated, so that it pastes into a spreadsheet one value per cell.
+export function dailyWeights(
+  data: Parameters<typeof schoolReport>[0],
+  end: string,
+  weeks: ReportWeeks,
+  t: T,
+  simulated: boolean,
+) {
+  const report = schoolReport(data, end, weeks);
+  const kilos = (grams: number) => String(grams / 1000);
+  const rows = ordered(
+    data.meals.filter((meal) => meal.date >= report.start && meal.date <= end),
+  )
+    .reverse()
+    .map((meal) => {
+      const { unserved, plate, waste } = totals([meal]);
+      return [
+        meal.date,
+        meal.people,
+        // Blank, not zero, until the waste is weighed.
+        ...(meal.pending
+          ? ["", "", "", t("待秤重", "Awaiting weighing")]
+          : [kilos(unserved), kilos(plate), kilos(waste), ""]),
+      ];
+    });
+  return [
+    ...(simulated || report.simulated
+      ? [[t("模擬資料", "Simulated data")]]
+      : []),
+    [
+      t("日期", "Date"),
+      t("用餐人數", "Diners"),
+      t("未供應(kg)", "Unserved (kg)"),
+      t("餐盤剩食(kg)", "Plate waste (kg)"),
+      t("合計(kg)", "Total (kg)"),
+      t("備註", "Note"),
+    ],
+    ...rows,
+  ]
+    .map((row) => row.join("\t"))
+    .join("\n");
 }
 
 export type SchoolReportData = ReturnType<typeof schoolReport>;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { totals, votes, type Meal, type Surplus } from "../src/core";
-import { schoolReport } from "../src/report/report";
+import { dailyWeights, schoolReport } from "../src/report/report";
 
 function lunch(date: string, overrides: Partial<Meal> = {}): Meal {
   return {
@@ -178,5 +178,70 @@ describe("schoolReport", () => {
       people: 4,
       discarded: 300,
     });
+  });
+});
+
+describe("dailyWeights", () => {
+  const en = (_: string, value: string) => value;
+  const data = (meals: Meal[]) => ({
+    meals,
+    surplus: [],
+    trials: [],
+    readings: [],
+  });
+
+  it("lists the report period oldest first and leaves pending weights blank", () => {
+    const heavy = lunch("2026-03-05", { people: 40 });
+    heavy.dishes.push({ ...heavy.dishes[0], name: "Soup", plate: 34 });
+    const text = dailyWeights(
+      data([
+        lunch(end, { pending: true }),
+        heavy,
+        lunch("2026-02-16"),
+        lunch("2026-02-15"),
+        lunch("2026-03-16"),
+      ]),
+      end,
+      4,
+      en,
+      false,
+    );
+    expect(text.split("\n").map((row) => row.split("\t"))).toEqual([
+      [
+        "Date",
+        "Diners",
+        "Unserved (kg)",
+        "Plate waste (kg)",
+        "Total (kg)",
+        "Note",
+      ],
+      ["2026-02-16", "10", "0.3", "0.1", "0.4", ""],
+      ["2026-03-05", "40", "0.6", "0.134", "0.734", ""],
+      [end, "10", "", "", "", "Awaiting weighing"],
+    ]);
+  });
+
+  it("marks simulated data on the first line", () => {
+    const meals = [lunch(end)];
+    expect(dailyWeights(data(meals), end, 4, en, true).split("\n")[0]).toBe(
+      "Simulated data",
+    );
+    const scale = {
+      ...data(meals),
+      readings: [
+        {
+          id: "r",
+          meal: end,
+          dish: "Rice",
+          at: "2026-03-15T04:00:00.000Z",
+          grams: 100,
+          kind: "plate" as const,
+          source: "simulated" as const,
+        },
+      ],
+    };
+    expect(dailyWeights(scale, end, 4, en, false).split("\n")[0]).toBe(
+      "Simulated data",
+    );
   });
 });
