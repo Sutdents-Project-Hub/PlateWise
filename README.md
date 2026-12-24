@@ -4,6 +4,8 @@
 
 PlateWise is an offline phone app for school kitchens and the students who help them. Log the two apart, see what to change, get a suggested quantity for tomorrow's lunch and pass on food nobody touched.
 
+**[Open the live demo](https://platewise-three-roan.vercel.app)**. It needs no account and starts with simulated lunches.
+
 ![Campus overview with unserved food and plate waste shown apart, and four demo steps](docs/images/overview.png)
 
 | Log two weights | See what to change | Plan the next lunch | A partner answers by link |
@@ -40,13 +42,13 @@ The first visit opens in English with simulated meals. The language button switc
 | Household | Log waste at home, use up a purchase in parts and get a shopping amount based on recent weeks. Dining out shows the last leftovers for a chosen restaurant branch. No location tracking. |
 | Lab | Compare two photos of one dish, replay a Finnish school day, inspect the Swedish preparation simulation and search Taiwanese menus. |
 
-PlateWise is designed for phones first and widens for tablets and desktops. Open Data settings to install it. Installation needs HTTPS or localhost, so a phone on the same Wi-Fi cannot install from the local preview. The optional USB scale works only in desktop browsers with Web Serial.
+PlateWise is designed for phones first and widens for tablets and desktops. Open Data settings to install it. Installation needs HTTPS or localhost, so use the live demo on a phone. A phone on the same Wi-Fi cannot install from the local preview. The optional USB scale works only in desktop browsers with Web Serial.
 
 ## Data and evidence
 
 Use the top-right data settings to switch between simulated and local records, import past lunches from a spreadsheet, export lunch CSV or back up to JSON. Import works in Local data only. It reads a CSV file or pasted cells, including Big5 files and Minguo years, shows a preview first and never overwrites a saved date. Restore a matching backup into an empty local workspace. Keep shared cafeteria records and personal dining on separate devices or browser profiles. Omit names, contact details and identifiable photos. Never commit exports.
 
-PlateWise is a local competition prototype. No deployment, cloud account, API key or backend is required. The app stays usable offline. Two buttons contact outside hosts, and only when pressed: the 91 MB photo model (Hugging Face and jsDelivr) and the weather lookup (Open-Meteo). Photos never leave the browser.
+PlateWise is a competition prototype. The live demo is a set of static files on Vercel, rebuilt from `web/` whenever `main` is pushed. There is no backend, account, API key or language model service, and records stay in the visitor's browser. The app stays usable offline. Two buttons contact outside hosts, and only when pressed: the 91 MB photo model (Hugging Face and jsDelivr) and the weather lookup (Open-Meteo). Photos never leave the browser.
 
 Public benchmarks measure prediction errors and simulated decisions. No school has tested PlateWise, so it makes no claim of measured waste reduction. Physical scales and competition eligibility also remain unconfirmed. The [pilot plan](docs/pilot.md) describes how a school would run the first test and check a scale.
 

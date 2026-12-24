@@ -59,7 +59,8 @@ One school, two weeks, two numbers a day. The [plan](pilot.md) says what to meas
 ## Before submitting
 
 - [ ] Video under 3 minutes, on YouTube or Vimeo, embedding allowed
-- [ ] Public code link and a working app link
+- [x] Public code link: https://github.com/Sutdents-Project-Hub/PlateWise
+- [x] Working app link: https://platewise-three-roan.vercel.app
 - [ ] Track chosen and every teammate added
 - [ ] Every bracket above filled in or deleted
 - [ ] Three or more screenshots. Five are ready in [images](images/)

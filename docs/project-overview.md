@@ -24,6 +24,7 @@ Run the [web checks](../web/README.md). In a fresh local workspace enter 50 dine
 - Automated accessibility rules (axe, WCAG 2.2 AA) on every page and the new dialogs in both languages, with no violations. This does not replace a screen reader test.
 - Importing 30 lunches from a Big5 file with Minguo dates and kilograms into an empty local workspace, then reading the weekly finding and forecast it produced.
 - Opening every page offline after the first visit.
+- The live site as a new visitor: the four demo steps, a partner reply between two separate browsers, offline reload and the weather lookup.
 - Moving between pages with the back button, closing a sheet with it, opening a page from its link and switching between demo and live data.
 - Updating. With an older build open, a new build shows a notice, and Update loads it on the same page. It then opens offline.
 - Partial collection and a same-day correction keep the total weight. Deleting household waste returns it to the purchase it came from.

@@ -7,7 +7,7 @@
 | Stage | Competition prototype |
 | Product type | Web |
 | Bootstrap | Scaffold, now executable |
-| Deployment | None |
+| Deployment | Vercel, static build of web/ from `main`: [live demo](https://platewise-three-roan.vercel.app) |
 | Team collaboration | Enabled |
 | Language | English by default, optional Traditional Chinese |
 | Structure exception | None |
