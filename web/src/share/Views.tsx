@@ -48,7 +48,15 @@ export function LinkActions({
   }
   return (
     <div className="rescue-form">
-      <p className="soft whitespace-pre-line">{message}</p>
+      <div className="soft">
+        <p className="whitespace-pre-line">{message}</p>
+        <small>
+          {t(
+            "分享或複製時會附上連結。",
+            "Sharing or copying adds the link here.",
+          )}
+        </small>
+      </div>
       <div className="rescue-actions">
         <button className="primary" onClick={share}>
           {t("分享訊息", "Share message")}
@@ -166,7 +174,7 @@ export function PartnerView({ hash }: { hash: string }) {
     <main className="shell max-w-lg [overflow-wrap:anywhere]">
       <div className="flex items-center justify-between">
         <strong className="brand">
-          <img src="/leaf.svg" alt="" />
+          <img src="/plate.svg" alt="" />
           PlateWise
         </strong>
         <button className="secondary" onClick={() => setEn(!en)}>
@@ -219,14 +227,19 @@ export function PartnerView({ hash }: { hash: string }) {
               className="rescue-form outline-none"
             >
               <strong>
-                {accept
-                  ? t(
+                {accept ? (
+                  <>
+                    {t(
                       "可以收，預計抵達（台灣時間）",
                       "Can collect. Arrival (Taiwan time)",
-                    ) +
-                    " " +
-                    arrival.replace("T", " ")
-                  : t("不方便", "Cannot collect")}
+                    )}{" "}
+                    <span className="whitespace-nowrap">
+                      {arrival.replace("T", " ")}
+                    </span>
+                  </>
+                ) : (
+                  t("不方便", "Cannot collect")
+                )}
               </strong>
               <p>
                 {t(
@@ -256,7 +269,8 @@ export function PartnerView({ hash }: { hash: string }) {
             <>
               <button
                 ref={choice}
-                className="primary"
+                className={accept ? "secondary" : "primary"}
+                aria-pressed={accept}
                 disabled={expired}
                 onClick={() => {
                   setAccept(true);
@@ -295,7 +309,10 @@ export function PartnerView({ hash }: { hash: string }) {
                       )}
                     </p>
                   )}
-                  <button className="primary" onClick={() => respond(true)}>
+                  <button
+                    className="primary w-full"
+                    onClick={() => respond(true)}
+                  >
                     {t("完成回覆", "Finish reply")}
                   </button>
                 </div>

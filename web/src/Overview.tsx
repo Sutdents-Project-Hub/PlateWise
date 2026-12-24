@@ -1,10 +1,9 @@
-import "./review/review.css";
 import "./overview/overview.css";
 import { DemoIntro } from "./overview/DemoIntro";
 import { findings } from "./review/findings";
 import { Proposal, Trial } from "./Trial";
 import { SchoolReport } from "./report/SchoolReport";
-import { useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   ArrowDownRight,
@@ -15,6 +14,11 @@ import {
   CalendarDays,
   Sprout,
   ChevronRight,
+  Drumstick,
+  EggFried,
+  Flag,
+  LeafyGreen,
+  Soup,
   Utensils,
 } from "lucide-react";
 import {
@@ -29,6 +33,7 @@ import {
 } from "./core";
 import {
   Empty,
+  grams,
   local,
   num,
   weight,
@@ -37,50 +42,75 @@ import {
   type T,
   type View,
 } from "./ui";
+import { KindIcon, Split, WastePlate } from "./kinds";
 
+// Round gridlines, about five of them, ending just above the tallest bar.
+function scale(max: number) {
+  const unit = 10 ** Math.floor(Math.log10(Math.max(1, max / 5)));
+  const step = unit * ([1, 2, 2.5, 5].find((n) => n * unit * 5 >= max) ?? 10);
+  return { step, lines: Math.max(1, Math.ceil(max / step)) };
+}
+// Long gridline numbers would run under the bars.
+const compact = (n: number, t: T) =>
+  n < 10000
+    ? n
+    : n.toLocaleString(t("zh-TW", "en-US"), { notation: "compact" });
 function Trend({ list, t, edit }: { list: Meal[]; t: T; edit: View["add"] }) {
   const series = list.map((m) => ({ ...totals([m]), m })).reverse();
-  const step = Math.max(
-    1,
-    Math.ceil(Math.max(...series.map((r) => r.per)) / 4),
-  );
+  const { step, lines } = scale(Math.max(...series.map((r) => r.per)));
+  // Many lunches scroll sideways, starting at the latest.
+  const plot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (plot.current) plot.current.scrollLeft = plot.current.scrollWidth;
+  }, [list.length]);
   return (
-    <section className="card wasteTrend">
+    <section className="card">
       <div className="row">
         <h2>{t("每人剩食趨勢", "Waste per diner")}</h2>
         <small>{t("公克 / 人", "g / diner")}</small>
       </div>
       <div className="legend">
         <span>
-          <i />
-          {t("餐盤剩食", "Plate waste")}
-        </span>
-        <span>
-          <i />
+          <i className="unserved" />
           {t("未供應", "Unserved")}
         </span>
+        <span>
+          <i className="plate" />
+          {t("餐盤剩食", "Plate waste")}
+        </span>
+        {series.some(({ m }) => m.event) && (
+          <span>
+            <Flag aria-hidden="true" />
+            {t("活動日", "Event day")}
+          </span>
+        )}
       </div>
       <div className="chart">
-        {[4, 3, 2, 1, 0].map((i) => (
-          <div className="tick" key={i} style={{ bottom: i * 25 + "%" }}>
-            {step * i}
+        {Array.from({ length: lines + 1 }, (_, i) => (
+          <div
+            className="tick"
+            key={i}
+            style={{ bottom: (i * 100) / lines + "%" }}
+          >
+            {compact(step * i, t)}
           </div>
         ))}
-        <div className="bars">
+        <div className="bars" ref={plot}>
           {series.map(({ m, per, plate, unserved, people }, i) => {
             const label =
               m.date +
               " · " +
-              num(per) +
+              grams(per) +
               " g · " +
-              t("餐盤", "Plate") +
+              t("餐盤剩食", "Plate waste") +
               " " +
-              num(plate / people) +
+              grams(plate / people) +
               " g · " +
               t("未供應", "Unserved") +
               " " +
-              num(unserved / people) +
-              " g";
+              grams(unserved / people) +
+              " g" +
+              (m.event ? " · " + t("活動日", "Event day") : "");
             return (
               <button
                 key={m.id}
@@ -88,12 +118,17 @@ function Trend({ list, t, edit }: { list: Meal[]; t: T; edit: View["add"] }) {
                 title={label}
                 onClick={() => edit(m)}
               >
-                <b style={{ height: (per * 25) / step + "%" }}>
-                  <span
-                    style={{
-                      height: per ? (plate * 100) / (people * per) + "%" : 0,
-                    }}
-                  />
+                <b style={{ height: (per * 100) / (step * lines) + "%" }}>
+                  {m.event && <Flag aria-hidden="true" />}
+                  {unserved > 0 && (
+                    <i
+                      className="unserved"
+                      style={{ flex: `${unserved} 1 0` }}
+                    />
+                  )}
+                  {plate > 0 && (
+                    <i className="plate" style={{ flex: `${plate} 1 0` }} />
+                  )}
                 </b>
                 {i % Math.ceil(list.length / 7) === 0 && (
                   <small>{m.date.slice(5).replace("-", "/")}</small>
@@ -107,10 +142,10 @@ function Trend({ list, t, edit }: { list: Meal[]; t: T; edit: View["add"] }) {
   );
 }
 const dishIcons = new Map([
-  ["Rice", "🍚"],
-  ["Stir-fried cabbage", "🥬"],
-  ["Teriyaki chicken", "🍗"],
-  ["Tomato & egg", "🍅"],
+  ["Rice", Soup],
+  ["Stir-fried cabbage", LeafyGreen],
+  ["Teriyaki chicken", Drumstick],
+  ["Tomato & egg", EggFried],
 ]);
 export function Overview({
   t,
@@ -119,9 +154,13 @@ export function Overview({
   save,
   simulated,
   go,
+  atNext = false,
+  arrived,
   dismissIntro,
 }: {
-  go: (page: Page, eventDay?: boolean) => void;
+  go: (page: Page, jump?: boolean) => void;
+  atNext?: boolean;
+  arrived?: () => void;
   dismissIntro?: () => void;
 } & View) {
   const wasteHeading = useRef<HTMLHeadingElement>(null);
@@ -155,6 +194,11 @@ export function Overview({
     next.current?.focus({ preventScroll: true });
     next.current?.scrollIntoView({ block: "start" });
   };
+  useEffect(() => {
+    if (!atNext) return;
+    showNext();
+    arrived?.();
+  }, [atNext, arrived]);
   const intro = simulated && dismissIntro && (
     <DemoIntro
       t={t}
@@ -208,8 +252,7 @@ export function Overview({
       <div className="row range flex-wrap">
         <span className="inline-flex items-center gap-2">
           <CalendarDays />
-          {list.at(-1)?.date.replaceAll("-", "/")} –{" "}
-          {list[0].date.slice(5).replace("-", "/")}
+          {list.at(-1)?.date} – {list[0].date}
         </span>
         {waiting}
         <select
@@ -229,34 +272,41 @@ export function Overview({
           <h2 ref={wasteHeading} tabIndex={-1}>
             {t("平均每人剩食", "Average waste per diner")}
           </h2>
-          <div className="wastePair">
-            {[
-              {
-                kind: "unserved",
-                label: t("未供應", "Unserved"),
-                grams: a.unserved,
-                action: t("核對人數與備餐。", "Check headcount and prep."),
-              },
-              {
-                kind: "plate",
-                label: t("餐盤剩食", "Plate waste"),
-                grams: a.plate,
-                action: t("調整份量與菜單。", "Review portions and menus."),
-              },
-            ].map(({ kind, label, grams, action }) => (
-              <div key={kind} className={`wastePile ${kind}`}>
-                <h3>{label}</h3>
-                <div className="wasteAmount">
-                  {num(grams / a.people)} <span>{t("公克", "g")}</span>
+          <div className="wasteBoard">
+            <WastePlate
+              unserved={a.unserved / a.people}
+              plate={a.plate / a.people}
+              t={t}
+            />
+            <div className="wastePair">
+              {(
+                [
+                  {
+                    kind: "unserved",
+                    label: t("未供應", "Unserved"),
+                    total: a.unserved,
+                    action: t("核對人數與備餐", "Check headcount and prep"),
+                  },
+                  {
+                    kind: "plate",
+                    label: t("餐盤剩食", "Plate waste"),
+                    total: a.plate,
+                    action: t("調整份量與菜單", "Review portions and menus"),
+                  },
+                ] as const
+              ).map(({ kind, label, total, action }) => (
+                <div key={kind} className={`wastePile ${kind}`}>
+                  <KindIcon kind={kind} />
+                  <h3>{label}</h3>
+                  <div className="wasteAmount">
+                    {grams(total / a.people)} <span>{t("公克", "g")}</span>
+                  </div>
+                  <p>{action}</p>
                 </div>
-                <p>{action}</p>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
           <div className="wasteSummary">
-            <small>
-              {t("每人合計", "Total per diner")} · {num(a.per)} {t("公克", "g")}
-            </small>
             {change != null ? (
               <div className="flex gap-2 items-center text-sm">
                 <strong
@@ -287,7 +337,7 @@ export function Overview({
               </small>
             )}
           </div>
-          <div className="stats wasteStats">
+          <div className="wasteStats">
             {[
               [<Scale />, t("剩食總重", "Total waste"), weight(a.waste)],
               [<UsersRound />, t("用餐人次", "Diners"), num(a.people)],
@@ -319,30 +369,29 @@ export function Overview({
             </button>
           </div>
           <div className="rank">
-            {sorted.slice(0, 5).map((r, i) => (
-              <div key={r.name} className="flex gap-3 items-center">
-                <span className="rankIcon">
-                  {dishIcons.get(local(r.name, (_, en) => en)) ?? <Utensils />}
-                </span>
-                <div className="grow min-w-0">
-                  <div className="row text-sm">
-                    <b className="truncate">{local(r.name, t)}</b>
-                    <span className="shrink-0">{weight(r.waste)}</span>
-                  </div>
-                  <div className="meter">
-                    <div
-                      style={{
-                        width:
-                          (sorted[0].waste ? r.waste / sorted[0].waste : 0) *
-                            100 +
-                          "%",
-                        opacity: 1 - i * 0.11,
-                      }}
+            {sorted.slice(0, 5).map((r) => {
+              const Icon =
+                dishIcons.get(local(r.name, (_, en) => en)) ?? Utensils;
+              return (
+                <div key={r.name} className="flex gap-3 items-center">
+                  <span className="rankIcon">
+                    <Icon aria-hidden="true" />
+                  </span>
+                  <div className="grow min-w-0">
+                    <div className="row text-sm">
+                      <b className="truncate">{local(r.name, t)}</b>
+                      <span className="shrink-0">{weight(r.waste)}</span>
+                    </div>
+                    <Split
+                      t={t}
+                      unserved={r.unserved}
+                      plate={r.plate}
+                      share={sorted[0].waste ? r.waste / sorted[0].waste : 0}
                     />
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       </div>

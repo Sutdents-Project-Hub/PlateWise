@@ -318,12 +318,26 @@ export function totals(meals: Meal[]) {
 export function rank(meals: Meal[]) {
   const rows = new Map<
     string,
-    { name: string; waste: number; prepared: number }
+    {
+      name: string;
+      waste: number;
+      unserved: number;
+      plate: number;
+      prepared: number;
+    }
   >();
   for (const d of meals.flatMap((m) => m.dishes)) {
     const k = key(d.name),
-      r = rows.get(k) ?? { name: d.name, waste: 0, prepared: 0 };
+      r = rows.get(k) ?? {
+        name: d.name,
+        waste: 0,
+        unserved: 0,
+        plate: 0,
+        prepared: 0,
+      };
     r.prepared += d.prepared;
+    r.unserved += d.unserved;
+    r.plate += d.plate;
     r.waste += d.plate + d.unserved;
     rows.set(k, r);
   }

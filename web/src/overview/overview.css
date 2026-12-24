@@ -1,134 +1,330 @@
 .demoIntro {
-  margin-bottom: 16px;
+  position: relative;
+  overflow: hidden;
+  background: var(--deep);
+  color: white;
+}
+/* A plate resting half out of the panel. */
+.demoIntro::after {
+  content: "";
+  position: absolute;
+  top: -150px;
+  right: -90px;
+  width: 380px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    transparent 47%,
+    rgb(255 255 255 / 0.07) 47.4%
+  );
+  pointer-events: none;
+}
+.demoIntro > * {
+  position: relative;
+  z-index: 1;
+}
+.demoIntro h2 {
+  color: white;
+  font-size: clamp(23px, 2.8vw, 30px);
+  line-height: 1.15;
+  word-break: keep-all;
 }
 .demoIntro .row {
-  margin-top: -6px;
+  align-items: start;
 }
 .demoDismiss {
   width: 44px;
   height: 44px;
   flex: 0 0 44px;
-  color: var(--forest);
+  margin: -8px -10px 0 0;
+  color: white;
 }
 .demoIntro .demoPosition {
-  color: var(--ink);
-  line-height: 1.5;
+  max-width: 66ch;
+  margin-top: 8px;
+  color: #dcebe2;
+}
+.demoIntro small {
+  color: #b9d1c4;
 }
 .demoSteps {
   display: grid;
-  gap: 6px;
-  margin-block: 12px 8px;
+  gap: 8px;
+  margin-block: 16px 10px;
   list-style: none;
 }
 .demoSteps button {
   width: 100%;
-  min-height: 44px;
+  height: 100%;
+  min-height: 50px;
   justify-content: start;
-  gap: 9px;
-  padding: 6px 10px;
-  border: 1px solid #d6dfd5;
-  background: #f2f7ed;
+  gap: 11px;
+  padding: 7px 12px 7px 9px;
+  background: #1c5b47;
   text-align: start;
-  color: var(--forest);
+  color: white;
 }
 .demoSteps svg {
-  width: 16px;
+  width: 17px;
   margin-inline-start: auto;
 }
 .demoStepNumber {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 30px;
+  height: 30px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: var(--forest);
-  color: white;
-  font-size: 12px;
+  background: white;
+  color: var(--deep);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+}
+.demoIntro :focus-visible {
+  outline-color: white;
+}
+@media (hover: hover) {
+  .demoIntro button:not(:disabled):hover {
+    background: #2a6d57;
+    color: white;
+  }
 }
 .overviewNext {
+  display: grid;
   min-width: 0;
-  scroll-margin-block-start: 80px;
+  scroll-margin-block-start: 76px;
 }
 .overviewNext:focus {
   outline: 3px solid var(--forest);
   outline-offset: 3px;
-  border-radius: 18px;
-}
-:is(.wasteHero, .wasteTrend) {
-  --plate-waste-color: #318062;
-  --unserved-waste-color: var(--lime);
+  border-radius: 24px;
 }
 .wasteHero {
   align-self: start;
 }
+.wasteBoard {
+  display: grid;
+  grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+  align-items: center;
+  gap: 22px;
+  margin-top: 14px;
+}
+.wastePlate {
+  width: 100%;
+  height: auto;
+}
+.wastePlate .rim {
+  fill: var(--page);
+}
+.wastePlate .middle {
+  fill: white;
+}
+.wastePlate :is(.unserved, .plate) {
+  fill: none;
+  stroke: var(--kind);
+  stroke-width: 28;
+}
+.wastePlate text {
+  text-anchor: middle;
+  fill: var(--sub);
+}
+.wastePlate .total {
+  font: 700 35px var(--font-display);
+  fill: var(--ink);
+}
+.wastePlate .unit {
+  font-size: 12.5px;
+  font-weight: 600;
+}
 .wastePair {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-block: 10px;
 }
 .wastePile {
-  padding: 10px;
-  border-radius: 10px;
-  background: #f3f7ef;
-  border-top: 4px solid var(--unserved-waste-color);
-}
-.wastePile.plate {
-  border-top-color: var(--plate-waste-color);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 11px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--kind-soft);
 }
 .wastePile p {
-  line-height: 1.45;
-  font-size: 13px;
+  grid-column: 2;
+  line-height: 1.35;
+  font-size: 14px;
+  color: var(--text);
 }
 .wasteAmount {
-  font-size: clamp(22px, 7vw, 36px);
-  line-height: 1.2;
-  font-weight: 850;
-  margin-block: 3px;
+  grid-column: 2;
+  font-family: var(--font-display);
+  font-size: clamp(25px, 7vw, 34px);
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 .wasteAmount span {
-  font-size: 13px;
+  font-size: 0.55em;
 }
 .wasteSummary {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 6px 12px;
+  margin-top: 14px;
+  font-size: 14px;
 }
-.wasteHero .wasteStats {
+.wasteStats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin-top: 12px;
-  padding-top: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
   border-top: 1px solid var(--line);
 }
-.wasteHero .wasteStats > div {
-  display: block;
-  padding: 0;
-  border: 0;
+.wasteStats p {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13.5px;
+  line-height: 1.35;
 }
-.wasteHero .wasteStats b {
-  font-size: 14px;
+.wasteStats svg {
+  width: 16px;
 }
-.wasteTrend :is(.legend i, .bars b span) {
-  background-color: var(--plate-waste-color);
+.wasteStats b {
+  font-family: var(--font-display);
+  font-size: 19px;
+  color: var(--ink);
 }
-.wasteTrend :is(.legend span + span i, .bars b) {
-  background-color: var(--unserved-waste-color);
+.chart {
+  height: 180px;
+  margin: 30px 0 34px;
+  position: relative;
+}
+.tick {
+  position: absolute;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--sub);
+  transform: translateY(50%);
+}
+.tick::after {
+  content: "";
+  position: absolute;
+  left: 34px;
+  right: 0;
+  border-top: 1px solid var(--line);
+}
+/* Padding keeps flags and dates inside the box that scrolls. */
+.bars {
+  position: absolute;
+  inset: -26px -4px -38px 34px;
+  padding: 26px 4px 38px;
+  display: flex;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+}
+.bars button {
+  position: relative;
+  flex: 1 0 24px;
+  align-items: end;
+  border-radius: 6px;
+}
+@media (hover: hover) {
+  .bars button:not(:disabled):hover {
+    background: rgb(15 96 71 / 0.07);
+  }
+}
+.bars b {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* A sliver too short for its gap grows up, not below zero. */
+  justify-content: end;
+  gap: 2px;
+  width: 58%;
+  max-width: 26px;
+}
+.bars b i {
+  min-height: 1px;
+  background: var(--kind);
+}
+.bars b i:first-of-type {
+  border-radius: 6px 6px 0 0;
+}
+.bars b svg {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  color: var(--ink);
+}
+.bars small {
+  position: absolute;
+  bottom: -26px;
+  font-size: 12.5px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.rank {
+  display: grid;
+  gap: 15px;
+  margin-top: 16px;
+}
+.rankIcon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: var(--well);
+  color: var(--forest);
+}
+.rankIcon svg {
+  width: 23px;
+  height: 23px;
+}
+.rank .split {
+  margin-top: 6px;
+}
+.reviewTrial summary {
+  color: var(--forest);
+}
+.wasteHero + * h3 {
+  font-size: 18px;
+  line-height: 1.35;
 }
 @media (min-width: 761px) {
   .demoSteps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .demoSteps button {
-    height: 100%;
-  }
 }
 @media (min-width: 1100px) {
   .demoSteps {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .wasteBoard {
+    grid-template-columns: minmax(0, 128px) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .wastePile {
+    padding: 10px 11px;
+    gap: 1px 9px;
+  }
+  .wasteStats svg {
+    display: none;
+  }
+  .bars small {
+    font-size: 11.5px;
   }
 }

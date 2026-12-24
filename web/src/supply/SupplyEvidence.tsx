@@ -25,7 +25,7 @@ export function SupplyEvidence({ t }: { t: T }) {
     { key: "dailyLast", color: "#81451d", dash: "5 3", symbol: "■" },
     { key: "rolling", color: "#526477", dash: "6 2 1 2", symbol: "◆" },
     { key: "ridge", color: "#414788", dash: "2 2", symbol: "▲" },
-    { key: "local", color: "#15543f", dash: undefined, symbol: "●" },
+    { key: "local", color: "#0f6047", dash: undefined, symbol: "●" },
   ] as const;
   const difference = num(-localVsLast.delta, 1);
   const shortage = num(scores.local.short, 2);
@@ -46,7 +46,7 @@ export function SupplyEvidence({ t }: { t: T }) {
           `At the same ${shortage} portions short per site-day, the app’s attendance estimate and buffer left ${difference} fewer portions than the last count plus a percentage retuned daily (95% interval ${interval(localVsLast)}). Against the last count with the same buffer it left ${num(-localVsBufferedLast.delta, 1)} fewer (${interval(localVsBufferedLast)}).`,
         )}
       </p>
-      <figure className="max-w-lg mx-auto my-4">
+      <figure className="max-w-sm mx-auto my-4">
         <div className="flex gap-x-4 gap-y-1 flex-wrap text-sm font-bold">
           {curves.map((c) => (
             <span key={c.key} style={{ color: c.color }}>
@@ -71,7 +71,7 @@ export function SupplyEvidence({ t }: { t: T }) {
           </text>
           {[0, 10, 20, 30, 40].map((v) => (
             <g key={v}>
-              <line x1="30" x2="270" y1={y(v)} y2={y(v)} stroke="#d3ded6" />
+              <line x1="30" x2="270" y1={y(v)} y2={y(v)} stroke="#dbe4de" />
               <text x="23" y={y(v) + 4} textAnchor="end">
                 {v}
               </text>

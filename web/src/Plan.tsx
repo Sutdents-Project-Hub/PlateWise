@@ -7,6 +7,7 @@ import { Replay } from "./supply/Replay";
 import { forecast, inputs } from "./forecast";
 import { Empty, local, num, weight, type View } from "./ui";
 import { recentPreparation } from "./plan/history";
+import { Compare } from "./kinds";
 
 export function Plan({
   t,
@@ -40,6 +41,7 @@ export function Plan({
   const counted = away !== "";
   const people = counted ? usual - Number(away) : (manual ?? estimate.people);
   const automatic = manual === null && !counted;
+  const tooMany = counted && usual > 0 && people < 1;
   const reasons = {
     fallback: estimate.people
       ? t(
@@ -141,7 +143,7 @@ export function Plan({
               type="number"
               min={1}
               max={50000}
-              value={people || ""}
+              value={people > 0 ? people : ""}
               onChange={(e) => {
                 setManual(+e.target.value);
                 setAway("");
@@ -181,12 +183,17 @@ export function Plan({
             <b>
               {automatic
                 ? t("自動預估人數", "Estimated attendance")
-                : counted
+                : tooMany
                   ? t(
-                      `平日約 ${usual} 人，扣掉不在校 ${away} 人，約 ${people} 人`,
-                      `Usually ${usual}, minus ${away} away, so about ${people} diners`,
+                      `平日約 ${usual} 人，不在校人數最多填 ${usual - 1}`,
+                      `Usually ${usual} diners, so enter at most ${usual - 1} away`,
                     )
-                  : t("手動輸入人數", "Manual attendance")}
+                  : counted
+                    ? t(
+                        `平日約 ${usual} 人，扣掉不在校 ${away} 人，約 ${people} 人`,
+                        `Usually ${usual}, minus ${away} away, so about ${people} diners`,
+                      )
+                    : t("手動輸入人數", "Manual attendance")}
             </b>
             {automatic && estimate.range && (
               <span>
@@ -274,7 +281,7 @@ export function Plan({
               </button>
             ))}
           </div>
-          <label>
+          <label className="mt-4">
             {t("每批重量（向上取整）", "Batch size (round up)")}
             <select value={batch} onChange={(e) => setBatch(+e.target.value)}>
               {[50, 100, 250, 500, 1000].map((b) => (
@@ -339,7 +346,7 @@ export function Plan({
                         aria-atomic="true"
                       >
                         <small>{t("建議備餐", "Suggested preparation")}</small>
-                        <div className="text-3xl font-extrabold">
+                        <div className="display text-3xl text-[var(--ink)]">
                           {weight(q.prepare)}
                         </div>
                       </div>
@@ -384,6 +391,21 @@ export function Plan({
                                         `Cook ${weight(history.change)} more this time`,
                                       )}
                               </b>
+                              <Compare
+                                rows={[
+                                  {
+                                    label: t("過去平均", "Usually cooked"),
+                                    value: history.prepared,
+                                    text: weight(history.prepared),
+                                  },
+                                  {
+                                    label: t("這次建議", "Suggested"),
+                                    value: q.prepare,
+                                    text: weight(q.prepare),
+                                    tone: "good",
+                                  },
+                                ]}
+                              />
                               <p>
                                 {t(
                                   `最近 ${history.count} 餐${event ? "活動日" : "一般日"}午餐，平均備餐 ${weight(history.prepared)}，未供應 ${weight(history.unserved)}。`,

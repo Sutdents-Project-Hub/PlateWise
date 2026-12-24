@@ -326,10 +326,14 @@ export function Rescue({
     item.status === "open" || item.status === "reserved";
   const active = data.surplus.filter(isActive);
   const finished = data.surplus.filter((item) => !isActive(item));
-  function ask(item: Surplus, partner: Partner) {
+  function ask(
+    item: Surplus,
+    partner: Partner,
+    className: "primary" | "secondary",
+  ) {
     return (
       <button
-        className="link"
+        className={className}
         onClick={() => {
           const hash = encodeOffer(
             item,
@@ -451,13 +455,13 @@ export function Rescue({
                 </strong>
                 <CandidateDetails t={t} candidate={suggested} />
                 <div className="rescue-actions">
+                  {ask(item, suggested.partner, "primary")}
                   <button
-                    className="primary"
+                    className="secondary"
                     onClick={() => reserve(item, suggested.partner)}
                   >
-                    {t("預留給此夥伴", "Reserve for this partner")}
+                    {t("手動預留", "Reserve manually")}
                   </button>
-                  {ask(item, suggested.partner)}
                 </div>
               </div>
             )}
@@ -488,16 +492,13 @@ export function Rescue({
                         <strong>{local(choice.partner.name, t)}</strong>
                         <CandidateDetails t={t} candidate={choice} />
                         <div className="rescue-actions">
+                          {ask(item, choice.partner, "secondary")}
                           <button
-                            className="secondary"
+                            className="link"
                             onClick={() => reserve(item, choice.partner)}
                           >
-                            {t(
-                              "改為預留給此夥伴",
-                              "Reserve for this partner instead",
-                            )}
+                            {t("手動預留", "Reserve manually")}
                           </button>
-                          {ask(item, choice.partner)}
                         </div>
                       </div>
                     ))}
@@ -619,14 +620,14 @@ export function Rescue({
               {t(
                 "請自行聯絡夥伴，系統不會傳送任何資料。",
                 "Contact partners yourself. Nothing is sent for you.",
-              )}{" "}
-              <button
-                className="link underline"
-                onClick={() => open({ type: "paste" })}
-              >
-                {t("貼上夥伴回覆", "Paste a reply")}
-              </button>
+              )}
             </p>
+            <button
+              className="link underline"
+              onClick={() => open({ type: "paste" })}
+            >
+              {t("貼上夥伴回覆", "Paste a reply")}
+            </button>
             {!plan.exact && (
               <p className="rescue-muted">
                 {t(
@@ -964,7 +965,7 @@ export function Rescue({
               }}
             >
               <label>
-                {t("實際取件重量（克）", "Actual grams collected")}
+                {t("實際取件重量（公克）", "Actual grams collected")}
                 <input
                   required
                   name="grams"
@@ -1082,7 +1083,7 @@ export function Rescue({
                 {local(partnerFor(dialog.item)?.name ?? "", t)}
               </p>
               <label>
-                {t("實際取件重量（克）", "Actual grams collected")}
+                {t("實際取件重量（公克）", "Actual grams collected")}
                 <input
                   required
                   name="grams"

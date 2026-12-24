@@ -65,7 +65,7 @@ export function Shopping({ t, data, save }: View) {
     .filter(({ quantity }) => Number(quantity) > 0)
     .map(({ food, quantity }) =>
       t(
-        `${local(food, t)} · ${quantity} 克`,
+        `${local(food, t)} · ${quantity} 公克`,
         `${local(food, t)} · ${quantity} g`,
       ),
     )
@@ -142,10 +142,10 @@ export function Shopping({ t, data, save }: View) {
                 <p className="text-sm">{reason}</p>
               </div>
               <label>
-                {t("清單重量（克）", "List grams")}
+                {t("清單重量（公克）", "List grams")}
                 <input
                   aria-label={t(
-                    `${local(row.food, t)} 清單重量（克）`,
+                    `${local(row.food, t)} 清單重量（公克）`,
                     `${local(row.food, t)} list grams`,
                   )}
                   value={row.quantity}
@@ -289,7 +289,7 @@ export function Shopping({ t, data, save }: View) {
           </p>
           <p className="text-sm my-2">
             {t(
-              "小於 500 克以 50 克為一級，500 克起以 100 克為一級。仍需少量時至少建議 50 克。",
+              "小於 500 公克以 50 公克為一級，500 公克起以 100 公克為一級。仍需少量時至少建議 50 公克。",
               "Round to the nearest 50 g below 500 g or 100 g from 500 g. Any positive need below the first step is shown as at least 50 g.",
             )}
           </p>
@@ -298,11 +298,11 @@ export function Shopping({ t, data, save }: View) {
               <b>{local(row.food, t)}</b> ·{" "}
               {next.meals === 0
                 ? t(
-                    "下週在家用餐 0 餐 → 買 0 克。",
+                    "下週在家用餐 0 餐 → 買 0 公克。",
                     "0 meals at home next week → buy 0 g.",
                   )
                 : t(
-                    `${row.records} 筆採買、分布在 ${row.weeks} 週。完整 ${row.elapsedWeeks} 週平均 ${num(row.average, 4)} 克扣 ${num(row.deduction, 4)} 克（${row.unusedDays} 天共記下 ${num(row.unused)} 克未使用），乘 ${num(row.scale, 4)}。限幅後 ${num(row.adjusted, 4)} 克，扣庫存 ${num(row.atHome)} 克，取非負值 ${num(row.needed, 4)} 克，再取整為 ${num(row.buy)} 克。`,
+                    `${row.records} 筆採買、分布在 ${row.weeks} 週。完整 ${row.elapsedWeeks} 週平均 ${num(row.average, 4)} 公克扣 ${num(row.deduction, 4)} 公克（${row.unusedDays} 天共記下 ${num(row.unused)} 公克未使用），乘 ${num(row.scale, 4)}。限幅後 ${num(row.adjusted, 4)} 公克，扣庫存 ${num(row.atHome)} 公克，取非負值 ${num(row.needed, 4)} 公克，再取整為 ${num(row.buy)} 公克。`,
                     `${row.records} purchases across ${row.weeks} buying weeks. Across ${row.elapsedWeeks} complete weeks, start with ${num(row.average, 4)} g/week, subtract ${num(row.deduction, 4)} g (${num(row.unused)} g unused across ${row.unusedDays} days), then multiply by ${num(row.scale, 4)}. After the cap, ${num(row.adjusted, 4)} g minus ${num(row.atHome)} g in stock gives ${num(row.needed, 4)} g after flooring at zero, rounded to ${num(row.buy)} g.`,
                   )}
             </p>

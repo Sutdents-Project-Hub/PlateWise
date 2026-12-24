@@ -19,6 +19,7 @@ import {
   type Meal,
 } from "./core";
 import { learn, local, num, weight, type T, type View } from "./ui";
+import { Compare } from "./kinds";
 
 function Legacy({ meals, t }: { meals: Meal[]; t: T }) {
   const [action, select] = useState("");
@@ -109,14 +110,14 @@ function Comparison({
                   b.unserved / b.people,
                 ],
                 [
-                  t("餐盤剩食 g/人", "Plate g/diner"),
+                  t("餐盤剩食 g/人", "Plate waste g/diner"),
                   a.plate / a.people,
                   b.plate / b.people,
                 ],
                 [t("總剩食 g/人", "Waste g/diner"), a.per, b.per],
                 [t("缺餐次數", "Shortages"), a.short, b.short],
               ].map(([name, x, y]) => (
-                <tr className="border-b border-stone-100" key={name}>
+                <tr className="border-b border-[var(--line)]" key={name}>
                   <th className="text-left font-medium py-2">{name}</th>
                   <td>{num(Number(x))}</td>
                   <td>{num(Number(y))}</td>
@@ -291,22 +292,38 @@ export function Proposal({
                 ? t("每人餐盤剩食中位數", "Median plate waste per diner")
                 : t("每人未供應量中位數", "Median unserved per diner")}
           </p>
-          <b className="text-sm">
-            {num(f.current)} g{" "}
-            {f.kind === "event"
-              ? t("活動日", "on event days")
-              : t("近期", "recently")}{" "}
-            {t("對比", "vs")} {num(f.previous)} g{" "}
-            {f.kind === "event"
-              ? t("一般日", "on regular days")
-              : t("前期", "previously")}
-          </b>
+          <Compare
+            className={f.kind === "plate" ? "plate" : "unserved"}
+            rows={[
+              {
+                label:
+                  f.kind === "event"
+                    ? t("活動日", "Event days")
+                    : t("近期", "Recently"),
+                value: f.current,
+                text: num(f.current) + " g",
+              },
+              {
+                label:
+                  f.kind === "event"
+                    ? t("一般日", "Regular days")
+                    : t("前期", "Before that"),
+                value: f.previous,
+                text: num(f.previous) + " g",
+                tone: "muted",
+              },
+            ]}
+          />
           <details className="my-2 text-sm">
             <summary>
               {f.strong
                 ? t("較強關聯", "Stronger association")
                 : t("初步關聯", "Early signal")}{" "}
-              · {f.recent.length} / {f.baseline.length} {t("餐", "lunches")}
+              ·{" "}
+              {t(
+                `${f.recent.length} 餐對 ${f.baseline.length} 餐`,
+                `${f.recent.length} vs ${f.baseline.length} lunches`,
+              )}
             </summary>
             <b>
               {t("估計多出", "Estimated excess")} {weight(f.excess)}
@@ -652,7 +669,14 @@ export function Trial(props: View) {
                         {i ? t("試行", "Trial") : t("對照", "Before")} (
                         {group.length})
                       </th>
-                      <td>{group.map((m) => m.date).join(", ")}</td>
+                      <td>
+                        {group.map((m, i) => (
+                          <span key={m.id}>
+                            {i > 0 && ", "}
+                            <span className="whitespace-nowrap">{m.date}</span>
+                          </span>
+                        ))}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -701,9 +725,8 @@ export function Trial(props: View) {
           )}
         </small>
         {current.closed ? (
-          <small>
-            {" "}
-            · {t("結束", "Closed")} {current.closed} {current.note}
+          <small className="block">
+            {t("結束", "Closed")} {current.closed} {current.note}
           </small>
         ) : (
           <details className="mt-3">

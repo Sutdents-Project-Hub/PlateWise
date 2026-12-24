@@ -137,7 +137,7 @@ export function ImportLunches({
             />
           </label>
           {source.name && (
-            <p className="intakeFile">
+            <p>
               {t("已讀取", "Loaded")} {source.name}
             </p>
           )}

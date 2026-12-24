@@ -12,7 +12,7 @@ import {
 
 const now = Date.parse("2026-12-24T04:00:00Z");
 const data = { ...rescueDemo(now), meals: [] };
-const item = { ...data.surplus[0], food: "地瓜飯🍠" };
+const item = { ...data.surplus[0], food: "地瓜飯𩚏" };
 const partner = { ...data.partners[1], name: "社區廚房" };
 const current = { ...data, surplus: [item], partners: [partner] };
 const hash = encodeOffer(item, partner, true, "zh")!;

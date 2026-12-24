@@ -474,7 +474,7 @@ export function ListingForm({
           />
         </label>
         <label>
-          {t("重量（克）", "Weight (g)")}
+          {t("重量（公克）", "Weight (g)")}
           <input
             required
             type="number"
@@ -718,7 +718,7 @@ export function PartnerForm({
           />
         </label>
         <label>
-          {t("每日收取容量（克）", "Daily receiving capacity (g)")}
+          {t("每日收取容量（公克）", "Daily receiving capacity (g)")}
           <input
             required
             name="capacity"

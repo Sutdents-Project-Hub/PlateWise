@@ -245,7 +245,7 @@ export function Pantry(props: View) {
                 ) {
                   setNotice(
                     t(
-                      "請檢查食物、克數及日期。食用期限不能早於採買日。",
+                      "請檢查食物、公克數及日期。食用期限不能早於採買日。",
                       "Check the food, grams and dates. Use-by must be on or after the purchase date.",
                     ),
                   );
@@ -267,7 +267,7 @@ export function Pantry(props: View) {
                 ) {
                   setNotice(
                     t(
-                      `購買量不能少於剩餘加已丟掉的重量（${kept} 克）。`,
+                      `購買量不能少於剩餘加已丟掉的重量（${kept} 公克）。`,
                       `Purchased weight can’t be below what’s left plus what was thrown away (${kept} g).`,
                     ),
                   );
@@ -327,7 +327,7 @@ export function Pantry(props: View) {
                 />
               </label>
               <label>
-                {t("購買重量（克）", "Purchased weight (grams)")}
+                {t("購買重量（公克）", "Purchased weight (grams)")}
                 <input
                   name="grams"
                   type="number"
@@ -339,7 +339,7 @@ export function Pantry(props: View) {
               </label>
               {action.item && remainingGrams(action.item) > 0 && (
                 <label>
-                  {t("剩餘重量（克）", "Remaining weight (grams)")}
+                  {t("剩餘重量（公克）", "Remaining weight (grams)")}
                   <input
                     name="left"
                     type="number"
@@ -405,11 +405,11 @@ export function Pantry(props: View) {
                   setNotice(
                     action.type === "restore"
                       ? t(
-                          `請填 1 至 ${restoreLimit(batch, data.waste)} 克的整數。丟掉的部分不能移回。`,
+                          `請填 1 至 ${restoreLimit(batch, data.waste)} 公克的整數。丟掉的部分不能移回。`,
                           `Enter 1 to ${restoreLimit(batch, data.waste)} whole grams. Anything thrown away can’t come back.`,
                         )
                       : t(
-                          "請填寫有效的整數克數。",
+                          "請填寫有效的整數公克數。",
                           "Enter a valid weight in whole grams.",
                         ),
                   );
@@ -430,18 +430,18 @@ export function Pantry(props: View) {
                     )
                   : unlinkedWaste(action.item, data.waste)
                     ? t(
-                        `填入實際還在的重量，最多 ${restoreLimit(action.item, data.waste)} 克。有些同名的剩食沒有記下是哪一批，請自行扣除後再填。剩食紀錄會保留。`,
+                        `填入實際還在的重量，最多 ${restoreLimit(action.item, data.waste)} 公克。有些同名的剩食沒有記下是哪一批，請自行扣除後再填。剩食紀錄會保留。`,
                         `Enter what is really still there, up to ${restoreLimit(action.item, data.waste)} g. Some waste with this name isn’t linked to a purchase, so subtract it yourself if it came from here. Waste entries are kept.`,
                       )
                     : t(
-                        `填入實際移回庫存的重量，最多 ${restoreLimit(action.item, data.waste)} 克；已丟掉的不能移回。剩食紀錄會保留。`,
+                        `填入實際移回庫存的重量，最多 ${restoreLimit(action.item, data.waste)} 公克；已丟掉的不能移回。剩食紀錄會保留。`,
                         `Enter the amount returning to stock, up to ${restoreLimit(action.item, data.waste)} g. What was thrown away can’t come back. Waste entries are kept.`,
                       )}
               </p>
               <label>
                 {action.type === "used"
-                  ? t("用掉的克數", "Grams used")
-                  : t("移回的克數", "Grams returned")}
+                  ? t("用掉的公克數", "Grams used")
+                  : t("移回的公克數", "Grams returned")}
                 <input
                   name="grams"
                   type="number"

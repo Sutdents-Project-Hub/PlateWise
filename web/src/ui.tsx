@@ -24,6 +24,8 @@ export type View = {
 };
 export const num = (n: number, d = 1) =>
   Number(n.toFixed(d)).toLocaleString("en-US", { maximumFractionDigits: d });
+/** Grams that never round a real amount down to zero. */
+export const grams = (g: number) => (g > 0 && g < 0.05 ? "<0.1" : num(g));
 export const kg = (g: number) => num(g / 1000, 3) + " kg";
 export const weight = (g: number) => (g >= 1000 ? kg(g) : num(g) + " g");
 const labels = new Map<string, [string, string]>();
@@ -54,7 +56,7 @@ export const local = (s: string, t: T) => {
 };
 export const why = (t: T) => ({
   portion: t("份量太多", "Portion too big"),
-  taste: t("口味不合", "Taste"),
+  taste: t("口味不合", "Didn’t like it"),
   time: t("時間不夠", "Too little time"),
   appetite: t("不太餓", "Not hungry"),
   other: t("其他", "Other"),

@@ -274,7 +274,7 @@ function Assistant({ t, menu, onPick }: Props) {
           )}
         </p>
       )}
-      <div className="grid gap-2 border-t border-[#cbd6cb] pt-3">
+      <div className="grid gap-2 border-t border-[var(--line)] pt-3">
         <b>{t("菜名與剩食範圍", "Dish and leftover range")}</b>
         <small>
           {menu.length

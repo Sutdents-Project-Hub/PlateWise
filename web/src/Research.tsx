@@ -33,13 +33,13 @@ function ErrorBars({
               {num(value, 2)} {unit}
             </b>
           </div>
-          <div className="rounded-full bg-[#f1f4ef]">
+          <div className="rounded-full bg-[var(--well)]">
             <div
               className="rounded-full h-2"
               style={{
                 width: (100 * value) / max + "%",
                 background:
-                  i === values.length - 1 ? "var(--forest)" : "#adbdad",
+                  i === values.length - 1 ? "var(--forest)" : "var(--steel)",
               }}
             />
           </div>
@@ -106,10 +106,10 @@ export default function Research({ t }: { t: T }) {
           "Public data, separate from your log. Photos estimate shares. A field trial is still needed to measure waste reduction.",
         )}
         <button
-          className="text-[#226447] lg:hidden! block! min-h-10"
+          className="text-[var(--forest)] lg:hidden! block! min-h-10"
           onClick={() => document.getElementById("supply-evidence")?.focus()}
         >
-          {t("查看瑞典備餐模擬", "View the Swedish preparation simulation")} ↓
+          {t("查看瑞典備餐模擬", "View the Swedish preparation simulation")}
         </button>
       </p>
       <div className="grid lg:grid-cols-2 gap-5 items-start">
@@ -159,7 +159,7 @@ export default function Research({ t }: { t: T }) {
               </thead>
               <tbody>
                 {Object.values(segments).map((row, i) => (
-                  <tr key={i} className="border-t border-[#dce4da]">
+                  <tr key={i} className="border-t border-[var(--line)]">
                     <th className="py-1 text-left">
                       {["≤10%", "10–90%", "≥90%"][i]}
                     </th>
@@ -470,7 +470,10 @@ export default function Research({ t }: { t: T }) {
               </div>
               <ul className="max-h-80 overflow-auto">
                 {matches.map(([name, count]) => (
-                  <li className="row py-2 border-t border-[#e1e6dd]" key={name}>
+                  <li
+                    className="row py-2 border-t border-[var(--line)]"
+                    key={name}
+                  >
                     <span lang="zh-Hant">{name}</span>
                     <b>{num(Number(count))}</b>
                   </li>

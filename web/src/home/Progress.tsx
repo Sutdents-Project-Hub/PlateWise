@@ -6,18 +6,18 @@ import { causeLabels } from "./foods";
 function HabitTree({ logDays }: { logDays: number }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 144 116" className="home-tree">
-      <circle cx="72" cy="56" r="50" fill="#eef3e2" />
+      <circle cx="72" cy="56" r="50" fill="#dff0e4" />
       <path
         d="M20 101 Q72 91 124 101"
         fill="none"
-        stroke="#617855"
+        stroke="#8fa39a"
         strokeWidth="2"
         strokeLinecap="round"
       />
       <path
         d="M72 97 Q74 82 69 66"
         fill="none"
-        stroke="#75583d"
+        stroke="#8a5a3a"
         strokeWidth="4"
         strokeLinecap="round"
       />
@@ -25,40 +25,40 @@ function HabitTree({ logDays }: { logDays: number }) {
         <path
           className="tree-growth"
           d="M72 82 C55 80 44 73 45 61 C59 61 70 66 72 82Z"
-          fill="#57804b"
+          fill="#3f8f5c"
         />
       )}
       {logDays >= 2 && (
         <path
           className="tree-growth"
           d="M71 77 C74 59 83 54 98 54 C96 67 87 75 71 77Z"
-          fill="#91ae64"
+          fill="#a5dc86"
         />
       )}
       {logDays >= 3 && (
         <path
           className="tree-growth"
           d="M70 70 C58 56 60 42 72 31 C81 45 81 58 70 70Z"
-          fill="#3e6d4e"
+          fill="#0f6047"
         />
       )}
       {logDays >= 5 && (
         <path
           className="tree-growth"
           d="M74 56 C81 44 89 43 100 44 C97 54 85 59 74 56Z"
-          fill="#729857"
+          fill="#6fbf73"
         />
       )}
       {logDays >= 7 && (
         <path
           className="tree-growth"
           d="M66 58 C54 52 49 43 49 34 C60 36 68 45 66 58Z"
-          fill="#729857"
+          fill="#6fbf73"
         />
       )}
       <path
         d="M47 98 L38 91 M101 98 L107 90"
-        stroke="#91ae64"
+        stroke="#a5dc86"
         strokeWidth="2"
         strokeLinecap="round"
       />
@@ -88,7 +88,7 @@ export function Progress({ t, data }: Pick<View, "t" | "data">) {
     sum(rows.map((row) => row.previous ?? 0)).toFixed(1),
   );
   const delta = currentAverage - previousAverage;
-  const grams = (value: number) => t(`${num(value)} 克`, `${num(value)} g`);
+  const grams = (value: number) => t(`${num(value)} 公克`, `${num(value)} g`);
   const daily = (value: number) =>
     t(`每個記錄日 ${grams(value)}`, `${grams(value)} per logged day`);
   const coverage = (week: typeof current) =>

@@ -22,12 +22,15 @@
   gap: 0.35rem 1.5rem;
 }
 .rescue-metrics dt {
-  color: #426054;
-  font-size: 0.8rem;
+  color: var(--sub);
+  font-size: 0.875rem;
 }
 .rescue-metrics dd {
-  font-size: 1.25rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
 }
 .rescue-board {
   display: grid;
@@ -47,25 +50,26 @@
   margin-bottom: 0.2rem;
 }
 .rescue-item h3 {
-  font-size: 1.05rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 .rescue-suggestion {
-  border: 1px solid #bcddcf;
-  background: #f1faf5;
-  padding: 0.75rem;
-  border-radius: 0.65rem;
+  background: var(--leaf);
+  padding: 0.9rem 1rem;
+  border-radius: 18px;
 }
 .rescue-score {
   margin: 0.2rem 0 0.55rem;
 }
 .rescue-warning {
-  color: #784011;
+  color: var(--ink);
   font-weight: 700;
 }
 .rescue-option {
-  border-top: 1px solid #dce5df;
+  border-top: 1px solid var(--line);
   padding: 0.6rem 0;
   overflow-wrap: anywhere;
 }
@@ -100,6 +104,7 @@
   gap: 0.4rem;
 }
 .rescue-fields legend {
+  margin-block: 0.35rem;
   font-weight: 800;
 }
 .rescue-fields-grid {
@@ -110,9 +115,12 @@
 .rescue-print {
   display: none;
 }
+.rescue-fields-grid > .choice:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 @media (max-width: 650px) {
   .rescue-board,
-  .rescue-fields-grid {
+  .rescue-fields-grid:not(:has(> .choice)) {
     grid-template-columns: minmax(0, 1fr);
   }
   .rescue-intro {
@@ -145,15 +153,18 @@
 }
 
 .rescue-muted {
-  color: #426054;
-  font-size: 0.875rem;
-  line-height: 1.45;
+  color: var(--sub);
+  font-size: 0.9375rem;
+  line-height: 1.5;
   overflow-wrap: normal;
+}
+.rescue-suggestion :is(p, summary, .rescue-muted) {
+  color: var(--text);
 }
 .rescue-intro,
 .rescue-item,
 .rescue-partners {
-  padding: 1rem;
+  padding: 1.15rem;
 }
 .rescue-section-heading {
   padding: 0.15rem 0;
@@ -161,7 +172,7 @@
 .rescue button:focus-visible,
 .rescue summary:focus-visible,
 .rescue-form :focus-visible {
-  outline: 2px solid #196b4c;
+  outline: 2px solid var(--forest);
   outline-offset: 3px;
 }
 @media (max-width: 650px) {
@@ -185,13 +196,13 @@
 }
 .rescue-item > .rescue-more,
 .rescue-item > .rescue-details {
-  border-top: 1px solid #dce5df;
+  border-top: 1px solid var(--line);
 }
 .rescue-item > details {
   margin-bottom: -0.35rem;
 }
 .rescue-partner {
-  border-top: 1px solid #dce5df;
+  border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 .rescue-partner[open] {
@@ -207,13 +218,22 @@
 }
 .rescue-finished .rescue-item {
   border: 0;
-  border-top: 1px solid #dce5df;
+  border-top: 1px solid var(--line);
   border-radius: 0;
   box-shadow: none;
   padding-inline: 0;
 }
 
 @media (max-width: 650px) {
+  .rescue-suggestion .rescue-actions {
+    flex-wrap: nowrap;
+  }
+  .rescue-suggestion .rescue-actions > button {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+    font-size: clamp(14px, 4vw, 16px);
+    white-space: nowrap;
+  }
   .rescue-item-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

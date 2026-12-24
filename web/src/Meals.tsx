@@ -1,6 +1,17 @@
 import dishes from "./research/dishes.json";
-import { useState } from "react";
-import { Check, ChevronRight, Plus, Scale, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Check,
+  ChevronRight,
+  Clock,
+  Meh,
+  MessageCircle,
+  Plus,
+  Scale,
+  Soup,
+  ThumbsDown,
+  Trash2,
+} from "lucide-react";
 import {
   day,
   key,
@@ -17,6 +28,7 @@ import {
 import { validListingTotals } from "./rescue-core";
 import { trialTitle } from "./Trial";
 import { Modal, Empty, num, weight, local, why, type View } from "./ui";
+import { CleanPlate, Split } from "./kinds";
 
 // Blank, not zero. Staff must type 0 to record a dish without waste.
 const blankDish = (): Dish => ({ ...freshDish(), unserved: NaN, plate: NaN });
@@ -448,7 +460,10 @@ export function Logs({ t, data, add }: View) {
             <button key={m.id} className="entry" onClick={() => add(m)}>
               <div className="min-w-0">
                 <b>
-                  {m.date} · {m.people} {t("人", "diners")}
+                  {m.date} ·{" "}
+                  <span className="whitespace-nowrap font-extrabold!">
+                    {m.people} {t("人", "diners")}
+                  </span>
                 </b>
                 {m.pending && (
                   <span className="tag">{t("待秤重", "Not weighed")}</span>
@@ -483,6 +498,9 @@ export function Logs({ t, data, add }: View) {
                 )}
               </span>
               <ChevronRight />
+              {!m.pending && (
+                <Split t={t} unserved={s.unserved} plate={s.plate} />
+              )}
             </button>
           );
         })}
@@ -499,10 +517,25 @@ export function Logs({ t, data, add }: View) {
     </>
   );
 }
+const reasonIcons = {
+  portion: Soup,
+  taste: ThumbsDown,
+  time: Clock,
+  appetite: Meh,
+  other: MessageCircle,
+  finished: CleanPlate,
+};
 export function Feedback({ t, data, save, add }: View) {
   const [id, select] = useState(data.meals[0]?.id),
     [done, setDone] = useState(false),
     [failed, setFailed] = useState(false);
+  // Voting swaps the buttons out, so move focus to the new heading.
+  const heading = useRef<HTMLHeadingElement>(null),
+    swapped = useRef(false);
+  useEffect(() => {
+    if (swapped.current) heading.current?.focus();
+    swapped.current = false;
+  }, [done]);
   if (!data.meals.length) return <Empty t={t} add={add} />;
   const m = data.meals.find((m) => m.id === id) ?? data.meals[0];
   function vote(k: Reason) {
@@ -514,6 +547,7 @@ export function Feedback({ t, data, save, add }: View) {
           : a,
       ),
     });
+    swapped.current = ok;
     setDone(ok);
     setFailed(!ok);
   }
@@ -534,7 +568,10 @@ export function Feedback({ t, data, save, add }: View) {
           </option>
         ))}
       </select>
-      <h2 className="mt-6">
+      {done && (
+        <CleanPlate className="mx-auto mt-6 w-24! h-24! text-[var(--forest)]" />
+      )}
+      <h2 className="mt-6" ref={heading} tabIndex={-1}>
         {done
           ? t("謝謝你的回饋！", "Thanks for sharing!")
           : t("這餐吃得怎麼樣？", "How was lunch?")}
@@ -543,23 +580,32 @@ export function Feedback({ t, data, save, add }: View) {
         {m.dishes.map((d) => local(d.name, t)).join(" · ")}
       </p>
       {done ? (
-        <button className="primary" onClick={() => setDone(false)}>
+        <button
+          className="primary my-4"
+          onClick={() => {
+            swapped.current = true;
+            setDone(false);
+          }}
+        >
           <Check />
           {t("下一位", "Next diner")}
         </button>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 my-6">
-          {reasons.map((r, i) => (
-            <button
-              className="choice"
-              aria-label={why(t)[r]}
-              key={r}
-              onClick={() => vote(r)}
-            >
-              <span>{["🍚", "🥦", "⏰", "🍵", "💬", "✨"][i]}</span>
-              {why(t)[r]}
-            </button>
-          ))}
+          {reasons.map((r) => {
+            const Icon = reasonIcons[r];
+            return (
+              <button
+                className="choice"
+                aria-label={why(t)[r]}
+                key={r}
+                onClick={() => vote(r)}
+              >
+                <Icon aria-hidden="true" />
+                {why(t)[r]}
+              </button>
+            );
+          })}
         </div>
       )}
       {failed && (
@@ -567,10 +613,10 @@ export function Feedback({ t, data, save, add }: View) {
           {t("儲存失敗", "Save failed")}
         </p>
       )}
-      <small>
+      <small className="block">
         {t(
-          "本機匿名計數，每人請選一項。",
-          "Anonymous on this device. Choose once per diner.",
+          "本機匿名計數，每人請選一項",
+          "Anonymous on this device, one choice per diner",
         )}{" "}
         · {sum(Object.values(m.votes))} {t("次回覆", "responses")}
       </small>

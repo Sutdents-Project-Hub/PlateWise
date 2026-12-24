@@ -1,3 +1,7 @@
+// Shared styles load first so each page can refine them.
+import "@fontsource-variable/figtree";
+import "@fontsource-variable/gabarito";
+import "./style.css";
 import {
   Component,
   lazy,
@@ -45,8 +49,6 @@ import { freezeTrials, reviewDemo } from "./review/findings";
 import { homeDemo } from "./home-core";
 import { clearNotes } from "./station/notes";
 import { ImportLunches } from "./intake/ImportLunches";
-import "@fontsource-variable/manrope";
-import "./style.css";
 const parts = {
   station: () => import("./Station"),
   forecast: () => import("./Plan"),
@@ -142,6 +144,7 @@ function App() {
   const t: T = (zh, english) => (en ? english : zh);
   const [page, go] = usePage();
   const [eventDay, setEventDay] = useState(false);
+  const [atNext, setAtNext] = useState(false);
   const [introDismissed, setIntroDismissed] = useState(
     () => get(demoIntroKey) === "1",
   );
@@ -167,8 +170,10 @@ function App() {
   useEffect(() => {
     for (const part of Object.values(parts)) part().catch(() => {});
   }, []);
-  const navigate = (i: Page, nextEventDay = false) => {
-    const forecastEventDay = i === "forecast" && nextEventDay;
+  // A jump opens Forecast on an event day, and Overview at what to try next.
+  const navigate = (i: Page, jump = false) => {
+    const forecastEventDay = i === "forecast" && jump;
+    setAtNext(i === "overview" && jump);
     // Pressing Forecast again keeps what was typed there.
     if (i !== page && forecastEventDay !== eventDay)
       setEventDay(forecastEventDay);
@@ -258,7 +263,7 @@ function App() {
       <header>
         <div className="shell top">
           <button className="brand" onClick={() => navigate("overview")}>
-            <img src="/leaf.svg" alt="" />
+            <img src="/plate.svg" alt="" />
             PlateWise
           </button>
           <nav>
@@ -267,7 +272,6 @@ function App() {
               return (
                 <button
                   key={id}
-                  aria-label={label}
                   aria-current={id === page ? "page" : active || undefined}
                   data-page={id}
                   className={cn("navLink", active && "active")}
@@ -306,7 +310,7 @@ function App() {
             >
               <Database />
               {page === "lab"
-                ? t("資料設定", "Data settings")
+                ? t("設定", "Settings")
                 : simulated
                   ? t("示範資料", "Demo data")
                   : t("本機資料", "Local data")}
@@ -397,6 +401,8 @@ function App() {
                     <Overview
                       {...props}
                       go={navigate}
+                      atNext={atNext}
+                      arrived={() => setAtNext(false)}
                       dismissIntro={
                         introDismissed
                           ? undefined

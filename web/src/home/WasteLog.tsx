@@ -191,7 +191,7 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
                   )}
                   <small>
                     {t(
-                      `約 ${Math.round(portion.grams * size)} 克`,
+                      `約 ${Math.round(portion.grams * size)} 公克`,
                       `est. ${Math.round(portion.grams * size)} g`,
                     )}
                   </small>
@@ -210,7 +210,7 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
               }}
             >
               {t(
-                `沿用上次份量（約 ${previous} 克）`,
+                `沿用上次份量（約 ${previous} 公克）`,
                 `Use last portion (est. ${previous} g)`,
               )}
             </button>
@@ -218,7 +218,7 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
         </>
       )}
       <label>
-        {t("重量（克）", "Weight (grams)")}
+        {t("重量（公克）", "Weight (grams)")}
         <input
           value={grams}
           type="number"
@@ -359,7 +359,7 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
           </summary>
           <p className="text-sm mt-2">
             {t(
-              "預設為粗估：熟飯 160 克／碗、高麗菜 80 克／拳、去殼蛋 50 克／顆、蘋果可食部分 180 克／顆、麵包 30 克／片。可改成實際克數。",
+              "預設為粗估：熟飯 160 公克／碗、高麗菜 80 公克／拳、去殼蛋 50 公克／顆、蘋果可食部分 180 公克／顆、麵包 30 公克／片。可改成實際公克數。",
               "Rough defaults: cooked rice 160 g per bowl, chopped cabbage 80 g per fist, shelled egg 50 g each, edible apple 180 g each and bread 30 g per slice. Edit the grams to match your serving.",
             )}
           </p>
@@ -377,11 +377,11 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
             : notice === "input"
               ? from
                 ? t(
-                    `請填 1 至 ${maximum} 克和採買日到今天之間的日期。`,
+                    `請填 1 至 ${maximum} 公克和採買日到今天之間的日期。`,
                     `Enter 1 to ${maximum} g and a date from purchase through today.`,
                   )
                 : t(
-                    "請填食物、有效日期和正整數克數。",
+                    "請填食物、有效日期和正整數公克數。",
                     "Enter a food, a valid date and a positive weight in whole grams.",
                   )
               : t(

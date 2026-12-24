@@ -19,7 +19,7 @@
   margin-top: 6px;
   padding: 9px 12px;
   background: white;
-  border: 1px solid #cbd6cb;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   font:
     500 16px/1.5 ui-monospace,
@@ -35,7 +35,7 @@
 .intakeProblems {
   list-style: disc;
   padding-left: 1.2rem;
-  color: #a63924;
+  color: var(--alert);
   font-size: 13px;
   line-height: 1.6;
 }

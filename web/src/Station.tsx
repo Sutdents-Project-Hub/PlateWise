@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { ArrowDown } from "lucide-react";
 import { day, ordered, sum, type Reading, type Meal, type Space } from "./core";
 import { Empty, Modal, local, weight, type Page, type View } from "./ui";
+import { KindIcon } from "./kinds";
 import {
   apply,
   confirmed as receiptFor,
@@ -34,7 +36,7 @@ import {
 } from "./station/notes";
 type Props = View & {
   recognise?: Recognise;
-  go?: (page: Page, eventDay?: boolean) => void;
+  go?: (page: Page, jump?: boolean) => void;
 };
 type Desk = { receipts: Record<string, Receipt> };
 type Shared = {
@@ -101,7 +103,7 @@ function StationDesk(props: Props) {
         <label className="flex! items-center gap-3">
           <span className="shrink-0">{props.t("午餐", "Lunch")}</span>
           <select
-            className="min-h-14! grow"
+            className="mt-0! grow"
             value={meal.id}
             onChange={(e) => {
               select(e.target.value);
@@ -544,7 +546,7 @@ function Session({
   };
   const kinds = {
     plate: t("餐盤剩食", "Plate waste"),
-    unserved: t("供餐剩餘", "Unserved"),
+    unserved: t("未供應", "Unserved"),
   };
   const reasons = {
     dropped: t("重量減少", "Weight dropped"),
@@ -563,22 +565,50 @@ function Session({
   };
   // No reading and no confirmed zero means unknown, not zero.
   const weighed = (k: Reading["kind"]) => {
-    const rows = lunchRows.filter((r) => r.kind === k);
-    return rows.length ||
-      menu.every((d) => desk.receipts[JSON.stringify([meal.id, d, k])])
-      ? sum(rows.map((r) => r.grams))
+    const known = meal.dishes.flatMap((d) => {
+      const rows = readings(data, meal.id, d.name, k);
+      if (rows.length) return [sum(rows.map((r) => r.grams))];
+      // A weight kept from an import counts although it has no reading.
+      const receipt = desk.receipts[JSON.stringify([meal.id, d.name, k])];
+      return receipt?.ids === "[]" && receipt.after === d[k] ? [d[k]] : [];
+    });
+    return known.length
+      ? { grams: sum(known), partial: known.length < meal.dishes.length }
       : null;
   };
   const totals = { plate: weighed("plate"), unserved: weighed("unserved") };
-  const shownTotal = (grams: number | null) =>
-    grams === null ? t("尚未登記", "not logged yet") : weight(grams);
+  const shownTotal = (total: ReturnType<typeof weighed>) =>
+    total
+      ? weight(total.grams) +
+        (total.partial ? t("（部分菜色）", " (some dishes)") : "")
+      : t("尚未登記", "not logged yet");
+  const undo = (
+    <button
+      type="button"
+      className="secondary"
+      disabled={!last}
+      onClick={() => {
+        if (last)
+          say(
+            save({
+              ...data,
+              readings: data.readings.filter((r) => r.id !== last.id),
+            })
+              ? t("已撤銷，午餐欄位未變更。", "Undone. Lunch values unchanged.")
+              : error,
+          );
+      }}
+    >
+      {t("撤銷上一筆", "Undo last")} {last && weight(last.grams)}
+    </button>
+  );
   const name = (x: Target) => local(x.dish, t) + " · " + kinds[x.kind];
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
         {(["plate", "unserved"] as const).map((k) => (
           <button
-            className="secondary min-h-14!"
+            className={"secondary kindButton min-h-14! " + k}
             aria-pressed={kind === k}
             key={k}
             onClick={() => {
@@ -588,6 +618,7 @@ function Session({
               }
             }}
           >
+            <KindIcon kind={k} />
             {kinds[k]}
           </button>
         ))}
@@ -602,8 +633,8 @@ function Session({
             {t("食物混在一起？", "Food mixed together?")}
           </summary>{" "}
           {t(
-            "無法分菜時，請把整餐記成一筆「整份午餐」，不要猜測拆分。",
-            "If it cannot be split by dish, log one “Whole lunch” entry. Do not guess a split.",
+            "無法分菜時，先到「紀錄」把「整份午餐」設為這餐唯一的菜名，再分開秤兩種剩食。不要猜測各道菜的重量。",
+            "If it cannot be split by dish, open Log and make “Whole lunch” the only dish. Then weigh the two kinds here. Do not guess a split.",
           )}
         </details>
       </div>
@@ -754,7 +785,7 @@ function Session({
             <div
               key={n.id}
               role="alert"
-              className="space-y-2 rounded-2xl border border-red-300 bg-red-50 p-3"
+              className="space-y-2 rounded-2xl border border-[var(--alert)] bg-[var(--alert-soft)] p-3"
             >
               <p className="error">
                 <strong>
@@ -785,7 +816,7 @@ function Session({
             </div>
           );
         })}
-      <div className="rounded-2xl bg-green-50 p-4 space-y-3">
+      <div className={"kindPanel space-y-3 " + kind}>
         {source === "manual" ? (
           <form
             className="space-y-3"
@@ -811,6 +842,13 @@ function Session({
             </label>
             <div className="flex flex-wrap gap-2">
               <button
+                className="primary w-full whitespace-nowrap"
+                disabled={!valid || raw <= offset}
+              >
+                {t("記錄", "Record")}{" "}
+                {valid && raw > offset ? weight(raw - offset) : ""}
+              </button>
+              <button
                 type="button"
                 className="secondary"
                 disabled={!valid}
@@ -818,18 +856,12 @@ function Session({
               >
                 {t("設為空容器重", "Set as empty container")}
               </button>
-              <button
-                className="primary grow whitespace-nowrap"
-                disabled={!valid || raw <= offset}
-              >
-                {t("記錄", "Record")}{" "}
-                {valid && raw > offset ? weight(raw - offset) : ""}
-              </button>
+              {undo}
             </div>
             {manual && (!valid || raw <= offset) && (
               <p className="error">
                 {t(
-                  "請輸入大於容器重量的整數克數，最多一億克。",
+                  "請輸入大於容器重量的整數公克數，最多一億公克。",
                   "Enter whole grams above tare, up to 100,000,000.",
                 )}
               </p>
@@ -932,7 +964,7 @@ function Session({
             {t("這餐已登記的合計", "Logged for this lunch")} ·{" "}
             {t("餐盤剩食", "Plate waste")} <b>{shownTotal(totals.plate)}</b>
             {" · "}
-            {t("供餐剩餘", "Unserved")} <b>{shownTotal(totals.unserved)}</b>
+            {t("未供應", "Unserved")} <b>{shownTotal(totals.unserved)}</b>
             {lunchRows.some((r) => r.source === "simulated") &&
               " · " + t("含模擬讀值", "includes simulated readings")}
           </p>
@@ -942,34 +974,16 @@ function Session({
             className="secondary w-full"
             onClick={() => document.getElementById("leftover-totals")?.focus()}
           >
-            {t("核對並套用到午餐", "Review and apply to lunch")} ↓
+            {t("核對並套用到午餐", "Review and apply to lunch")}
+            <ArrowDown aria-hidden="true" />
           </button>
         )}
-        <button
-          className="secondary"
-          disabled={!last}
-          onClick={() => {
-            if (last)
-              say(
-                save({
-                  ...data,
-                  readings: data.readings.filter((r) => r.id !== last.id),
-                })
-                  ? t(
-                      "已撤銷，午餐欄位未變更。",
-                      "Undone. Lunch values unchanged.",
-                    )
-                  : error,
-              );
-          }}
-        >
-          {t("撤銷上一筆", "Undo last")} {last && weight(last.grams)}
-        </button>
+        {source !== "manual" && undo}
       </div>
       {source !== "manual" && (
         <p className="text-sm">
           {t(
-            "每次至少加 10 克且超過一格，穩定 1.2 秒才記錄。重量持續下降或斷訊超過 3 秒後重量改變會停記。換桶前先按「完成秤重」，再重新歸零。中途很快換桶可能看不出來，讀值較慢的秤更容易漏掉。",
+            "每次至少加 10 公克且超過一格，穩定 1.2 秒才記錄。重量持續下降或斷訊超過 3 秒後重量改變會停記。換桶前先按「完成秤重」，再重新歸零。中途很快換桶可能看不出來，讀值較慢的秤更容易漏掉。",
             "Add at least 10 g and more than one division. Hold steady for 1.2 s. A sustained drop or a change after a gap over 3 s stops recording. Press Finish weighing before you switch bins, then tare again. A quick swap can go unnoticed, more so on scales that report slowly.",
           )}
         </p>
@@ -1035,7 +1049,7 @@ function Totals({
     movingNow.current() || readNotes(simulated).some((n) => n.meal === meal.id);
   const labels = {
     plate: t("餐盤剩食", "Plate waste"),
-    unserved: t("供餐剩餘", "Unserved"),
+    unserved: t("未供應", "Unserved"),
   };
   const orphans = unmatched(data, meal.id);
   const fields = meal.dishes.flatMap((d) =>
@@ -1103,11 +1117,11 @@ function Totals({
         error: {
           empty: t("沒有讀值", "No readings"),
           prepared: t(
-            "餐盤剩食加上供餐剩餘超過備餐量。",
+            "餐盤剩食加上未供應超過備餐量。",
             "Plate waste plus unserved exceeds prepared food.",
           ),
           rescue: t(
-            "供餐剩餘不足以涵蓋餘食媒合登記量。",
+            "未供應重量不足以涵蓋餘食媒合登記量。",
             "Unserved would fall below the amount listed in Rescue.",
           ),
           simulated: t(
@@ -1245,7 +1259,7 @@ function Totals({
         <div
           ref={result}
           tabIndex={-1}
-          className="space-y-2 rounded-2xl bg-green-50 p-3"
+          className="space-y-2 rounded-2xl bg-[var(--leaf)] p-3"
           data-testid="apply-result"
         >
           <strong>
@@ -1255,7 +1269,10 @@ function Totals({
           {go && (
             <div className="flex flex-wrap gap-2">
               {simulated && (
-                <button className="primary" onClick={() => go("overview")}>
+                <button
+                  className="primary"
+                  onClick={() => go("overview", true)}
+                >
                   {t("回總覽看要改什麼", "See what to change")}
                 </button>
               )}
@@ -1363,7 +1380,7 @@ function Totals({
           return (
             <div
               key={id}
-              className="border-t border-gray-200 pt-3 space-y-2 text-sm"
+              className="border-t border-[var(--line)] pt-3 space-y-2 text-sm"
             >
               <strong>{title}</strong>
               <div>
@@ -1374,13 +1391,15 @@ function Totals({
                 {t("午餐", "Lunch")} · {weight(d[kind])}
               </div>
               {different && (rows.length > 0 || receipt || meal.pending) && (
-                <p className={rows.length || receipt ? "error" : "text-sm"}>
+                <p className={receipt ? "error" : "text-sm"}>
                   {held && !receipt
                     ? t(
                         "這項已有重量，可沿用或重新登記。",
                         "This already has a weight. Keep it or log it again.",
                       )
-                    : t("午餐與登記不一致", "Lunch and log differ")}
+                    : receipt
+                      ? t("午餐與登記不一致", "Lunch and log differ")
+                      : t("尚未套用到午餐", "Not applied to lunch yet")}
                 </p>
               )}
               {(["manual", "scale", "simulated"] as const).map((s) => {
@@ -1448,7 +1467,7 @@ function Totals({
         },
       )}
       {rest.length > 0 && (
-        <details className="border-t border-gray-200">
+        <details className="border-t border-[var(--line)]">
           <summary>
             {t("未在這裡登記", "Not logged here")} · {rest.length}
           </summary>

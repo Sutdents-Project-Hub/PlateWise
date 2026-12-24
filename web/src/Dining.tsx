@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BellRing, Check, Store } from "lucide-react";
+import { ArrowRight, BellRing, Check, Store } from "lucide-react";
 import { day, key, type Visit } from "./core";
 import { local, Modal, type View } from "./ui";
 import { recentDining } from "./home-core";
@@ -55,10 +55,11 @@ export function Dining({ t, data, save }: View) {
           {t("今天去哪裡吃？", "Where are you eating?")}
           <input
             placeholder={t("店名與分店", "Restaurant and branch")}
-            value={shop}
+            value={local(shop, t)}
             maxLength={60}
             onChange={(e) => {
-              setShop(e.target.value);
+              const name = e.target.value;
+              setShop(shops.find((s) => local(s, t) === name) ?? name);
               say("");
             }}
           />
@@ -112,7 +113,8 @@ export function Dining({ t, data, save }: View) {
                   document.getElementById("dish")?.focus();
                 }}
               >
-                {t("再點這道", "Log this dish again")} →
+                {t("再點這道", "Log this dish again")}
+                <ArrowRight aria-hidden="true" />
               </button>
               <p>
                 {t(

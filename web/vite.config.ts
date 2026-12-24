@@ -16,11 +16,11 @@ export default defineConfig({
           "Log two kinds of lunch waste, plan the next lunch and pass on untouched food.",
         id: "/",
         start_url: "/",
-        theme_color: "#15543f",
-        background_color: "#f7f8f4",
+        theme_color: "#ecf1ee",
+        background_color: "#ecf1ee",
         display: "standalone",
         icons: [
-          { src: "/leaf.svg", sizes: "any", type: "image/svg+xml" },
+          { src: "/plate.svg", sizes: "any", type: "image/svg+xml" },
           ...[192, 512].map((n) => ({
             src: "/icon-" + n + ".png",
             sizes: n + "x" + n,

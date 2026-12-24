@@ -3,30 +3,6 @@
   gap: 16px;
 }
 
-.home-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  border-radius: 16px;
-  padding: 4px;
-  background: #eaf0e7;
-  width: min(100%, 440px);
-}
-
-.home-tabs button {
-  padding: 8px 4px;
-  min-height: 44px;
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 750;
-}
-
-.home-tabs button[aria-selected="true"],
-.home-tabs button[aria-selected="true"]:not(:disabled):hover {
-  color: white;
-  background: #25513d;
-}
-
 .home-panel {
   display: grid;
   gap: 16px;
@@ -106,14 +82,17 @@
 
 .home-week {
   padding: 8px 10px;
-  border: 1px solid #dce5d8;
+  border: 1px solid var(--line);
   border-radius: 12px;
 }
 
 .home-progress-result {
   margin-top: 6px;
-  font-size: 1.1rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
 }
 
 .home-comparison {
@@ -153,20 +132,24 @@
 }
 
 .home-track {
-  background: #e1e9df;
-  block-size: 4px;
-  border-radius: 3px;
+  background: var(--well);
+  block-size: 8px;
+  border-radius: 4px;
   margin-top: 3px;
 }
 
 .home-track > div {
   block-size: 100%;
   border-radius: inherit;
-  background: #447958;
+  background: var(--forest);
 }
 
 .home-track [data-period="1"] {
-  background: repeating-linear-gradient(135deg, #779183 0 2px, #eef3ed 2px 4px);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--steel) 0 2px,
+    var(--well) 2px 4px
+  );
 }
 
 .home-pantry-row,
@@ -205,7 +188,7 @@
 }
 
 .household :focus-visible {
-  outline: 2px solid #245743;
+  outline: 2px solid var(--forest);
   outline-offset: 3px;
 }
 
@@ -243,7 +226,8 @@
 
 .home-buy {
   display: block;
-  color: #25513d;
+  font-weight: 700;
+  color: var(--forest);
   font-size: 1.05rem;
 }
 

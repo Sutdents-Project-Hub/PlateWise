@@ -35,6 +35,7 @@
 }
 .schoolReport th,
 .schoolReport td {
+  word-break: keep-all;
   border-bottom: 1px solid currentColor;
   padding: 0.22em 0.35em;
   text-align: left;
