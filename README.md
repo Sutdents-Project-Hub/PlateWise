@@ -57,3 +57,7 @@ Public benchmarks measure prediction errors and simulated decisions. No school h
 - [Campus pilot and acceptance checks](docs/project-overview.md)
 - [Architecture and model boundaries](docs/architecture.md)
 - [Development commands](web/README.md) and [project profile](docs/project-profile.md)
+
+## License
+
+The source code is under the [MIT License](LICENSE). Photos, public data and results derived from them keep their own terms, listed with [the photos](samples/photos/README.md) and [the research](web/research/README.md). The Swedish data allows noncommercial use only.
