@@ -29,22 +29,20 @@ import {
   readChecks,
   storageNames,
 } from "./rescue/forms";
-import { kg, learn, local, Modal, num, weight, type T, type View } from "./ui";
+import { kg, local, Modal, num, weight, type T, type View } from "./ui";
 import "./rescue/rescue.css";
 
-learn([
-  ["竹巷食物站", "Bamboo Lane Pantry"],
-  ["風門社區廚房", "Wind Gate Community Kitchen"],
-  ["山燈關懷站", "Hill Lantern Shelter"],
-  ["地瓜飯", "Sweet potato rice"],
-  ["花生豆腐", "Peanut tofu"],
-  ["滷高麗菜", "Braised cabbage"],
-  ["烤南瓜", "Roasted squash"],
-  ["花生", "Peanuts"],
-  ["大豆", "Soy"],
-]);
+import { LinkActions, ReplyView } from "./share/Views";
+import {
+  checkReply,
+  decodeReply,
+  encodeOffer,
+  type Reply,
+} from "./share/links";
 
 type Dialog =
+  | { type: "ask"; hash: string; partner: Partner; item: Surplus }
+  | { type: "reply"; reply: Reply | null }
   | { type: "list" }
   | { type: "partner"; partner?: Partner }
   | {
@@ -170,7 +168,13 @@ function Handover({
   );
 }
 
-export function Rescue({ t, data, save }: View) {
+export function Rescue({
+  t,
+  data,
+  save,
+  simulated,
+  prepareOffer,
+}: View & { prepareOffer: () => boolean }) {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState("");
@@ -189,6 +193,21 @@ export function Rescue({ t, data, save }: View) {
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    function receive() {
+      if (!location.hash.startsWith("#reply=")) return;
+      const reply = decodeReply(location.hash);
+      // Consume the link before Modal pushes its own history entry.
+      history.replaceState(null, "", "#rescue");
+      setError("");
+      setNotice("");
+      setNow(Date.now());
+      setDialog({ type: "reply", reply });
+    }
+    receive();
+    window.addEventListener("hashchange", receive);
+    return () => window.removeEventListener("hashchange", receive);
   }, []);
   const plan = useMemo(() => matching(data, now), [data, now]);
   const totals = impact(data.surplus);
@@ -301,6 +320,31 @@ export function Rescue({ t, data, save }: View) {
     item.status === "open" || item.status === "reserved";
   const active = data.surplus.filter(isActive);
   const finished = data.surplus.filter((item) => !isActive(item));
+  function ask(item: Surplus, partner: Partner) {
+    return (
+      <button
+        className="link"
+        onClick={() => {
+          const hash = encodeOffer(
+            item,
+            partner,
+            simulated,
+            t("zh", "en") === "zh" ? "zh" : "en",
+          );
+          if (!hash || !prepareOffer())
+            return fail(
+              t(
+                "無法建立連結，請檢查資料或重新整理。",
+                "Cannot create link. Check the listing or reload.",
+              ),
+            );
+          open({ type: "ask", hash, item, partner });
+        }}
+      >
+        {t("傳給夥伴詢問", "Ask this partner")}
+      </button>
+    );
+  }
   function listing(item: Surplus) {
     const partner = partnerFor(item);
     const decision = plan.decisions.get(item.id);
@@ -400,12 +444,15 @@ export function Rescue({ t, data, save }: View) {
                   {t("建議", "Suggested")} · {local(suggested.partner.name, t)}
                 </strong>
                 <CandidateDetails t={t} candidate={suggested} />
-                <button
-                  className="primary"
-                  onClick={() => reserve(item, suggested.partner)}
-                >
-                  {t("預留給此夥伴", "Reserve for this partner")}
-                </button>
+                <div className="rescue-actions">
+                  <button
+                    className="primary"
+                    onClick={() => reserve(item, suggested.partner)}
+                  >
+                    {t("預留給此夥伴", "Reserve for this partner")}
+                  </button>
+                  {ask(item, suggested.partner)}
+                </div>
               </div>
             )}
             {decision && !suggested && !problems.length && (
@@ -434,15 +481,18 @@ export function Rescue({ t, data, save }: View) {
                       <div className="rescue-option" key={choice.partner.id}>
                         <strong>{local(choice.partner.name, t)}</strong>
                         <CandidateDetails t={t} candidate={choice} />
-                        <button
-                          className="secondary"
-                          onClick={() => reserve(item, choice.partner)}
-                        >
-                          {t(
-                            "改為預留給此夥伴",
-                            "Reserve for this partner instead",
-                          )}
-                        </button>
+                        <div className="rescue-actions">
+                          <button
+                            className="secondary"
+                            onClick={() => reserve(item, choice.partner)}
+                          >
+                            {t(
+                              "改為預留給此夥伴",
+                              "Reserve for this partner instead",
+                            )}
+                          </button>
+                          {ask(item, choice.partner)}
+                        </div>
                       </div>
                     ))}
                   {decision.rejected.map(({ partner, reasons, allergens }) => (
@@ -729,6 +779,8 @@ export function Rescue({ t, data, save }: View) {
           close={close}
           title={
             {
+              ask: t("傳給夥伴詢問", "Ask this partner"),
+              reply: t("夥伴回覆", "Partner reply"),
               list: t("新增餘食", "List food"),
               partner:
                 dialog.type === "partner" && dialog.partner
@@ -746,6 +798,48 @@ export function Rescue({ t, data, save }: View) {
           }
         >
           {issue}
+          {dialog.type === "ask" && (
+            <div className="rescue-form [overflow-wrap:anywhere]">
+              <strong>
+                {local(dialog.item.food, t)} · {local(dialog.partner.name, t)}
+              </strong>
+              <p>
+                {t(
+                  "連結內含餘食資料及夥伴名稱，取得連結的人都能讀取。請自行傳給指定夥伴，並在此瀏覽器開啟回覆。",
+                  "Anyone with this link can read the food details and partner name. Send it to the intended partner yourself and open their reply in this browser.",
+                )}
+              </p>
+              <LinkActions hash={dialog.hash} t={t} preview />
+            </div>
+          )}
+          {dialog.type === "reply" && (
+            <ReplyView
+              t={t}
+              now={now}
+              data={data}
+              simulated={simulated}
+              reply={dialog.reply}
+              confirm={() => {
+                if (!dialog.reply) return;
+                const current = Date.now();
+                const result = checkReply(
+                  data,
+                  simulated,
+                  dialog.reply,
+                  current,
+                );
+                if (typeof result === "string") return setNow(current);
+                replace(
+                  result,
+                  [result],
+                  t(
+                    "已預留，請與夥伴確認交接。",
+                    "Reserved. Confirm handover with the partner.",
+                  ),
+                );
+              }}
+            />
+          )}
           {dialog.type === "list" && (
             <ListingForm
               t={t}

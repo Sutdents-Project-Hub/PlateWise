@@ -14,11 +14,18 @@ const pages: Page[] = [
   "lab",
 ];
 const current = () =>
-  pages.find((page) => page === location.hash.slice(1)) ?? "overview";
+  location.hash.startsWith("#reply=")
+    ? "rescue"
+    : (pages.find((page) => page === location.hash.slice(1)) ?? "overview");
 const listen = (change: () => void) => {
   window.addEventListener("hashchange", change);
   return () => window.removeEventListener("hashchange", change);
 };
+export function useOfferHash() {
+  return useSyncExternalStore(listen, () =>
+    location.hash.startsWith("#offer=") ? location.hash : "",
+  );
+}
 // A reload closes any open sheet, so drop the history step it left behind.
 if (history.state?.sheet) history.back();
 // The forward button can return to that step. There is no sheet to show.

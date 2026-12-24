@@ -31,7 +31,7 @@ import {
   type Space,
 } from "./core";
 import { cn, Modal, type Page, type T } from "./ui";
-import { Install, Update, usePage } from "./shell";
+import { Install, Update, usePage, useOfferHash } from "./shell";
 import { Overview } from "./Overview";
 import { Feedback, Logs, MealForm } from "./Meals";
 import { recognise } from "./vision/client";
@@ -398,7 +398,15 @@ function App() {
                       eventDay={eventDay}
                     />
                   ),
-                  rescue: <Rescue {...props} />,
+                  rescue: (
+                    <Rescue
+                      {...props}
+                      prepareOffer={() =>
+                        // A fresh demo gets new deadlines on every load until saved.
+                        !simulated || store.raw !== null || save(data)
+                      }
+                    />
+                  ),
                   home: <Home {...props} />,
                   lab: <Research t={t} />,
                 }[page]
@@ -565,4 +573,18 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const PartnerView = lazy(() =>
+  import("./share/Views").then((m) => ({ default: m.PartnerView })),
+);
+function Entry() {
+  const hash = useOfferHash();
+  if (!hash) return <App />;
+  return (
+    <Guard t={(_, en) => en}>
+      <Suspense fallback={<p>PlateWise…</p>}>
+        <PartnerView key={hash} hash={hash} />
+      </Suspense>
+    </Guard>
+  );
+}
+createRoot(document.getElementById("root")!).render(<Entry />);
