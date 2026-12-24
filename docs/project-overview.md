@@ -20,7 +20,8 @@ Run the [web checks](../web/README.md). In a fresh local workspace enter 50 dine
 - Registering a trial, choosing it in the lunch form and reading it back in both languages.
 - A pending lunch, from simulated scale capture and undo through applied totals to completion. Renaming a dish keeps its readings.
 - Reserving surplus, exporting a backup and restoring it. A reservation that no longer fits the partner's capacity returns to open with a notice. A damaged backup is rejected.
-- Asking a partner by link, answering in a separate browser with no records, pasting the reply back and confirming it. A second use of the same reply is refused.
+- Asking a partner by link, answering in a separate browser with no records, pasting the reply back and confirming it. A second use of the same reply is refused. The same flow and the import also passed in WebKit.
+- Automated accessibility rules (axe, WCAG 2.2 AA) on every page and the new dialogs in both languages, with no violations. This does not replace a screen reader test.
 - Importing 30 lunches from a Big5 file with Minguo dates and kilograms into an empty local workspace, then reading the weekly finding and forecast it produced.
 - Opening every page offline after the first visit.
 - Moving between pages with the back button, closing a sheet with it, opening a page from its link and switching between demo and live data.
