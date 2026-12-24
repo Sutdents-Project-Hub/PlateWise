@@ -5,6 +5,7 @@ import { eventOnly } from "../review/findings";
 import { trialTitle } from "../Trial";
 import { local, Modal, num, weight, type T, type View } from "../ui";
 import {
+  dailyWeights,
   schoolReport,
   type ReportWeeks,
   type SchoolReportData,
@@ -293,9 +294,10 @@ export function SchoolReport({
 }) {
   const [weeks, setWeeks] = useState<ReportWeeks>(4);
   const [trialIndex, setTrialIndex] = useState(0);
-  const [copyStatus, setCopyStatus] = useState<"copied" | "manual" | null>(
-    null,
-  );
+  // manual holds the text to select when the clipboard is unavailable.
+  const [copied, setCopied] = useState<{
+    manual?: { label: string; text: string };
+  } | null>(null);
   const report = schoolReport(data, day(), weeks);
   const title = t("學校報告", "School report");
   const intro = [
@@ -326,12 +328,12 @@ export function SchoolReport({
     footer,
   ].join("\n\n");
 
-  async function copy() {
+  async function copy(label: string, text: string) {
     try {
-      await navigator.clipboard.writeText(plain);
-      setCopyStatus("copied");
+      await navigator.clipboard.writeText(text);
+      setCopied({});
     } catch {
-      setCopyStatus("manual");
+      setCopied({ manual: { label, text } });
     }
   }
 
@@ -345,7 +347,7 @@ export function SchoolReport({
             onChange={(event) => {
               setWeeks(Number(event.target.value) === 8 ? 8 : 4);
               setTrialIndex(0);
-              setCopyStatus(null);
+              setCopied(null);
             }}
           >
             <option value={4}>{t("最近 4 週", "Last 4 weeks")}</option>
@@ -359,7 +361,7 @@ export function SchoolReport({
               value={trialIndex}
               onChange={(event) => {
                 setTrialIndex(Number(event.target.value));
-                setCopyStatus(null);
+                setCopied(null);
               }}
             >
               {report.trials.map(({ plan, completed }, index) => (
@@ -374,26 +376,41 @@ export function SchoolReport({
           <button className="secondary" onClick={() => window.print()}>
             {t("列印", "Print")}
           </button>
-          <button className="secondary" onClick={copy}>
+          <button
+            className="secondary"
+            onClick={() => copy(t("報告文字", "Report text"), plain)}
+          >
             {t("複製文字", "Copy text")}
+          </button>
+          <button
+            className="secondary"
+            disabled={!report.weighed && !report.pending}
+            onClick={() =>
+              copy(
+                t("每日重量表", "Daily weights table"),
+                dailyWeights(data, day(), weeks, t, simulated),
+              )
+            }
+          >
+            {t("複製每日重量", "Copy daily weights")}
           </button>
         </div>
         <p role="status">
-          {copyStatus === "copied"
-            ? t("已複製。", "Copied.")
-            : copyStatus === "manual"
+          {copied &&
+            (copied.manual
               ? t(
                   "無法自動複製。請從文字框選取內容。",
                   "Clipboard unavailable. Select the text to copy it.",
                 )
-              : null}
+              : t("已複製。", "Copied."))}
         </p>
-        {copyStatus === "manual" && (
+        {copied?.manual && (
           <textarea
-            aria-label={t("報告文字", "Report text")}
+            aria-label={copied.manual.label}
             readOnly
             rows={6}
-            value={plain}
+            wrap="off"
+            value={copied.manual.text}
           />
         )}
       </div>
