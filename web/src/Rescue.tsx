@@ -32,7 +32,12 @@ import {
 import { kg, local, Modal, num, weight, type T, type View } from "./ui";
 import "./rescue/rescue.css";
 
-import { LinkActions, ReplyView } from "./share/Views";
+import {
+  LinkActions,
+  offerMessage,
+  PasteReply,
+  ReplyView,
+} from "./share/Views";
 import {
   checkReply,
   decodeReply,
@@ -42,6 +47,7 @@ import {
 
 type Dialog =
   | { type: "ask"; hash: string; partner: Partner; item: Surplus }
+  | { type: "paste" }
   | { type: "reply"; reply: Reply | null }
   | { type: "list" }
   | { type: "partner"; partner?: Partner }
@@ -613,7 +619,13 @@ export function Rescue({
               {t(
                 "請自行聯絡夥伴，系統不會傳送任何資料。",
                 "Contact partners yourself. Nothing is sent for you.",
-              )}
+              )}{" "}
+              <button
+                className="link underline"
+                onClick={() => open({ type: "paste" })}
+              >
+                {t("貼上夥伴回覆", "Paste a reply")}
+              </button>
             </p>
             {!plan.exact && (
               <p className="rescue-muted">
@@ -780,6 +792,7 @@ export function Rescue({
           title={
             {
               ask: t("傳給夥伴詢問", "Ask this partner"),
+              paste: t("貼上夥伴回覆", "Paste a reply"),
               reply: t("夥伴回覆", "Partner reply"),
               list: t("新增餘食", "List food"),
               partner:
@@ -805,12 +818,26 @@ export function Rescue({
               </strong>
               <p>
                 {t(
-                  "連結內含餘食資料及夥伴名稱，取得連結的人都能讀取。請自行傳給指定夥伴，並在此瀏覽器開啟回覆。",
-                  "Anyone with this link can read the food details and partner name. Send it to the intended partner yourself and open their reply in this browser.",
+                  "用學校平常的聯絡方式，自己把這則訊息傳給夥伴。拿到連結的人都看得到內容。",
+                  "Send this to the partner yourself, the way you normally contact them. Anyone with the link can read it.",
                 )}
               </p>
-              <LinkActions hash={dialog.hash} t={t} preview />
+              <LinkActions
+                hash={dialog.hash}
+                message={offerMessage(dialog.item, simulated, t)}
+                t={t}
+                preview
+              />
             </div>
+          )}
+          {dialog.type === "paste" && (
+            <PasteReply
+              t={t}
+              receive={(reply) => {
+                setNow(Date.now());
+                setDialog({ type: "reply", reply });
+              }}
+            />
           )}
           {dialog.type === "reply" && (
             <ReplyView
@@ -832,10 +859,12 @@ export function Rescue({
                 replace(
                   result,
                   [result],
-                  t(
-                    "已預留，請與夥伴確認交接。",
-                    "Reserved. Confirm handover with the partner.",
-                  ),
+                  dialog.reply.accept
+                    ? t(
+                        `已預留，夥伴預計 ${stamp(dialog.reply.arrival)} 到。請告訴夥伴已確認。`,
+                        `Reserved. The partner expects to arrive ${stamp(dialog.reply.arrival)}. Tell them it is confirmed.`,
+                      )
+                    : "",
                 );
               }}
             />

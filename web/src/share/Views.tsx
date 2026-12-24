@@ -1,24 +1,35 @@
 import { useEffect, useState } from "react";
-import { local, learn, num, type T, type View } from "../ui";
+import type { Surplus } from "../core";
+import { local, learn, weight, type T, type View } from "../ui";
 import { parseTaipei, taipeiInput } from "../rescue-core";
 import { allergenLabel, storageNames } from "../rescue/forms";
-import { decodeOffer, encodeReply, checkReply, type Reply } from "./links";
+import {
+  decodeOffer,
+  encodeReply,
+  checkReply,
+  findReply,
+  type Offer,
+  type Reply,
+} from "./links";
 import "../rescue/rescue.css";
 
 export function LinkActions({
   hash,
+  message,
   t,
   preview = false,
 }: {
   hash: string;
+  message: string;
   t: T;
   preview?: boolean;
 }) {
   const url = location.origin + location.pathname + hash;
+  const full = message + "\n" + url;
   const [status, setStatus] = useState<"manual" | "copied" | null>(null);
   async function copy() {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(full);
       setStatus("copied");
     } catch {
       setStatus("manual");
@@ -26,37 +37,40 @@ export function LinkActions({
   }
   async function share() {
     try {
-      await navigator.share({ url });
+      await navigator.share({ text: full });
       setStatus(null);
-    } catch {
+    } catch (error) {
+      // Closing the share sheet is a choice, not a failure.
+      if (error instanceof DOMException && error.name === "AbortError") return;
       await copy();
     }
   }
   return (
     <div className="rescue-form">
+      <p className="soft whitespace-pre-line">{message}</p>
       <div className="rescue-actions">
         <button className="primary" onClick={share}>
-          {t("分享連結", "Share link")}
+          {t("分享訊息", "Share message")}
         </button>
         <button className="secondary" onClick={copy}>
-          {t("複製連結", "Copy link")}
+          {t("複製訊息", "Copy message")}
         </button>
       </div>
       {status === "copied" && (
         <p role="status">
           {t(
-            "已複製，請貼到訊息中傳送。",
-            "Copied. Paste the link into your message.",
+            "已複製訊息和連結，請貼到聊天室傳送。",
+            "Message and link copied. Paste them into your chat.",
           )}
         </p>
       )}
       {status === "manual" && (
         <label>
-          {t("請選取並複製連結", "Select and copy the link")}
+          {t("請選取並複製訊息", "Select and copy the message")}
           <textarea
-            rows={3}
+            rows={5}
             readOnly
-            value={url}
+            value={full}
             onFocus={(e) => e.currentTarget.select()}
           />
         </label>
@@ -76,6 +90,41 @@ export function LinkActions({
 }
 
 const stamp = (iso: string) => taipeiInput(Date.parse(iso)).replace("T", " ");
+const mark = (simulated: boolean, t: T) =>
+  simulated ? t("（模擬）", "(Simulated) ") : "";
+const allergenText = (
+  item: { allergens: string[]; declared: boolean },
+  t: T,
+) => {
+  const names = item.allergens.map((a) => allergenLabel(a, t)).join(", ");
+  if (!item.declared)
+    return names + (names ? " · " : "") + t("未確認", "Unconfirmed");
+  return names || t("無已知過敏原", "None identified");
+};
+
+export const offerMessage = (item: Surplus, simulated: boolean, t: T) =>
+  mark(simulated, t) +
+  t(
+    `有沒動過的食物想請你們收：${local(item.food, t)} ${weight(item.grams)}（${storageNames(t)[item.storage]}）\n過敏原：${allergenText(item, t)}\n食用期限：${stamp(item.useBy)}（台灣時間）\n請點連結回覆能不能收：`,
+    `Could you take this untouched food? ${local(item.food, t)}, ${weight(item.grams)} (${storageNames(t)[item.storage]})\nAllergens: ${allergenText(item, t)}\nUse by: ${stamp(item.useBy)} (Taiwan time)\nOpen the link to answer:`,
+  );
+const replyMessage = (offer: Offer, arrival: string | null, t: T) =>
+  mark(offer.simulated, t) +
+  local(offer.partnerName, t) +
+  (arrival
+    ? t(
+        `可以收${local(offer.food, t)}，預計 ${arrival.replace("T", " ")} 到（台灣時間）。`,
+        ` can collect ${local(offer.food, t)}, arriving ${arrival.replace("T", " ")} (Taiwan time).`,
+      )
+    : t(
+        `這次不方便收${local(offer.food, t)}。`,
+        ` cannot collect ${local(offer.food, t)} this time.`,
+      )) +
+  "\n" +
+  t(
+    "學校請複製整則訊息，到 PlateWise 的餘食媒合按「貼上夥伴回覆」：",
+    "School: copy this whole message, then press Paste a reply under Rescue in PlateWise:",
+  );
 export function PartnerView({ hash }: { hash: string }) {
   const [offer] = useState(() => decodeOffer(hash));
   const [en, setEn] = useState(offer?.lang !== "zh");
@@ -135,14 +184,11 @@ export function PartnerView({ hash }: { hash: string }) {
             </p>
             <h1>{local(offer.food, t)}</h1>
             <strong>
-              {num(offer.grams)} g · {storageNames(t)[offer.storage]}
+              {weight(offer.grams)} · {storageNames(t)[offer.storage]}
             </strong>
           </div>
           <p>
-            {t("過敏原", "Allergens")} ·{" "}
-            {offer.allergens.map((a) => allergenLabel(a, t)).join(", ") ||
-              (offer.declared ? t("無已知過敏原", "None identified") : "")}{" "}
-            {!offer.declared && t("未確認", "Unconfirmed")}
+            {t("過敏原", "Allergens")} · {allergenText(offer, t)}
           </p>
           <div className="rescue-suggestion">
             <p>{t("食用期限（台灣時間）", "Use by (Taiwan time)")}</p>
@@ -173,11 +219,15 @@ export function PartnerView({ hash }: { hash: string }) {
               </strong>
               <p>
                 {t(
-                  "請將回覆連結傳回學校，等候校方確認。",
-                  "Send this reply link back to the school and wait for confirmation.",
+                  "請把回覆傳回學校，等校方確認後再出發。",
+                  "Send this reply to the school. Wait for them to confirm before you set off.",
                 )}
               </p>
-              <LinkActions hash={reply} t={t} />
+              <LinkActions
+                hash={reply}
+                message={replyMessage(offer, accept ? arrival : null, t)}
+                t={t}
+              />
               <button
                 className="link"
                 onClick={() => {
@@ -193,7 +243,16 @@ export function PartnerView({ hash }: { hash: string }) {
               <button
                 className="primary"
                 disabled={expired}
-                onClick={() => setAccept(true)}
+                onClick={() => {
+                  setAccept(true);
+                  // Suggest half an hour from now, or half the time left.
+                  if (!arrival || parseTaipei(arrival) <= now)
+                    setArrival(
+                      taipeiInput(
+                        now + Math.min(30 * 60000, (deadline - now) / 2),
+                      ),
+                    );
+                }}
               >
                 {t("可以收", "Can collect")}
               </button>
@@ -222,7 +281,7 @@ export function PartnerView({ hash }: { hash: string }) {
                     </p>
                   )}
                   <button className="primary" onClick={() => respond(true)}>
-                    {t("產生回覆連結", "Create reply link")}
+                    {t("完成回覆", "Finish reply")}
                   </button>
                 </div>
               )}
@@ -234,6 +293,44 @@ export function PartnerView({ hash }: { hash: string }) {
         </section>
       )}
     </main>
+  );
+}
+
+export function PasteReply({
+  t,
+  receive,
+}: {
+  t: T;
+  receive: (reply: Reply) => void;
+}) {
+  const [text, setText] = useState("");
+  const reply = findReply(text);
+  return (
+    <div className="rescue-form">
+      <label>
+        {t("貼上夥伴傳來的整則訊息", "Paste the partner's whole message")}
+        <textarea
+          rows={5}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </label>
+      {text.trim() && !reply && (
+        <p role="alert" className="error">
+          {t(
+            "這段文字裡沒有有效的回覆連結。",
+            "This text has no valid reply link.",
+          )}
+        </p>
+      )}
+      <button
+        className="primary"
+        disabled={!reply}
+        onClick={() => reply && receive(reply)}
+      >
+        {t("查看回覆", "Read reply")}
+      </button>
+    </div>
   );
 }
 
@@ -267,16 +364,16 @@ export function ReplyView({
       "Demo and local modes differ. Reopen in the original mode.",
     ),
     missing: t(
-      "找不到這筆餘食，請用原裝置開啟。",
-      "Listing not found. Use the original device.",
+      "這裡沒有這筆餘食。如果是從聊天室點開的，請複製整則訊息，回到 PlateWise 按「貼上夥伴回覆」。",
+      "This listing is not here. If a chat app opened this page, copy the whole message and use Paste a reply in PlateWise.",
     ),
     closed: t(
       "這筆餘食已預留或已結束。",
       "This listing is already reserved or closed.",
     ),
     changed: t(
-      "餘食內容已變更，請重新傳送。",
-      "Listing changed. Send a new offer.",
+      "這筆餘食和當時傳出的內容不同，請重新傳送。如果是從聊天室點開的，請改用「貼上夥伴回覆」。",
+      "This listing differs from the one you sent, so send a new offer. If a chat app opened this page, use Paste a reply in PlateWise instead.",
     ),
     partner: t(
       "夥伴不存在，請改選其他夥伴。",

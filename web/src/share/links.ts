@@ -95,6 +95,11 @@ export const decodeOffer = (hash: string) =>
 export const decodeReply = (hash: string) =>
   decode(hash, "#reply=", replySchema);
 
+// Chat apps open links in their own browser, which has no school records.
+// Staff can paste the whole message instead.
+export const findReply = (message: string) =>
+  decodeReply(message.match(/#reply=[\w-]+/)?.[0] ?? "");
+
 export function encodeOffer(
   item: Surplus,
   partner: Partner,

@@ -6,6 +6,7 @@ import {
   decodeReply,
   encodeOffer,
   encodeReply,
+  findReply,
   fingerprint,
 } from "../src/share/links";
 
@@ -70,6 +71,15 @@ describe("rescue links", () => {
       ).toBeNull();
     }
     expect(decodeReply(hash)).toBeNull();
+  });
+  it("finds a reply inside a pasted chat message", () => {
+    const link = encodeReply(offer, eta, now)!;
+    expect(
+      findReply(`夥伴可以收。\n請貼上：\nhttps://example.org/${link}\n謝謝`),
+    ).toEqual(reply);
+    expect(findReply("可以收！")).toBeNull();
+    expect(findReply("https://example.org/#reply=broken")).toBeNull();
+    expect(findReply("https://example.org/" + hash)).toBeNull();
   });
   it("binds the reply to the current food and mode", () => {
     for (const patch of [
