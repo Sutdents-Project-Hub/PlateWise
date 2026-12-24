@@ -10,9 +10,11 @@
 
 1. **Log two kinds of leftovers.** Type 2700 for rice left on plates, press Record, then apply and confirm. The lunch goes from 2.654 kg to 2.7 kg.
 2. **See what to change.** Much more food is never served on event days than on regular days.
-3. **Plan the next event lunch.** About 90 diners and 16.5 kg of rice. The last five event lunches averaged 20.72 kg cooked, 5.177 kg never served. A regular day has about 110 diners and 21 kg. Raising the cost of running short from 4× to 9× moves the event suggestion to 18 kg.
+3. **Plan the next event lunch.** Or type 20 under **Away that day** on a regular day: 110 diners become 90 and rice drops from 21 kg to 16 kg. For an event day the app expects about 90 diners and 16.5 kg of rice. The last five event lunches averaged 20.72 kg cooked, 5.177 kg never served. A regular day has about 110 diners and 21 kg. Raising the cost of running short from 4× to 9× moves the event suggestion to 18 kg.
 
-These figures were the same on every start date from 22 December 2026 to 4 January 2027. The lunches are simulated and the kitchen overcooks on event days by design, so never present the difference as a saving.
+4. **Pass on untouched food.** Press **Ask this partner** on Sweet potato rice, then **Open partner view**. Answer as the partner, open the reply link and confirm the reservation. The school and the partner never need an account.
+
+The figures in steps 1 to 3 were the same on every start date from 22 December 2026 to 4 January 2027. The lunches are simulated and the kitchen overcooks on event days by design, so never present the difference as a saving.
 
 ## Questions judges may ask
 
@@ -26,6 +28,19 @@ These figures were the same on every start date from 22 December 2026 to 4 Janua
 | Did it reduce waste? | Not shown. The campus data is simulated and the Swedish study is a replay of attendance. |
 | Commercial systems exist, so what is new? | Leanpath and others track waste too, with paid hardware for professional kitchens. We found no free tool for Taiwanese schools that starts from the weighing they already do. See [market.md](market.md). |
 | Is it safe to give the surplus away? | Only food that never reached the serving line, checked by staff, where local rules allow it. Several places in Taiwan do not. |
+
+## What changed after earlier feedback
+
+Teachers and classmates raised these concerns about the team's earlier project, Eco-OS. They are opinions from around the team, not survey results or judges' comments.
+
+| Concern | What PlateWise does now | Still open |
+| --- | --- | --- |
+| Helped only families, with little social reach | Moves to school lunch, and matches untouched food with partners who answer from their own phone | No real partner has used it. Some cities do not allow school surplus to be given away |
+| Could a spreadsheet do it? Is AI needed? | Uses the simplest rule that predicts best, says when it lacks data, and compares itself with simple baselines on 10,136 public lunch days | Attendance prediction is no better than the last headcount at many sites. The gain comes from the buffer |
+| Weight from one photo is hard to trust | Typed weights are the record. Two photos give an optional estimate with its measured error | Not tested on Taiwanese trays |
+| Photographing every plate is tiring | One weight per bin per lunch, and past spreadsheets can be imported | Time per lunch is unmeasured |
+| Results were simulated | Every demo number is labelled, and claims rest on public data and published studies | No school has used it |
+| Forecast should use timetable, menu, weather and history | Absences, event days, weekday, menu and weather are inputs. Menu and weather count only when they clearly help | No live timetable connection |
 
 ## What we can claim
 

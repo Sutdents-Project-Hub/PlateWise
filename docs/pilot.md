@@ -18,6 +18,7 @@ The goal is a baseline, not a verdict. Two weeks of weighed lunches show whether
 - Pick one device and switch it to **Local data** (Data settings). Use the same browser profile every day. Export a JSON backup after every lunch.
 - Agree on bins. Keep unserved food and plate waste apart every time. Weigh each empty bin once and write its weight on it.
 - Choose one way to log and keep it. With one bin per dish on both sides, log each dish. With one mixed plate bin, log the lunch as a single entry named **Whole lunch** with the totals for all dishes. That still shows the two causes, but gives no advice per dish. Never split a mixed bin by guessing.
+- If the school has past records with the two kinds apart, import them under Data settings. The forecast can then start on day one instead of after three weighed lunches.
 - Run one practice lunch. Its numbers are not kept.
 
 **Each lunch**

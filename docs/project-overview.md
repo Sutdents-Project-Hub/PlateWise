@@ -20,6 +20,8 @@ Run the [web checks](../web/README.md). In a fresh local workspace enter 50 dine
 - Registering a trial, choosing it in the lunch form and reading it back in both languages.
 - A pending lunch, from simulated scale capture and undo through applied totals to completion. Renaming a dish keeps its readings.
 - Reserving surplus, exporting a backup and restoring it. A reservation that no longer fits the partner's capacity returns to open with a notice. A damaged backup is rejected.
+- Asking a partner by link, answering in a separate browser with no records, pasting the reply back and confirming it. A second use of the same reply is refused.
+- Importing 30 lunches from a Big5 file with Minguo dates and kilograms into an empty local workspace, then reading the weekly finding and forecast it produced.
 - Opening every page offline after the first visit.
 - Moving between pages with the back button, closing a sheet with it, opening a page from its link and switching between demo and live data.
 - Updating. With an older build open, a new build shows a notice, and Update loads it on the same page. It then opens offline.
@@ -33,4 +35,4 @@ Automated tests cover calculations, matching, storage rules, scale parsing and d
 
 ### Not verified
 
-Physical scales, a real camera in a cafeteria, WebGPU hardware, Safari itself, Firefox, physical phones, screen readers, printing, several people editing at once, installing on a phone and updating an installed copy, real surplus handovers and any school impact.
+Physical scales, a real camera in a cafeteria, WebGPU hardware, Safari itself, Firefox, physical phones, screen readers, printing, several people editing at once, installing on a phone and updating an installed copy, sharing through a real chat app, pasting from desktop Excel, real surplus handovers and any school impact.

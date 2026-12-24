@@ -14,17 +14,19 @@ The difference matters. In one Swedish town 64% of the waste was food that never
 
 ## What it does
 
-PlateWise is a free app that works offline on a phone.
+PlateWise is a free app that works offline on a phone. It supports [UN target 12.3](https://sdgs.un.org/goals/goal12), halving food waste per person by 2030.
 
 1. **Log two numbers.** Type the weight of food never served and of food left on plates. No device to buy.
 2. **See what to change.** The app compares similar lunches and suggests one thing to try. A 10-lunch trial then checks whether it worked, and says so when it cannot tell.
-3. **Plan tomorrow.** It estimates how many will eat, adds a buffer based on past mistakes and suggests how much to cook. The kitchen sets how bad running short would be.
+3. **Plan tomorrow.** It estimates how many will eat, subtracts students who are away, adds a buffer based on past mistakes and suggests how much to cook. The kitchen sets how bad running short would be.
 
-If untouched food is left and local rules allow it, staff can match it with a nearby partner by time, storage and allergens. Families can use the same app for shopping and eating out.
+4. **Pass on what nobody touched.** Where local rules allow it, the app finds a partner by time, distance, storage and allergens. Staff send a link, the partner answers from any phone and staff confirm. There is no account and no server: the offer travels inside the link itself.
+
+A school can start with the spreadsheet it already keeps by importing past lunches. Families can use the same app for shopping and eating out.
 
 ## How we built it
 
-React, TypeScript and Vite, as an installable web app with no server or account. Records stay on the device. Forecasts and matching run in the browser. Image models (CLIP through Transformers.js) can estimate leftovers from two photos and also run on the device after an optional download. The research scripts are in Python.
+React, TypeScript and Vite, as an installable web app with no server or account. Records stay on the device. Forecasts and matching run in the browser. Partner offers and replies are packed into the part of a link that browsers do not send to a server. Image models (CLIP through Transformers.js) can estimate leftovers from two photos and also run on the device after an optional download. The research scripts are in Python.
 
 AI tools helped a lot. Codex and Claude wrote or reviewed most of the code, interface, artwork, documentation and tests. [What each student decided, built, tested or researched. One concrete item per person.]
 
@@ -60,4 +62,4 @@ One school, two weeks, two numbers a day. The [plan](pilot.md) says what to meas
 - [ ] Public code link and a working app link
 - [ ] Track chosen and every teammate added
 - [ ] Every bracket above filled in or deleted
-- [ ] Three or more screenshots: two kinds of waste, the event-day forecast, the leftover log
+- [ ] Three or more screenshots. Five are ready in [images](images/)

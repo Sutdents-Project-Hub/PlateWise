@@ -2,7 +2,15 @@
 
 **School lunch waste comes in two kinds, and they need different fixes.** Food that was never served points to headcount and batch size. Food left on plates points to portions, menu or time to eat. A single total hides which one you have.
 
-PlateWise is an offline phone app for school kitchens and the students who help them. Log the two apart, see what to change and get a suggested quantity for tomorrow's lunch.
+PlateWise is an offline phone app for school kitchens and the students who help them. Log the two apart, see what to change, get a suggested quantity for tomorrow's lunch and pass on food nobody touched.
+
+![Campus overview with unserved food and plate waste shown apart, and four demo steps](docs/images/overview.png)
+
+| Log two weights | See what to change | Plan the next lunch | A partner answers by link |
+| --- | --- | --- | --- |
+| ![Leftover log with a typed weight of 2700 grams](docs/images/log.png) | ![Finding that event days leave more food unserved](docs/images/finding.png) | ![Suggested rice for 90 diners after 20 students are away](docs/images/plan.png) | ![Partner page offering sweet potato rice, with buttons to accept or decline](docs/images/partner.png) |
+
+All figures in the pictures are simulated.
 
 It matters now because Taiwan bans feeding food waste to pigs from January 2027, and schools in cities such as Taipei and Tainan already record their lunch waste. [Why now, who decides and what exists already](docs/market.md) lists the sources. No school has used PlateWise yet, and all campus records in the demo are simulated.
 
@@ -23,12 +31,12 @@ The first visit opens in English with simulated meals. The language button switc
 
 | View | Try this |
 | --- | --- |
-| Overview | Follow the three demo steps. Compare unserved food with plate waste and read the weekly finding, then register a 10-lunch trial. Open the finished demo trial to see its comparison and dates. **School report** makes a one-page summary to print or copy. |
+| Overview | Follow the four demo steps. Compare unserved food with plate waste and read the weekly finding, then register a 10-lunch trial. Open the finished demo trial to see its comparison and dates. **School report** makes a one-page summary to print or copy. **Copy daily weights** gives a table to paste into the school's own spreadsheet or reporting form. |
 | Lunch log | Record diners, prepared food, unserved food and plate waste in grams. Tick **weighed later** to keep a lunch out of results until its waste is on the scale. |
 | Leftover log | Type the weight of food left on plates and food never served, such as 2700 g of rice. Record, then review and apply it to the lunch. No hardware is needed. An electronic scale and camera assist are optional. |
 | Feedback station | Collect anonymous votes on one device. Repeat votes are possible. |
-| Forecast | Start from the estimated attendance or type your own count. Tick **School event** and choose how costly running short would be. Compare the suggestion with what was cooked and left at similar past lunches. |
-| Rescue | Match unserved food with nearby partners by time, storage, allergens and daily capacity. Reserve, hand over and correct the collected weight. Nothing is sent automatically. |
+| Forecast | Start from the estimated attendance or type your own count. Enter how many students are **away that day** to subtract them from a regular day. Tick **School event** and choose how costly running short would be. Compare the suggestion with what was cooked and left at similar past lunches. |
+| Rescue | Match unserved food with nearby partners by time, storage, allergens and daily capacity. **Ask this partner** makes a message with a link. The partner answers on their own phone without an account, and staff confirm the reply before anything is reserved. **Open partner view** lets one person try both sides. Nothing is sent automatically. |
 | Household | Log waste at home, use up a purchase in parts and get a shopping amount based on recent weeks. Dining out shows the last leftovers for a chosen restaurant branch. No location tracking. |
 | Lab | Compare two photos of one dish, replay a Finnish school day, inspect the Swedish preparation simulation and search Taiwanese menus. |
 
@@ -36,7 +44,7 @@ PlateWise is designed for phones first and widens for tablets and desktops. Open
 
 ## Data and evidence
 
-Use the top-right data settings to switch between simulated and local records, export lunch CSV or back up to JSON. Restore a matching backup into an empty local workspace. Keep shared cafeteria records and personal dining on separate devices or browser profiles. Omit names, contact details and identifiable photos. Never commit exports.
+Use the top-right data settings to switch between simulated and local records, import past lunches from a spreadsheet, export lunch CSV or back up to JSON. Import works in Local data only. It reads a CSV file or pasted cells, including Big5 files and Minguo years, shows a preview first and never overwrites a saved date. Restore a matching backup into an empty local workspace. Keep shared cafeteria records and personal dining on separate devices or browser profiles. Omit names, contact details and identifiable photos. Never commit exports.
 
 PlateWise is a local competition prototype. No deployment, cloud account, API key or backend is required. The app stays usable offline. Two buttons contact outside hosts, and only when pressed: the 91 MB photo model (Hugging Face and jsDelivr) and the weather lookup (Open-Meteo). Photos never leave the browser.
 
