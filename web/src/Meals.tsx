@@ -1,16 +1,14 @@
+import "./meals.css";
 import dishes from "./research/dishes.json";
 import { useEffect, useRef, useState } from "react";
 import {
   Check,
   ChevronRight,
-  Clock,
-  Meh,
-  MessageCircle,
+  Flag,
   Plus,
   Scale,
-  Soup,
-  ThumbsDown,
   Trash2,
+  UsersRound,
 } from "lucide-react";
 import {
   day,
@@ -27,8 +25,19 @@ import {
 } from "./core";
 import { validListingTotals } from "./rescue-core";
 import { trialTitle } from "./Trial";
-import { Modal, Empty, num, weight, local, why, type View } from "./ui";
-import { CleanPlate, Split } from "./kinds";
+import {
+  Modal,
+  Empty,
+  niceDate,
+  num,
+  weight,
+  local,
+  why,
+  type T,
+  type View,
+} from "./ui";
+import { Split } from "./kinds";
+import { Food, Mood } from "./pictures";
 
 // Blank, not zero. Staff must type 0 to record a dish without waste.
 const blankDish = (): Dish => ({ ...freshDish(), unserved: NaN, plate: NaN });
@@ -437,45 +446,94 @@ export function MealForm({
     </Modal>
   );
 }
+const datePart = (date: string, options: Intl.DateTimeFormatOptions, t: T) =>
+  new Intl.DateTimeFormat(t("zh-TW", "en-US"), {
+    ...options,
+    timeZone: "UTC",
+  }).format(Date.parse(date));
+const lunches = (n: number, t: T) =>
+  t(`${n} 餐`, `${n} ${n === 1 ? "lunch" : "lunches"}`);
 export function Logs({ t, data, add }: View) {
   const [shown, show] = useState(10);
   if (!data.meals.length) return <Empty t={t} add={add} />;
+  const months = new Map<string, Meal[]>();
+  for (const m of data.meals.slice(0, shown)) {
+    const month = m.date.slice(0, 7);
+    months.set(month, [...(months.get(month) ?? []), m]);
+  }
   return (
     <>
-      <section className="card">
-        <div className="row mb-3">
-          <h2>
-            {t("午餐紀錄", "Lunch log")} · {data.meals.length}
-          </h2>
-        </div>
-        <p>
-          {t(
-            "每個供餐日記錄一餐。點選紀錄可修改菜單和重量。",
-            "One lunch per day. Select a row to edit the menu and weights.",
-          )}
-        </p>
-        {data.meals.slice(0, shown).map((m) => {
-          const s = totals([m]);
-          return (
-            <button key={m.id} className="entry" onClick={() => add(m)}>
-              <div className="min-w-0">
-                <b>
-                  {m.date} ·{" "}
-                  <span className="whitespace-nowrap font-extrabold!">
-                    {m.people} {t("人", "diners")}
+      {[...months.values()].map((meals) => (
+        <section key={meals[0].date.slice(0, 7)} className="card logMonth">
+          <div className="row">
+            <h2>
+              {datePart(meals[0].date, { year: "numeric", month: "long" }, t)}
+            </h2>
+            <small>
+              {lunches(
+                data.meals.filter(
+                  (m) => m.date.slice(0, 7) === meals[0].date.slice(0, 7),
+                ).length,
+                t,
+              )}
+            </small>
+          </div>
+          {meals.map((m) => {
+            const s = totals([m]);
+            return (
+              <button key={m.id} className="entry" onClick={() => add(m)}>
+                <time dateTime={m.date} className="dateTile">
+                  <small>{datePart(m.date, { weekday: "short" }, t)}</small>
+                  <b>{Number(m.date.slice(8))}</b>
+                </time>
+                <div className="min-w-0">
+                  <span className="foods">
+                    {m.dishes.slice(0, 4).map((d) => (
+                      <Food key={d.name} name={d.name} />
+                    ))}
+                    {m.dishes.length > 4 && (
+                      <small>+{m.dishes.length - 4}</small>
+                    )}
+                    <span className="sr-only">
+                      {m.dishes.map((d) => local(d.name, t)).join(", ")}
+                    </span>
                   </span>
-                </b>
-                {m.pending && (
-                  <span className="tag">{t("待秤重", "Not weighed")}</span>
+                  <span className="logFacts">
+                    <UsersRound aria-hidden="true" />
+                    {m.people}
+                    <span className="sr-only">{t("人", "diners")}</span>
+                    {m.event && (
+                      <span className="tag">
+                        <Flag aria-hidden="true" />
+                        {t("活動", "Event")}
+                      </span>
+                    )}
+                    {m.pending && (
+                      <span className="tag">{t("待秤重", "Not weighed")}</span>
+                    )}
+                    {m.short && (
+                      <span className="tag">{t("缺餐", "Shortage")}</span>
+                    )}
+                  </span>
+                </div>
+                <span className="logTotal">
+                  {m.pending ? (
+                    "…"
+                  ) : (
+                    <>
+                      <b>{weight(s.waste)}</b>
+                      <small>
+                        {num(s.per)} {t("公克／人", "g / diner")}
+                      </small>
+                    </>
+                  )}
+                </span>
+                <ChevronRight />
+                {!m.pending && (
+                  <Split t={t} unserved={s.unserved} plate={s.plate} />
                 )}
-                {m.short && (
-                  <span className="tag">{t("缺餐", "Shortage")}</span>
-                )}
-                <p className="truncate">
-                  {m.dishes.map((d) => local(d.name, t)).join(" · ")}
-                </p>
                 {m.action && (
-                  <small>
+                  <small className="logTrial">
                     {trialTitle(
                       data.trials.find(
                         (p) => key(p.action) === key(m.action),
@@ -484,47 +542,22 @@ export function Logs({ t, data, add }: View) {
                     )}
                   </small>
                 )}
-              </div>
-              <span className="ml-auto shrink-0 text-right">
-                {m.pending ? (
-                  "…"
-                ) : (
-                  <>
-                    {weight(s.waste)}
-                    <small className="block">
-                      {num(s.per)} g / {t("人", "diner")}
-                    </small>
-                  </>
-                )}
-              </span>
-              <ChevronRight />
-              {!m.pending && (
-                <Split t={t} unserved={s.unserved} plate={s.plate} />
-              )}
-            </button>
-          );
-        })}
-        {shown < data.meals.length && (
-          <button
-            className="secondary w-full mt-3"
-            onClick={() => show(shown + 20)}
-          >
-            {t("顯示較早的紀錄", "Show earlier lunches")} ·{" "}
-            {data.meals.length - shown}
-          </button>
-        )}
-      </section>
+              </button>
+            );
+          })}
+        </section>
+      ))}
+      {shown < data.meals.length && (
+        <button className="secondary w-full" onClick={() => show(shown + 20)}>
+          {t("顯示較早的紀錄", "Show earlier lunches")} ·{" "}
+          {data.meals.length - shown}
+        </button>
+      )}
     </>
   );
 }
-const reasonIcons = {
-  portion: Soup,
-  taste: ThumbsDown,
-  time: Clock,
-  appetite: Meh,
-  other: MessageCircle,
-  finished: CleanPlate,
-};
+// The happy answer comes first, then the reasons food was left.
+const answers: Reason[] = ["finished", ...reasons.slice(0, -1)];
 export function Feedback({ t, data, save, add }: View) {
   const [id, select] = useState(data.meals[0]?.id),
     [done, setDone] = useState(false),
@@ -564,21 +597,24 @@ export function Feedback({ t, data, save, add }: View) {
       >
         {data.meals.map((a) => (
           <option key={a.id} value={a.id}>
-            {a.date}
+            {niceDate(a.date, t)}
           </option>
         ))}
       </select>
-      {done && (
-        <CleanPlate className="mx-auto mt-6 w-24! h-24! text-[var(--forest)]" />
-      )}
+      {done && <Mood name="finished" className="thanks" />}
       <h2 className="mt-6" ref={heading} tabIndex={-1}>
         {done
           ? t("謝謝你的回饋！", "Thanks for sharing!")
           : t("這餐吃得怎麼樣？", "How was lunch?")}
       </h2>
-      <p className="my-3">
-        {m.dishes.map((d) => local(d.name, t)).join(" · ")}
-      </p>
+      <ul className="menu">
+        {m.dishes.map((d) => (
+          <li key={d.name}>
+            <Food name={d.name} />
+            {local(d.name, t)}
+          </li>
+        ))}
+      </ul>
       {done ? (
         <button
           className="primary my-4"
@@ -591,21 +627,13 @@ export function Feedback({ t, data, save, add }: View) {
           {t("下一位", "Next diner")}
         </button>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 my-6">
-          {reasons.map((r) => {
-            const Icon = reasonIcons[r];
-            return (
-              <button
-                className="choice"
-                aria-label={why(t)[r]}
-                key={r}
-                onClick={() => vote(r)}
-              >
-                <Icon aria-hidden="true" />
-                {why(t)[r]}
-              </button>
-            );
-          })}
+        <div className="answers">
+          {answers.map((r) => (
+            <button className={"choice " + r} key={r} onClick={() => vote(r)}>
+              <Mood name={r} />
+              {why(t)[r]}
+            </button>
+          ))}
         </div>
       )}
       {failed && (

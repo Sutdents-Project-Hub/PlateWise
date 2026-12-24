@@ -1,3 +1,4 @@
+import { Food } from "../pictures";
 import { useState } from "react";
 import { day } from "../core";
 import {
@@ -136,10 +137,13 @@ export function Shopping({ t, data, save }: View) {
                         );
           return (
             <div key={row.name} className="home-plan-row">
-              <div>
-                <h3>{local(row.food, t)}</h3>
-                <b className="home-buy">{buy}</b>
-                <p className="text-sm">{reason}</p>
+              <div className="home-food">
+                <Food name={row.food} />
+                <div>
+                  <h3>{local(row.food, t)}</h3>
+                  <b className="home-buy">{buy}</b>
+                  <p className="text-sm">{reason}</p>
+                </div>
               </div>
               <label>
                 {t("清單重量（公克）", "List grams")}

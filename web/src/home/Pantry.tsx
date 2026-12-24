@@ -10,13 +10,38 @@ import {
   unlinkedWaste,
   useFirst,
 } from "../home-core";
-import { local, Modal, weight, type View } from "../ui";
+import { Food } from "../pictures";
+import {
+  local,
+  Modal,
+  niceDate,
+  useToday,
+  weight,
+  type T,
+  type View,
+} from "../ui";
 import { foodInfo } from "./foods";
 import { WasteLog } from "./WasteLog";
 
 type Action =
   | { type: "edit"; item?: Batch }
   | { type: "used" | "waste" | "delete" | "restore"; item: Batch };
+
+/** Days until a use-by date, so nobody has to count. */
+function DaysLeft({ date, today, t }: { date: string; today: string; t: T }) {
+  const left = Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
+  return (
+    <span className={"tag " + (left < 0 ? "up" : left < 3 ? "soon" : "")}>
+      {left < 0
+        ? t("已過食用期限", "Past use-by date")
+        : left === 0
+          ? t("今天到期", "Use today")
+          : left === 1
+            ? t("明天到期", "1 day left")
+            : t(`還有 ${left} 天`, `${left} days left`)}
+    </span>
+  );
+}
 
 export function Pantry(props: View) {
   const { t, data, save } = props;
@@ -28,7 +53,7 @@ export function Pantry(props: View) {
     trigger.current = button;
     setAction(next);
   }
-  const today = day();
+  const today = useToday();
   const active = useFirst(data.pantry);
   const closed = data.pantry
     .filter(({ done, left }) => done !== null || left === 0)
@@ -77,12 +102,6 @@ export function Pantry(props: View) {
             {t("記錄採買", "Log a purchase")}
           </button>
         </div>
-        <p className="text-sm">
-          {t(
-            "先用日期較近的食物。每筆紀錄是一批採買。",
-            "Use the earliest dates first. Each entry is one purchase batch.",
-          )}
-        </p>
         {!active.length && (
           <p className="soft">
             {t(
@@ -93,18 +112,24 @@ export function Pantry(props: View) {
         )}
         {active.map((item) => (
           <div className="home-pantry-row" key={item.id}>
-            <div>
-              <b>{local(item.food, t)}</b> · {weight(remainingGrams(item))}
-              <p>
-                {item.useBy
-                  ? t(`食用期限 ${item.useBy}`, `Use by ${item.useBy}`)
-                  : t("未填食用期限", "No use-by date")}
-              </p>
-              {item.useBy && item.useBy < today && (
-                <span className="tag">
-                  {t("已過食用期限", "Past use-by date")}
-                </span>
-              )}
+            <div className="home-food">
+              <Food name={item.food} />
+              <div>
+                <b>{local(item.food, t)}</b> · {weight(remainingGrams(item))}
+                <p>
+                  {item.useBy ? (
+                    <>
+                      {t("食用期限", "Use by")}{" "}
+                      <span className="whitespace-nowrap">
+                        {niceDate(item.useBy, t, false)}
+                      </span>
+                    </>
+                  ) : (
+                    t("未填食用期限", "No use-by date")
+                  )}
+                </p>
+              </div>
+              {item.useBy && <DaysLeft date={item.useBy} today={today} t={t} />}
             </div>
             <div className="home-actions">
               <button
@@ -189,9 +214,12 @@ export function Pantry(props: View) {
           </p>
           <ul className="home-ideas">
             {uniqueIdeas.map(({ zh, food, idea }) => (
-              <li className="soft" key={food}>
-                <b>{t(zh, food)}</b>
-                <p>{t(idea[0], idea[1])}</p>
+              <li className="soft home-food" key={food}>
+                <Food name={food} />
+                <div>
+                  <b>{t(zh, food)}</b>
+                  <p>{t(idea[0], idea[1])}</p>
+                </div>
               </li>
             ))}
           </ul>

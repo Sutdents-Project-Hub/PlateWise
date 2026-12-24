@@ -255,3 +255,170 @@
   gap: 0.35rem;
   font-size: 0.875rem;
 }
+
+/* Facts, status and the trip to a partner */
+.rescue-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.rescue-facts b {
+  color: var(--ink);
+}
+.rescue-facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.rescue-facts svg {
+  width: 16px;
+  height: 16px;
+}
+.tag.allergy {
+  white-space: normal;
+  color: var(--ink);
+}
+.tag.status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-right: 3px;
+  border-radius: 50%;
+  border: 2px solid var(--steel);
+}
+.tag.status.reserved,
+.tag.status.collected {
+  background: var(--leaf);
+  color: var(--deep);
+}
+.tag.status:is(.reserved, .collected)::before {
+  border-color: var(--forest);
+  background: var(--forest);
+}
+.rescue-item-head {
+  align-items: center;
+}
+.rescue-item-head .food {
+  width: 60px;
+  height: 60px;
+}
+.rescue-partner-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.rescue-partner-head small {
+  display: block;
+  line-height: 1.3;
+}
+.trip {
+  margin: 14px 2px 10px;
+}
+.trip > div {
+  position: relative;
+  height: 10px;
+  margin: 12px 15px 14px;
+  border-radius: 5px;
+  background: #a9d8bc;
+}
+.trip i {
+  display: block;
+  height: 100%;
+  border-radius: 5px 0 0 5px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--forest) 0 7px,
+    transparent 7px 11px
+  );
+}
+.trip b {
+  position: absolute;
+  top: -10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  border-radius: 50%;
+  background: var(--forest);
+  color: white;
+}
+.trip b svg {
+  width: 16px;
+  height: 16px;
+}
+.trip p {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.trip span:nth-child(2) {
+  text-align: center;
+}
+.trip span:last-child {
+  text-align: right;
+}
+.trip small {
+  display: block;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.rescue-option .trip > div {
+  background: var(--line);
+}
+.rescue-metrics svg {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 4px;
+  color: var(--forest);
+}
+@media (min-width: 651px) {
+  .rescue-intro {
+    flex-wrap: wrap;
+  }
+}
+.rescue-rule {
+  display: flex;
+  flex-basis: 100%;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.rescue-rule svg {
+  margin-top: 1px;
+  color: var(--forest);
+}
+.rescue .rescue-partner > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 11px;
+}
+.rescue .rescue-partner > summary::before {
+  grid-area: 1 / 3 / span 2;
+  margin: 0;
+}
+.rescue-partner .avatar {
+  grid-row: span 2;
+  background: var(--leaf);
+}
+.rescue-partner .meter {
+  margin-block: 4px 3px;
+}
+.offer {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.offer .food {
+  width: 116px;
+  height: 116px;
+  margin-top: 10px;
+  border-radius: 32px;
+}

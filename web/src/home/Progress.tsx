@@ -1,5 +1,6 @@
 import { causes, day, sum } from "../core";
 import { wasteWeeks } from "../home-core";
+import { Compare } from "../kinds";
 import { num, type View } from "../ui";
 import { causeLabels } from "./foods";
 
@@ -89,8 +90,6 @@ export function Progress({ t, data }: Pick<View, "t" | "data">) {
   );
   const delta = currentAverage - previousAverage;
   const grams = (value: number) => t(`${num(value)} 公克`, `${num(value)} g`);
-  const daily = (value: number) =>
-    t(`每個記錄日 ${grams(value)}`, `${grams(value)} per logged day`);
   const coverage = (week: typeof current) =>
     t(
       `${week.days} 天有紀錄 · ${week.zero} 天確認零剩食 · ${week.missing} 天沒紀錄`,
@@ -123,23 +122,40 @@ export function Progress({ t, data }: Pick<View, "t" | "data">) {
                   "Log this week and an earlier week to compare.",
                 )}
           </p>
-          <p className="text-sm">
-            {current.days > 0 && (
-              <>
-                {t("本週 ", "This week ")}
-                {daily(currentAverage)}.{" "}
-              </>
-            )}
-            {previousDays > 0 && (
-              <>
-                {t("前四週 ", "Previous four weeks ")}
-                {daily(previousAverage)}.
-              </>
-            )}
-          </p>
         </div>
         <HabitTree logDays={current.days} />
       </div>
+      {(previousDays > 0 || current.days > 0) && (
+        <p className="text-sm">
+          {t("每個記錄日的平均", "Average per logged day")}
+        </p>
+      )}
+      <Compare
+        rows={[
+          ...(previousDays > 0
+            ? [
+                {
+                  label: t("前四週", "Previous four weeks"),
+                  value: previousAverage,
+                  text: grams(previousAverage),
+                },
+              ]
+            : []),
+          ...(current.days > 0
+            ? [
+                {
+                  label: t("本週", "This week"),
+                  value: currentAverage,
+                  text: grams(currentAverage),
+                  tone:
+                    previousDays > 0 && currentAverage < previousAverage
+                      ? "good"
+                      : "",
+                },
+              ]
+            : []),
+        ]}
+      />
       <p className="text-sm">{coverage(current)}</p>
       <details>
         <summary>{t("各原因與各週紀錄", "By cause and by week")}</summary>

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ArrowRight, BellRing, Check, Store } from "lucide-react";
 import { day, key, type Visit } from "./core";
-import { local, Modal, type View } from "./ui";
+import { Food } from "./pictures";
+import { local, Modal, niceDate, type View } from "./ui";
 import { recentDining } from "./home-core";
 type Assistant = typeof import("./vision/PhotoAssist").PhotoAssist;
 const blank = () => ({
@@ -83,20 +84,21 @@ export function Dining({ t, data, save }: View) {
         {history.length > 0 && (
           <p className="text-sm mb-2">
             {t(
-              `本分店近 28 天（${recent.start} 至 ${today}），每道餐點以最後一次為準。`,
-              `Latest visit per dish at this branch in the past 28 days (${recent.start} to ${today}).`,
+              `本分店近 28 天（${niceDate(recent.start, t, false)} 起），每道餐點以最後一次為準。`,
+              `Latest visit per dish at this branch in the past 28 days (since ${niceDate(recent.start, t, false)}).`,
             )}
           </p>
         )}
         {recent.reminders.map((v) => (
           <div className="hint mb-2" key={v.id}>
-            <BellRing />
+            <Food name={v.food} />
             <div>
               <b>
+                <BellRing className="inline" />{" "}
                 {t("點餐前提醒", "Before you order")} · {local(v.food, t)}
               </b>
               <div>
-                {v.date} · {counts(v)} · {leftover(v.left)}
+                {niceDate(v.date, t)} · {counts(v)} · {leftover(v.left)}
               </div>
               {v.note && <div>{local(v.note, t)}</div>}
               <button
@@ -284,11 +286,14 @@ export function Dining({ t, data, save }: View) {
           )}
           {history.map((v) => (
             <div className="pair" key={v.id}>
-              <div>
-                <b>{local(v.food, t)}</b>
-                <p>
-                  {v.date} · {counts(v)}
-                </p>
+              <div className="home-food">
+                <Food name={v.food} />
+                <div>
+                  <b>{local(v.food, t)}</b>
+                  <p>
+                    {niceDate(v.date, t)} · {counts(v)}
+                  </p>
+                </div>
               </div>
               <div className="home-actions">
                 <span className="tag">{leftover(v.left)}</span>
@@ -298,8 +303,8 @@ export function Dining({ t, data, save }: View) {
                     if (
                       !window.confirm(
                         t(
-                          `刪除 ${v.date} 的 ${local(v.food, t)} 外食紀錄？`,
-                          `Delete the ${local(v.food, t)} visit from ${v.date}?`,
+                          `刪除 ${niceDate(v.date, t)} 的 ${local(v.food, t)} 外食紀錄？`,
+                          `Delete the ${local(v.food, t)} visit from ${niceDate(v.date, t)}?`,
                         ),
                       )
                     )

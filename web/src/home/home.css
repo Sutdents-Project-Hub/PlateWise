@@ -246,3 +246,29 @@
   padding-block: 12px;
   border-radius: 6px;
 }
+
+.home-food {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.home-food > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.home-food p {
+  line-height: 1.45;
+}
+
+.home-food .tag {
+  flex-shrink: 0;
+}
+
+.tag.soon {
+  background: var(--leaf);
+  color: var(--deep);
+}

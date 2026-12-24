@@ -4,7 +4,7 @@ import { SupplyEvidence } from "./supply/SupplyEvidence";
 import { num, local, Modal, type T } from "./ui";
 import report from "./research/report.json";
 import dishes from "./research/dishes.json";
-import { PhotoAssist } from "./vision/PhotoAssist";
+import { PhotoAssist, samples } from "./vision/PhotoAssist";
 import type { PickResult } from "./vision/predict";
 import clipBrowser from "./vision/browser.json";
 import external from "./vision/external.json";
@@ -49,6 +49,8 @@ function ErrorBars({
   );
 }
 
+// The pair with about half the food left, shown as an example.
+const example = samples[1];
 const pct = (n: number, total: number) => num((100 * n) / total) + "%";
 
 function PhotoTrial({ t }: { t: T }) {
@@ -116,6 +118,30 @@ export default function Research({ t }: { t: T }) {
         <section className="card min-w-0">
           <small>{t("印尼", "Indonesia")} · LeFood-Set</small>
           <h2>{t("餐前與餐後影像", "Leftover share from two photos")}</h2>
+          <figure className="photoPair">
+            {(
+              [
+                ["before", t("餐前", "Before")],
+                ["after", t("餐後", "After")],
+              ] as const
+            ).map(([side, label]) => (
+              <span key={side}>
+                <img
+                  src={`${import.meta.env.BASE_URL}samples/${example.id}-${side}.jpg`}
+                  alt=""
+                  loading="lazy"
+                  onError={(e) => e.currentTarget.remove()}
+                />
+                {label}
+              </span>
+            ))}
+            <figcaption>
+              {t("秤重結果：剩下", "Weighed result:")}{" "}
+              <b>
+                {num(100 * example.measured, 0)}%{t("", " left")}
+              </b>
+            </figcaption>
+          </figure>
           <p>
             {t(
               "514 組，依 34 種食物分五折。Chromium 平均絕對誤差，越低越好。",

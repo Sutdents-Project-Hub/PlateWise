@@ -18,29 +18,6 @@ const PlateLeft = () => (
   </svg>
 );
 
-/** The empty plate from the app icon as a one-color line icon. */
-export const CleanPlate = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-    <circle
-      cx="12"
-      cy="12"
-      r="10"
-      fill="white"
-      stroke="currentColor"
-      strokeWidth="2"
-    />
-    <circle cx="8.6" cy="9.8" r="1.7" fill="currentColor" />
-    <circle cx="15.4" cy="9.8" r="1.7" fill="currentColor" />
-    <path
-      d="M7.4 13.8a5 5 0 0 0 9.2 0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-    />
-  </svg>
-);
-
 export function KindIcon({ kind }: { kind: Kind }) {
   return (
     <span className={"kindIcon " + kind} aria-hidden="true">
@@ -80,7 +57,7 @@ export function Split({
       {kinds.map((kind) => (
         <span key={kind} className="splitShare">
           <i className={kind} />
-          {kindName(kind, t)} {short(amount[kind])}
+          {kindName(kind, t)} <b>{short(amount[kind])}</b>
         </span>
       ))}
     </span>
@@ -90,12 +67,14 @@ export function Split({
 /** Bars from one baseline, each with its label and value written out. */
 export function Compare({
   rows,
+  goal,
   className = "",
 }: {
   rows: { label: string; value: number; text: string; tone?: string }[];
+  goal?: { value: number; text: string };
   className?: string;
 }) {
-  const max = Math.max(1, ...rows.map((row) => row.value));
+  const max = Math.max(1, goal?.value ?? 0, ...rows.map((row) => row.value));
   return (
     <div className={"compare " + className}>
       {rows.map((row) => (
@@ -105,10 +84,20 @@ export function Compare({
           </span>
           <i
             aria-hidden="true"
-            style={{ width: (100 * row.value) / max + "%" }}
+            style={{
+              width: (100 * row.value) / max + "%",
+              minWidth: row.value > 0 ? undefined : 0,
+            }}
           />
+          {goal && (
+            <u
+              aria-hidden="true"
+              style={{ left: (100 * goal.value) / max + "%" }}
+            />
+          )}
         </div>
       ))}
+      {goal && <small>{goal.text}</small>}
     </div>
   );
 }

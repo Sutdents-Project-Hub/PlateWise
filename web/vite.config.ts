@@ -8,7 +8,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "prompt",
-      workbox: { globPatterns: ["**/*.{js,css,html,woff2,svg,png}"] },
+      workbox: { globPatterns: ["**/*.{js,css,html,woff2,svg,png,jpg}"] },
       manifest: {
         name: "PlateWise",
         short_name: "PlateWise",

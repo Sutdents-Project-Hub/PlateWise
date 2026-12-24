@@ -18,8 +18,9 @@ import {
   type Trial as Plan,
   type Meal,
 } from "./core";
-import { learn, local, num, weight, type T, type View } from "./ui";
+import { learn, local, niceDate, num, weight, type T, type View } from "./ui";
 import { Compare } from "./kinds";
+import { Scene } from "./pictures";
 
 function Legacy({ meals, t }: { meals: Meal[]; t: T }) {
   const [action, select] = useState("");
@@ -206,7 +207,7 @@ function Skipped({
 }) {
   return items.map(({ meal, reason }) => (
     <p key={meal.id}>
-      {meal.date} ·{" "}
+      {niceDate(meal.date, t)} ·{" "}
       {reason === "before"
         ? t(
             "試行前同菜單、同活動狀態的餐不到兩餐",
@@ -282,10 +283,16 @@ export function Proposal({
         </p>
       ) : (
         <>
-          <h3 className="mt-2">
-            {dish} · {action}
-          </h3>
-          <p>
+          <div className="idea">
+            <span className="sceneTile">
+              <Scene name={code} />
+            </span>
+            <div>
+              <h3>{action}</h3>
+              <p>{dish}</p>
+            </div>
+          </div>
+          <p className="chartTitle">
             {f.kind === "event"
               ? t("每人未供應量中位數", "Median unserved per diner")
               : f.kind === "plate"
@@ -342,7 +349,7 @@ export function Proposal({
             </p>
           </details>
           <details key={action + dish}>
-            <summary className="font-bold text-sm text-[var(--forest)]">
+            <summary className="summaryButton">
               {t("設定十餐試行目標", "Plan a 10-lunch trial")}
             </summary>
             <form
@@ -431,7 +438,7 @@ export function Proposal({
                 <input name="target" type="number" required min="1" max="90" />
               </label>
               <p>
-                {t("開始日期", "Starts")} {start}
+                {t("開始日期", "Starts")} {niceDate(start, t)}
               </p>
               <button disabled={available < 2} className="primary mt-2">
                 {t("登記並開始", "Register trial")}
@@ -446,7 +453,7 @@ export function Proposal({
         </>
       )}
       <small className="block mt-3">
-        {t("每週檢討截至", "Weekly review through")} {cutoff} ·{" "}
+        {t("每週檢討截至", "Weekly review through")} {niceDate(cutoff, t)} ·{" "}
         {simulated
           ? t("模擬紀錄", "Simulated records")
           : t(
@@ -526,7 +533,7 @@ export function Trial(props: View) {
         )}
         {!result && (
           <p>
-            {current.start} · {t("目標減量", "Reduction target")}{" "}
+            {niceDate(current.start, t)} · {t("目標減量", "Reduction target")}{" "}
             {current.target}%{" "}
             {eventOnly(current) && t("只計活動日", "Event days only")}
           </p>
@@ -616,18 +623,44 @@ export function Trial(props: View) {
             </div>
             <p>
               {t(
-                `採用 ${result.used.length}／${count} 餐`,
+                `比較 ${result.used.length}／${count} 餐`,
                 `${result.used.length} of ${count} lunches compared`,
               )}
             </p>
             {estimate ? (
-              <p>
-                {t("每人剩食", "Waste per diner")} {num(estimate.baseline)} →{" "}
-                {num(estimate.current)} g · {t("目標減量", "Reduction target")}{" "}
-                {current.target}% · {t("缺餐", "Shortages")}{" "}
-                {totals(result.before).short}/{result.before.length} →{" "}
-                {totals(result.after).short}/{count}
-              </p>
+              <>
+                <p className="chartTitle">{t("每人剩食", "Waste per diner")}</p>
+                <Compare
+                  rows={[
+                    {
+                      label: t("試行前", "Before"),
+                      value: estimate.baseline,
+                      text: num(estimate.baseline) + " g",
+                    },
+                    {
+                      label: t("試行中", "During the trial"),
+                      value: estimate.current,
+                      text: num(estimate.current) + " g",
+                      tone: estimate.current < estimate.baseline ? "good" : "",
+                    },
+                  ]}
+                  goal={
+                    result.reached === null
+                      ? undefined
+                      : {
+                          value: estimate.baseline * (1 - current.target / 100),
+                          text: t(
+                            `虛線是目標：減少 ${current.target}%`,
+                            `Dashed line: the target, ${current.target}% less`,
+                          ),
+                        }
+                  }
+                />
+                <p>
+                  {t("缺餐", "Shortages")} {totals(result.before).short}/
+                  {result.before.length} → {totals(result.after).short}/{count}
+                </p>
+              </>
             ) : (
               <p>
                 {t(
@@ -705,28 +738,33 @@ export function Trial(props: View) {
             )}
           </p>
         )}
-        <small className="block">
-          {eventOnly(current)
-            ? t("期間其他活動日午餐", "Other event-day lunches in this period")
-            : t("期間其他午餐", "Other lunches in this period")}
-          {t("：", ": ")}
-          {t("未標示措施", "untagged")} {unmarked} ·{" "}
-          {t("標成其他措施", "other interventions")} {other} ·{" "}
-          {t("待秤重", "awaiting weighing")} {pending}
-          {omitted > 0 && (
-            <>
-              {" · "}
-              {t(
-                "標為本試行但未計入",
-                "tagged for this trial but not counted",
-              )}{" "}
-              {omitted}
-            </>
-          )}
-        </small>
+        {unmarked + other + pending + omitted > 0 && (
+          <small className="block">
+            {eventOnly(current)
+              ? t(
+                  "期間其他活動日午餐",
+                  "Other event-day lunches in this period",
+                )
+              : t("期間其他午餐", "Other lunches in this period")}
+            {t("：", ": ")}
+            {t("未標示措施", "untagged")} {unmarked} ·{" "}
+            {t("標成其他措施", "other interventions")} {other} ·{" "}
+            {t("待秤重", "awaiting weighing")} {pending}
+            {omitted > 0 && (
+              <>
+                {" · "}
+                {t(
+                  "標為本試行但未計入",
+                  "tagged for this trial but not counted",
+                )}{" "}
+                {omitted}
+              </>
+            )}
+          </small>
+        )}
         {current.closed ? (
           <small className="block">
-            {t("結束", "Closed")} {current.closed} {current.note}
+            {t("結束", "Closed")} {niceDate(current.closed, t)} {current.note}
           </small>
         ) : (
           <details className="mt-3">

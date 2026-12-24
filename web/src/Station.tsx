@@ -1,8 +1,17 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, Undo2 } from "lucide-react";
 import { day, ordered, sum, type Reading, type Meal, type Space } from "./core";
-import { Empty, Modal, local, weight, type Page, type View } from "./ui";
+import {
+  Empty,
+  Modal,
+  local,
+  niceDate,
+  weight,
+  type Page,
+  type View,
+} from "./ui";
 import { KindIcon } from "./kinds";
+import { Food, Scene } from "./pictures";
 import {
   apply,
   confirmed as receiptFor,
@@ -112,7 +121,7 @@ function StationDesk(props: Props) {
           >
             {meals.map((m) => (
               <option value={m.id} key={m.id}>
-                {m.date}
+                {niceDate(m.date, t)}
               </option>
             ))}
           </select>
@@ -120,7 +129,7 @@ function StationDesk(props: Props) {
         {past && (
           <div className="hint flex-wrap">
             <strong>
-              {t("非今日午餐", "Not today’s lunch")} · {meal.date}
+              {t("非今日午餐", "Not today’s lunch")} · {niceDate(meal.date, t)}
             </strong>
             {!ready && (
               <>
@@ -534,6 +543,14 @@ function Session({
     source === "manual"
       ? /^\d{1,9}$/.test(manual) && raw <= 1e8
       : source === "simulated" || stable;
+  const typed = useRef<HTMLInputElement>(null);
+  // Some buttons leave once used. Keyboard users go back to the weight field.
+  const stay = (button: HTMLElement) => {
+    if (document.activeElement === button)
+      requestAnimationFrame(() => {
+        if (!button.isConnected) typed.current?.focus();
+      });
+  };
   const tare = () => {
     if (source === "scale" && performance.now() - lastSample.current > 3000)
       return say(t("請等待新讀值", "Wait for a fresh sample"));
@@ -582,24 +599,24 @@ function Session({
       ? weight(total.grams) +
         (total.partial ? t("（部分菜色）", " (some dishes)") : "")
       : t("尚未登記", "not logged yet");
-  const undo = (
+  const undo = last && (
     <button
       type="button"
       className="secondary"
-      disabled={!last}
-      onClick={() => {
-        if (last)
-          say(
-            save({
-              ...data,
-              readings: data.readings.filter((r) => r.id !== last.id),
-            })
-              ? t("已撤銷，午餐欄位未變更。", "Undone. Lunch values unchanged.")
-              : error,
-          );
+      onClick={(e) => {
+        stay(e.currentTarget);
+        say(
+          save({
+            ...data,
+            readings: data.readings.filter((r) => r.id !== last.id),
+          })
+            ? t("已撤銷，午餐欄位未變更。", "Undone. Lunch values unchanged.")
+            : error,
+        );
       }}
     >
-      {t("撤銷上一筆", "Undo last")} {last && weight(last.grams)}
+      <Undo2 aria-hidden="true" />
+      {t("撤銷上一筆", "Undo last")} {weight(last.grams)}
     </button>
   );
   const name = (x: Target) => local(x.dish, t) + " · " + kinds[x.kind];
@@ -608,7 +625,7 @@ function Session({
       <div className="grid grid-cols-2 gap-2">
         {(["plate", "unserved"] as const).map((k) => (
           <button
-            className={"secondary kindButton min-h-14! " + k}
+            className={"secondary kindButton " + k}
             aria-pressed={kind === k}
             key={k}
             onClick={() => {
@@ -619,36 +636,253 @@ function Session({
             }}
           >
             <KindIcon kind={k} />
-            {kinds[k]}
+            <span>
+              {kinds[k]}{" "}
+              <small>
+                {k === "plate"
+                  ? t("盤子裡沒吃完", "Left on plates")
+                  : t("鍋裡沒打出去", "Left in the pot")}
+              </small>
+            </span>
           </button>
         ))}
       </div>
-      <div className="text-sm">
-        {t(
-          "分開記是因為對策不同：未供應看人數與備餐，餐盤看份量與菜單。",
-          "Logged apart because the fixes differ: prep and headcount versus portions and menu.",
-        )}{" "}
-        <details className="inline">
-          <summary className="inline underline cursor-pointer">
-            {t("食物混在一起？", "Food mixed together?")}
-          </summary>{" "}
-          {t(
-            "無法分菜時，先到「紀錄」把「整份午餐」設為這餐唯一的菜名，再分開秤兩種剩食。不要猜測各道菜的重量。",
-            "If it cannot be split by dish, open Log and make “Whole lunch” the only dish. Then weigh the two kinds here. Do not guess a split.",
-          )}
-        </details>
+      <div className="tiles">
+        {menu.map((name) => {
+          const done = readings(data, meal.id, name, kind);
+          return (
+            <button
+              className="secondary tile"
+              key={name}
+              aria-pressed={name === dish}
+              onClick={() => choose(name)}
+            >
+              <Food name={name} />
+              <span>{local(name, t)}</span>
+              {done.length > 0 && (
+                <small>
+                  <Check aria-hidden="true" />
+                  {weight(sum(done.map((r) => r.grams)))}
+                </small>
+              )}
+            </button>
+          );
+        })}
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        {menu.map((name) => (
-          <button
-            className="secondary min-h-12!"
-            key={name}
-            aria-pressed={name === dish}
-            onClick={() => choose(name)}
+      {notes
+        .filter((n) => n.meal === meal.id)
+        .map((n) => {
+          const current = n.id === pending.current?.id;
+          if (!mine.current.has(n.id) && settling(n)) return null;
+          if (current && !overdue) return null;
+          return (
+            <div
+              key={n.id}
+              role="alert"
+              className="space-y-2 rounded-2xl border border-[var(--alert)] bg-[var(--alert-soft)] p-3"
+            >
+              <p className="error">
+                <strong>
+                  {name(n)} · {reasons[n.reason]}
+                </strong>
+                <br />
+                {n.reason !== "unsaved" &&
+                  t("已停止記錄。", "Recording stopped. ")}
+                {n.reason === "dropped"
+                  ? t(
+                      "若手壓到秤，先撤銷上次秤重。若拿走食物，請更正紀錄。再重新歸零。",
+                      "If you pressed the scale, undo the last weighing. If you removed food, correct the record. Then tare again.",
+                    )
+                  : t(
+                      "請核對並手動補記，再重新歸零。",
+                      "Check the record, enter missing weights manually, then tare again.",
+                    )}
+              </p>
+              <button
+                className="secondary"
+                onClick={() => {
+                  if (current) reset();
+                  removeNotes(simulated, [n.id]);
+                }}
+              >
+                {t("已核對", "Reviewed")}
+              </button>
+            </div>
+          );
+        })}
+      <div className={"kindPanel space-y-3 " + kind}>
+        {source === "manual" ? (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (valid && raw > offset)
+                receive(
+                  { grams: raw, source, stable: true },
+                  performance.now(),
+                );
+            }}
           >
-            {local(name, t)}
+            <label className="scale">
+              <Food name={dish} />
+              <i aria-hidden="true" />
+              <span>
+                {offset
+                  ? t("含容器總重 (g)", "Weight with container (g)")
+                  : t("重量 (g)", "Weight (g)")}
+              </span>
+              <input
+                ref={typed}
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="0"
+                value={manual}
+                onChange={(e) => type(e.target.value)}
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button
+                className="primary w-full whitespace-nowrap"
+                disabled={!valid || raw <= offset}
+              >
+                {t("記錄", "Record")}{" "}
+                {valid && raw > offset ? weight(raw - offset) : ""}
+              </button>
+              {valid && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={(e) => {
+                    stay(e.currentTarget);
+                    tare();
+                  }}
+                >
+                  {t("設為空容器重", "Set as empty container")}
+                </button>
+              )}
+              {undo}
+            </div>
+            {manual && (!valid || raw <= offset) && (
+              <p className="error">
+                {t(
+                  "請輸入大於容器重量的整數公克數，最多一億公克。",
+                  "Enter whole grams above tare, up to 100,000,000.",
+                )}
+              </p>
+            )}
+          </form>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                {t("秤上淨重", "Net on scale")}
+                <br />
+                <strong className="text-xl">
+                  {gross === null && source === "scale"
+                    ? "…"
+                    : weight(raw - offset)}
+                </strong>
+              </div>
+              <div>
+                {t("本次已記錄", "Recorded")}
+                <br />
+                <strong className="text-xl">{weight(recorded)}</strong>
+              </div>
+            </div>
+            {armed && booked !== recorded && (
+              <p role="status">
+                {t(
+                  "有秤重已撤銷，淨重與紀錄不同。",
+                  "A weighing was undone, so the weights differ.",
+                )}
+              </p>
+            )}
+            {skipped > 0 && (
+              <p className="text-sm">
+                {t(
+                  "已略過 " + skipped + " 行無法辨識的資料",
+                  "Unreadable lines skipped: " + skipped,
+                )}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button
+                className="secondary"
+                disabled={!valid || stale || !!waiting}
+                onClick={tare}
+              >
+                {t("歸零並開始", "Tare & start")}
+              </button>
+              {armed && (
+                <button
+                  className="secondary"
+                  disabled={waiting === "finish"}
+                  onClick={() => request("finish")}
+                >
+                  {t("完成秤重", "Finish weighing")}
+                </button>
+              )}
+            </div>
+            {source === "simulated" && (
+              <div className="flex flex-wrap gap-2">
+                {[1500, 1200, 0].map((g) => (
+                  <button
+                    key={g}
+                    className="primary flex-1 px-2! min-h-14!"
+                    disabled={!armed}
+                    onClick={() => simulate(g ? raw + g : offset)}
+                  >
+                    {g ? "+" + weight(g) : t("移除", "Remove")}
+                  </button>
+                ))}
+              </div>
+            )}
+            <p className="text-sm">
+              {waiting
+                ? t(
+                    "確認重量中，請先不要動容器。",
+                    "Checking the weight. Leave the container still.",
+                  )
+                : armed
+                  ? t(
+                      "自動記錄中。拿走容器前先按「完成秤重」。",
+                      "Recording. Press Finish weighing before you take the container off.",
+                    )
+                  : t(
+                      "放上空容器，歸零後開始。",
+                      "Tare an empty container to begin.",
+                    )}
+            </p>
+          </>
+        )}
+        {(source !== "manual" || offset > 0) && (
+          <p className="text-sm">
+            {t("容器重量", "Container")} · {weight(offset)}
+          </p>
+        )}
+        <p role="status" aria-atomic="true" className="font-bold">
+          {message}
+        </p>
+        {(totals.plate !== null || totals.unserved !== null) && (
+          <p className="text-sm" data-testid="weighed-totals">
+            {t("這餐已登記的合計", "Logged for this lunch")} ·{" "}
+            {t("餐盤剩食", "Plate waste")} <b>{shownTotal(totals.plate)}</b>
+            {" · "}
+            {t("未供應", "Unserved")} <b>{shownTotal(totals.unserved)}</b>
+            {lunchRows.some((r) => r.source === "simulated") &&
+              " · " + t("含模擬讀值", "includes simulated readings")}
+          </p>
+        )}
+        {lunchRows.length > 0 && (
+          <button
+            className="secondary w-full"
+            onClick={() => document.getElementById("leftover-totals")?.focus()}
+          >
+            {t("核對並套用到午餐", "Review and apply to lunch")}
+            <ArrowDown aria-hidden="true" />
           </button>
-        ))}
+        )}
+        {source !== "manual" && undo}
       </div>
       <details>
         <summary>
@@ -775,211 +1009,6 @@ function Session({
           )}
         </>
       )}
-      {notes
-        .filter((n) => n.meal === meal.id)
-        .map((n) => {
-          const current = n.id === pending.current?.id;
-          if (!mine.current.has(n.id) && settling(n)) return null;
-          if (current && !overdue) return null;
-          return (
-            <div
-              key={n.id}
-              role="alert"
-              className="space-y-2 rounded-2xl border border-[var(--alert)] bg-[var(--alert-soft)] p-3"
-            >
-              <p className="error">
-                <strong>
-                  {name(n)} · {reasons[n.reason]}
-                </strong>
-                <br />
-                {n.reason !== "unsaved" &&
-                  t("已停止記錄。", "Recording stopped. ")}
-                {n.reason === "dropped"
-                  ? t(
-                      "若手壓到秤，先撤銷上次秤重。若拿走食物，請更正紀錄。再重新歸零。",
-                      "If you pressed the scale, undo the last weighing. If you removed food, correct the record. Then tare again.",
-                    )
-                  : t(
-                      "請核對並手動補記，再重新歸零。",
-                      "Check the record, enter missing weights manually, then tare again.",
-                    )}
-              </p>
-              <button
-                className="secondary"
-                onClick={() => {
-                  if (current) reset();
-                  removeNotes(simulated, [n.id]);
-                }}
-              >
-                {t("已核對", "Reviewed")}
-              </button>
-            </div>
-          );
-        })}
-      <div className={"kindPanel space-y-3 " + kind}>
-        {source === "manual" ? (
-          <form
-            className="space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (valid && raw > offset)
-                receive(
-                  { grams: raw, source, stable: true },
-                  performance.now(),
-                );
-            }}
-          >
-            <label>
-              {offset
-                ? t("含容器總重 (g)", "Weight with container (g)")
-                : t("重量 (g)", "Weight (g)")}
-              <input
-                inputMode="numeric"
-                placeholder={t("例如 2700", "e.g. 2700")}
-                value={manual}
-                onChange={(e) => type(e.target.value)}
-              />
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <button
-                className="primary w-full whitespace-nowrap"
-                disabled={!valid || raw <= offset}
-              >
-                {t("記錄", "Record")}{" "}
-                {valid && raw > offset ? weight(raw - offset) : ""}
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                disabled={!valid}
-                onClick={tare}
-              >
-                {t("設為空容器重", "Set as empty container")}
-              </button>
-              {undo}
-            </div>
-            {manual && (!valid || raw <= offset) && (
-              <p className="error">
-                {t(
-                  "請輸入大於容器重量的整數公克數，最多一億公克。",
-                  "Enter whole grams above tare, up to 100,000,000.",
-                )}
-              </p>
-            )}
-          </form>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                {t("秤上淨重", "Net on scale")}
-                <br />
-                <strong className="text-xl">
-                  {gross === null && source === "scale"
-                    ? "…"
-                    : weight(raw - offset)}
-                </strong>
-              </div>
-              <div>
-                {t("本次已記錄", "Recorded")}
-                <br />
-                <strong className="text-xl">{weight(recorded)}</strong>
-              </div>
-            </div>
-            {armed && booked !== recorded && (
-              <p role="status">
-                {t(
-                  "有秤重已撤銷，淨重與紀錄不同。",
-                  "A weighing was undone, so the weights differ.",
-                )}
-              </p>
-            )}
-            {skipped > 0 && (
-              <p className="text-sm">
-                {t(
-                  "已略過 " + skipped + " 行無法辨識的資料",
-                  "Unreadable lines skipped: " + skipped,
-                )}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <button
-                className="secondary"
-                disabled={!valid || stale || !!waiting}
-                onClick={tare}
-              >
-                {t("歸零並開始", "Tare & start")}
-              </button>
-              {armed && (
-                <button
-                  className="secondary"
-                  disabled={waiting === "finish"}
-                  onClick={() => request("finish")}
-                >
-                  {t("完成秤重", "Finish weighing")}
-                </button>
-              )}
-            </div>
-            {source === "simulated" && (
-              <div className="flex flex-wrap gap-2">
-                {[1500, 1200, 0].map((g) => (
-                  <button
-                    key={g}
-                    className="primary flex-1 px-2! min-h-14!"
-                    disabled={!armed}
-                    onClick={() => simulate(g ? raw + g : offset)}
-                  >
-                    {g ? "+" + weight(g) : t("移除", "Remove")}
-                  </button>
-                ))}
-              </div>
-            )}
-            <p className="text-sm">
-              {waiting
-                ? t(
-                    "確認重量中，請先不要動容器。",
-                    "Checking the weight. Leave the container still.",
-                  )
-                : armed
-                  ? t(
-                      "自動記錄中。拿走容器前先按「完成秤重」。",
-                      "Recording. Press Finish weighing before you take the container off.",
-                    )
-                  : t(
-                      "放上空容器，歸零後開始。",
-                      "Tare an empty container to begin.",
-                    )}
-            </p>
-          </>
-        )}
-        {(source !== "manual" || offset > 0) && (
-          <p className="text-sm">
-            {t("容器重量", "Container")} · {weight(offset)}
-          </p>
-        )}
-        <p role="status" aria-atomic="true" className="font-bold">
-          {message}
-        </p>
-        {(totals.plate !== null || totals.unserved !== null) && (
-          <p className="text-sm" data-testid="weighed-totals">
-            {t("這餐已登記的合計", "Logged for this lunch")} ·{" "}
-            {t("餐盤剩食", "Plate waste")} <b>{shownTotal(totals.plate)}</b>
-            {" · "}
-            {t("未供應", "Unserved")} <b>{shownTotal(totals.unserved)}</b>
-            {lunchRows.some((r) => r.source === "simulated") &&
-              " · " + t("含模擬讀值", "includes simulated readings")}
-          </p>
-        )}
-        {lunchRows.length > 0 && (
-          <button
-            className="secondary w-full"
-            onClick={() => document.getElementById("leftover-totals")?.focus()}
-          >
-            {t("核對並套用到午餐", "Review and apply to lunch")}
-            <ArrowDown aria-hidden="true" />
-          </button>
-        )}
-        {source !== "manual" && undo}
-      </div>
       {source !== "manual" && (
         <p className="text-sm">
           {t(
@@ -1008,6 +1037,15 @@ function Session({
             <Camera t={t} recognise={recognise} menu={menu} choose={choose} />
           </div>
         )}
+      </details>
+      <details>
+        <summary>{t("食物混在一起？", "Food mixed together?")}</summary>
+        <p>
+          {t(
+            "無法分菜時，先到「紀錄」把「整份午餐」設為這餐唯一的菜名，再分開秤兩種剩食。不要猜測各道菜的重量。",
+            "If it cannot be split by dish, open Log and make “Whole lunch” the only dish. Then weigh the two kinds here. Do not guess a split.",
+          )}
+        </p>
       </details>
     </>
   );
@@ -1198,12 +1236,26 @@ function Totals({
       className="card space-y-4 self-start scroll-mt-20"
     >
       <h2>{t("剩食總計", "Leftover totals")}</h2>
-      <p>
-        {t(
-          "套用會取代午餐重量並保留讀值。關閉分頁前都能復原。",
-          "Apply replaces lunch weights and keeps readings. You can undo until this tab closes.",
-        )}
-      </p>
+      {shown.length ? (
+        <p>
+          {t(
+            "套用會取代午餐重量並保留讀值。關閉分頁前都能復原。",
+            "Apply replaces lunch weights and keeps readings. You can undo until this tab closes.",
+          )}
+        </p>
+      ) : (
+        <div className="blank">
+          <span className="sceneTile">
+            <Scene name="weigh" />
+          </span>
+          <p>
+            {t(
+              "記下重量後，在這裡核對並更新午餐。",
+              "Record a weight, then check it here to update the lunch.",
+            )}
+          </p>
+        </div>
+      )}
       {blocked && (
         <p className="error">
           {t(
@@ -1301,10 +1353,12 @@ function Totals({
         >
           <div className="space-y-3">
             <p>
-              {ask.date} · {ask.title}
+              {niceDate(ask.date, t)} · {ask.title}
             </p>
-            <p className="text-lg">
-              <b>{weight(ask.before)}</b> → <b>{weight(ask.amount)}</b>
+            <p className="change big">
+              <span>{weight(ask.before)}</span>
+              <ArrowRight aria-label={t("改成", "becomes")} />
+              <b>{weight(ask.amount)}</b>
             </p>
             {!fresh && (
               <p role="alert" className="error">
@@ -1382,13 +1436,36 @@ function Totals({
               key={id}
               className="border-t border-[var(--line)] pt-3 space-y-2 text-sm"
             >
-              <strong>{title}</strong>
-              <div>
-                {t("已登記", "Logged")} · <b>{weight(total)}</b> ({rows.length}{" "}
-                {t("筆", rows.length === 1 ? "entry" : "entries")})
-              </div>
-              <div>
-                {t("午餐", "Lunch")} · {weight(d[kind])}
+              <div className="weighRow">
+                <Food name={d.name} />
+                <div>
+                  <strong>
+                    <KindIcon kind={kind} />
+                    {title}
+                  </strong>
+                  <p className="change">
+                    <span>
+                      <small>{t("午餐紀錄", "Lunch log")}</small>{" "}
+                      {weight(d[kind])}
+                    </span>
+                    {rows.length > 0 && (
+                      <>
+                        {d[kind] !== total && <ArrowRight aria-hidden="true" />}
+                        <b>
+                          <small>
+                            {rows.every((r) => r.source === "manual") &&
+                              t("手動", "Manual") + " · "}
+                            {t(
+                              `${rows.length} 筆`,
+                              `${rows.length} ${rows.length === 1 ? "entry" : "entries"}`,
+                            )}
+                          </small>{" "}
+                          {weight(total)}
+                        </b>
+                      </>
+                    )}
+                  </p>
+                </div>
               </div>
               {different && (rows.length > 0 || receipt || meal.pending) && (
                 <p className={receipt ? "error" : "text-sm"}>
@@ -1402,23 +1479,24 @@ function Totals({
                       : t("尚未套用到午餐", "Not applied to lunch yet")}
                 </p>
               )}
-              {(["manual", "scale", "simulated"] as const).map((s) => {
-                const grams = sum(
-                  rows.filter((r) => r.source === s).map((r) => r.grams),
-                );
-                return grams ? (
-                  <div key={s}>
-                    {
+              {rows.some((r) => r.source !== "manual") &&
+                (["manual", "scale", "simulated"] as const).map((s) => {
+                  const grams = sum(
+                    rows.filter((r) => r.source === s).map((r) => r.grams),
+                  );
+                  return grams ? (
+                    <div key={s}>
                       {
-                        manual: t("手動", "Manual"),
-                        scale: t("實測", "Measured"),
-                        simulated: t("模擬", "Simulated"),
-                      }[s]
-                    }{" "}
-                    · {weight(grams)}
-                  </div>
-                ) : null;
-              })}
+                        {
+                          manual: t("手動", "Manual"),
+                          scale: t("實測", "Measured"),
+                          simulated: t("模擬", "Simulated"),
+                        }[s]
+                      }{" "}
+                      · {weight(grams)}
+                    </div>
+                  ) : null;
+                })}
               <div className="flex flex-wrap gap-2">
                 {held && !checked && (
                   <button

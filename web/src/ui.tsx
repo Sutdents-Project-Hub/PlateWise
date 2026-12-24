@@ -1,9 +1,10 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { X, Plus } from "lucide-react";
+import { Scene, type SceneName } from "./pictures";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import type { Space, Meal } from "./core";
+import { day, type Space, type Meal } from "./core";
 export const cn = (...v: ClassValue[]) => twMerge(clsx(v));
 export type T = (zh: string, en: string) => string;
 export type Page =
@@ -28,6 +29,34 @@ export const num = (n: number, d = 1) =>
 export const grams = (g: number) => (g > 0 && g < 0.05 ? "<0.1" : num(g));
 export const kg = (g: number) => num(g / 1000, 3) + " kg";
 export const weight = (g: number) => (g >= 1000 ? kg(g) : num(g) + " g");
+/** A saved date the way people say it. The year shows only when it differs. */
+export const niceDate = (date: string, t: T, weekday = true) => {
+  // An empty field or a day that does not exist, such as Feb 30, stays as typed.
+  const time = Date.parse(date);
+  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== date)
+    return date;
+  return new Intl.DateTimeFormat(t("zh-TW", "en-US"), {
+    weekday: weekday ? "short" : undefined,
+    month: t("numeric", "short") as "numeric" | "short",
+    day: "numeric",
+    year: date.slice(0, 4) === day().slice(0, 4) ? undefined : "numeric",
+    timeZone: "UTC",
+  }).format(time);
+};
+/** Today's date, kept right while the app stays open past midnight. */
+export function useToday() {
+  const [today, setToday] = useState(() => day());
+  useEffect(() => {
+    const check = () => setToday(day());
+    const timer = window.setInterval(check, 15_000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+  return today;
+}
 const labels = new Map<string, [string, string]>();
 // Register [Traditional Chinese, English] names used by bundled demo records.
 export const learn = (pairs: [string, string][]) => {
@@ -166,18 +195,36 @@ export function Modal({
 }
 export function Empty({ t, add }: Pick<View, "t" | "add">) {
   return (
-    <section className="card text-center py-12">
-      <h2>{t("這裡還沒有午餐紀錄", "No lunches yet")}</h2>
-      <p className="my-3">
-        {t(
-          "從一道菜開始。已有試算表的話，可以到右上角的資料管理匯入。",
-          "Start with one dish. Already have a spreadsheet? Import it from the data button at the top right.",
-        )}
-      </p>
+    <section className="card empty">
+      <h2>{t("從今天的午餐開始", "Start with today’s lunch")}</h2>
+      <ol className="firstSteps">
+        {(
+          [
+            ["supply", t("填菜單和備餐量", "Add the menu and amount cooked")],
+            ["weigh", t("秤兩種剩食", "Weigh the two kinds of leftovers")],
+            ["see", t("看下次可以改什麼", "See what to change next time")],
+          ] satisfies [SceneName, string][]
+        ).map(([scene, label], i) => (
+          <li key={scene}>
+            <span className="sceneTile">
+              <Scene name={scene} />
+            </span>
+            <span>
+              <b>{i + 1}</b> {label}
+            </span>
+          </li>
+        ))}
+      </ol>
       <button className="primary" onClick={() => add()}>
         <Plus />
         {t("記錄午餐", "Log lunch")}
       </button>
+      <small>
+        {t(
+          "已有試算表？按右上角的設定就能匯入。",
+          "Have a spreadsheet? Import it from Settings at the top right.",
+        )}
+      </small>
     </section>
   );
 }

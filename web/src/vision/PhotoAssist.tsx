@@ -75,7 +75,7 @@ function PhotoInput({
   );
 }
 
-const samples = [
+export const samples = [
   { id: 531, measured: 2 / 35 },
   { id: 456, measured: 33 / 66 },
   { id: 342, measured: 20 / 21 },

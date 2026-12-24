@@ -1,6 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus } from "lucide-react";
+import {
+  ClipboardPaste,
+  Flame,
+  HandHeart,
+  MapPin,
+  Package,
+  Plus,
+  Refrigerator,
+  ShieldCheck,
+  Snowflake,
+  Store,
+  Trash2,
+  TriangleAlert,
+  Truck,
+  UsersRound,
+} from "lucide-react";
 import type { Partner, Space, Surplus } from "./core";
 import {
   avoidUnconfirmed,
@@ -29,7 +44,17 @@ import {
   readChecks,
   storageNames,
 } from "./rescue/forms";
-import { kg, local, Modal, num, weight, type T, type View } from "./ui";
+import {
+  kg,
+  local,
+  Modal,
+  niceDate,
+  num,
+  weight,
+  type T,
+  type View,
+} from "./ui";
+import { Food, Scene } from "./pictures";
 import "./rescue/rescue.css";
 
 import {
@@ -63,11 +88,24 @@ type Dialog =
       item: Surplus;
     }
   | { type: "manual"; item: Surplus; partner: Partner };
+const storageIcons = {
+  hot: Flame,
+  chilled: Refrigerator,
+  frozen: Snowflake,
+  ambient: Package,
+};
 const stamp = (time: string | number) =>
   taipeiInput(typeof time === "string" ? Date.parse(time) : time).replace(
     "T",
     " ",
   );
+/** Taiwan time. Says so on a device set to another time zone. */
+const when = (time: string | number, now: number, t: T) => {
+  const [date, clock] = stamp(time).split(" ");
+  if (new Date(now).getTimezoneOffset() !== -480)
+    return `${niceDate(date, t)} ${clock}${t("（台灣時間）", " (Taiwan time)")}`;
+  return `${date === taipeiDay(now) ? t("今天", "Today") : niceDate(date, t)} ${clock}`;
+};
 const allergens = (item: Surplus, t: T) =>
   item.allergens.map((name) => allergenLabel(name, t)).join(", ") ||
   (item.declared
@@ -217,6 +255,8 @@ export function Rescue({
   }, []);
   const plan = useMemo(() => matching(data, now), [data, now]);
   const totals = impact(data.surplus);
+  const room = (partner: Partner) =>
+    Math.max(0, remainingCapacity(data.surplus, partner, now));
   const partnerFor = (item: Surplus) =>
     data.partners.find((partner) => partner.id === item.partner);
   const close = () => {
@@ -357,6 +397,7 @@ export function Rescue({
   }
   function listing(item: Surplus) {
     const partner = partnerFor(item);
+    const Keep = storageIcons[item.storage];
     const decision = plan.decisions.get(item.id);
     const suggested = plan.assignment.get(item.id);
     const active = isActive(item);
@@ -421,19 +462,29 @@ export function Rescue({
     return (
       <article key={item.id} tabIndex={-1} className="card rescue-item">
         <div className="rescue-item-head">
-          <div>
+          <Food name={item.food} />
+          <div className="grow">
             <h3>{local(item.food, t)}</h3>
-            <p className="rescue-muted">
-              {weight(item.collected ?? item.grams)} ·{" "}
-              {storageNames(t)[item.storage]}
+            <p className="rescue-facts">
+              <b>{weight(item.collected ?? item.grams)}</b>
+              <span>
+                <Keep aria-hidden="true" />
+                {storageNames(t)[item.storage]}
+              </span>
             </p>
           </div>
-          <span className="tag">{statusNames(t)[item.status]}</span>
+          <span className={"tag status " + item.status}>
+            {statusNames(t)[item.status]}
+          </span>
         </div>
-        <p>
-          {t("食用期限", "Use by")} {stamp(item.useBy)}
-          <br />
-          {t("過敏原", "Allergens")} · {allergens(item, t)}
+        <p className="rescue-facts">
+          <span>
+            {t("食用期限", "Use by")} <b>{when(item.useBy, now, t)}</b>
+          </span>
+          <span className={item.allergens.length ? "tag allergy" : ""}>
+            {item.allergens.length > 0 && <TriangleAlert aria-hidden="true" />}
+            {t("過敏原", "Allergens")} · {allergens(item, t)}
+          </span>
         </p>
         {partner && <p className="rescue-muted">{local(partner.name, t)}</p>}
         {active && problems.length > 0 && (
@@ -450,9 +501,16 @@ export function Rescue({
           <>
             {suggested && (
               <div className="rescue-suggestion">
-                <strong>
-                  {t("建議", "Suggested")} · {local(suggested.partner.name, t)}
-                </strong>
+                <div className="rescue-partner-head">
+                  <span className="avatar" aria-hidden="true">
+                    <Store />
+                  </span>
+                  <div>
+                    <small>{t("建議夥伴", "Suggested partner")}</small>
+                    <strong>{local(suggested.partner.name, t)}</strong>
+                  </div>
+                </div>
+                <Trip t={t} now={now} useBy={item.useBy} trip={suggested} />
                 <CandidateDetails t={t} candidate={suggested} />
                 <div className="rescue-actions">
                   {ask(item, suggested.partner, "primary")}
@@ -490,6 +548,12 @@ export function Rescue({
                     .map((choice) => (
                       <div className="rescue-option" key={choice.partner.id}>
                         <strong>{local(choice.partner.name, t)}</strong>
+                        <Trip
+                          t={t}
+                          now={now}
+                          useBy={item.useBy}
+                          trip={choice}
+                        />
                         <CandidateDetails t={t} candidate={choice} />
                         <div className="rescue-actions">
                           {ask(item, choice.partner, "secondary")}
@@ -575,23 +639,20 @@ export function Rescue({
         if (e.currentTarget.contains(button)) pressed.current = button;
       }}
     >
-      <p className="rescue-muted">
-        {t(
-          "只登記沒有上桌、經人員確認的食物，並先確認當地學校規定允許。",
-          "List only food that was never served and was checked by staff. Confirm your local school rules allow it first.",
-        )}
-      </p>
       <section className="card rescue-intro">
         <dl className="rescue-metrics">
           <div>
+            <HandHeart aria-hidden="true" />
             <dt>{t("已取件", "Collected")}</dt>
             <dd>{kg(totals.collected)}</dd>
           </div>
           <div>
+            <UsersRound aria-hidden="true" />
             <dt>{t("回報人數", "People reported")}</dt>
             <dd>{num(totals.people)}</dd>
           </div>
           <div>
+            <Trash2 aria-hidden="true" />
             <dt>{t("已丟棄", "Discarded")}</dt>
             <dd>{kg(totals.discarded)}</dd>
           </div>
@@ -600,6 +661,13 @@ export function Rescue({
           <Plus size={16} />
           {t("新增餘食", "List food")}
         </button>
+        <p className="rescue-rule">
+          <ShieldCheck aria-hidden="true" />
+          {t(
+            "只登記沒有上桌、經人員確認的食物，並先確認當地學校規定允許。",
+            "List only food that was never served and was checked by staff. Confirm your local school rules allow it first.",
+          )}
+        </p>
       </section>
       {notice && (
         <p className="soft" role="status">
@@ -623,9 +691,10 @@ export function Rescue({
               )}
             </p>
             <button
-              className="link underline"
+              className="secondary mt-2"
               onClick={() => open({ type: "paste" })}
             >
+              <ClipboardPaste aria-hidden="true" />
               {t("貼上夥伴回覆", "Paste a reply")}
             </button>
             {!plan.exact && (
@@ -638,12 +707,17 @@ export function Rescue({
             )}
           </div>
           {!data.surplus.length && (
-            <p className="card">
-              {t(
-                "尚無餘食。可從午餐紀錄選菜或手動登記。",
-                "No surplus yet. Select a dish from the lunch log or list it manually.",
-              )}
-            </p>
+            <div className="card blank">
+              <span className="sceneTile">
+                <Scene name="share" />
+              </span>
+              <p>
+                {t(
+                  "尚無餘食。可從午餐紀錄選菜或手動登記。",
+                  "No surplus yet. Select a dish from the lunch log or list it manually.",
+                )}
+              </p>
+            </div>
           )}
           {active.map(listing)}
           {finished.length > 0 && (
@@ -676,15 +750,19 @@ export function Rescue({
             return (
               <details className="rescue-partner" key={partner.id}>
                 <summary>
+                  <span className="avatar" aria-hidden="true">
+                    <Store />
+                  </span>
                   <strong>{local(partner.name, t)}</strong>
                   <span className="rescue-muted">
-                    {t("今日可收", "Can take today")}{" "}
-                    {weight(
-                      Math.max(
-                        0,
-                        remainingCapacity(data.surplus, partner, now),
-                      ),
-                    )}
+                    <i className="meter" aria-hidden="true">
+                      <i
+                        style={{
+                          width: (100 * room(partner)) / partner.capacity + "%",
+                        }}
+                      />
+                    </i>
+                    {t("今日可收", "Can take today")} {weight(room(partner))}
                     {avoidUnconfirmed(partner) &&
                       " · " + t("避開清單未確認", "Avoid list unconfirmed")}
                   </span>
@@ -1172,13 +1250,61 @@ function ManualConfirmation({ t }: { t: T }) {
   );
 }
 
+/** Time from now to use-by, with the arrival marked on the way. */
+function Trip({
+  t,
+  now,
+  useBy,
+  trip,
+}: {
+  t: T;
+  now: number;
+  useBy: string;
+  trip: Candidate;
+}) {
+  const end = Date.parse(useBy);
+  const part = Math.min(1, Math.max(0, (trip.eta - now) / (end - now)));
+  // The clock alone would mislead once a trip runs past midnight.
+  const clock = (time: number) => {
+    const [date, hour] = stamp(time).split(" ");
+    return date === taipeiDay(now)
+      ? hour
+      : `${niceDate(date, t, false)} ${hour}`;
+  };
+  return (
+    <div className="trip">
+      <div aria-hidden="true">
+        <i style={{ width: 100 * part + "%" }} />
+        <b style={{ left: 100 * part + "%" }}>
+          <Truck />
+        </b>
+      </div>
+      <p>
+        <span>
+          <small>{t("現在", "Now")}</small> {clock(now)}
+        </span>
+        <span>
+          <small>{t("預計抵達", "Arrives")}</small> {clock(trip.eta)}
+        </span>
+        <span>
+          <small>{t("食用期限", "Use by")}</small> {clock(end)}
+        </span>
+      </p>
+    </div>
+  );
+}
+
 function CandidateDetails({ t, candidate }: { t: T; candidate: Candidate }) {
   return (
     <div className="rescue-muted rescue-score">
-      <p>
-        {t("預計", "Arrives")} {stamp(candidate.eta).slice(11)} ·{" "}
-        {candidate.margin} {t("分鐘餘裕", "min to spare")} ·{" "}
-        {num(candidate.partner.km, 2)} km
+      <p className="rescue-facts">
+        <b>
+          {candidate.margin} {t("分鐘餘裕", "min to spare")}
+        </b>
+        <span>
+          <MapPin aria-hidden="true" />
+          {num(candidate.partner.km, 2)} km
+        </span>
       </p>
       <details className="rescue-more">
         <summary>

@@ -28,7 +28,7 @@ import {
   parseTaipei,
   safetySource,
 } from "../rescue-core";
-import { local, weight, type T } from "../ui";
+import { local, niceDate, weight, type T } from "../ui";
 
 export const storageNames = (t: T) => ({
   hot: t("熱藏", "Hot"),
@@ -453,7 +453,8 @@ export function ListingForm({
           </option>
           {options.map(({ meal, dish, available, id }) => (
             <option key={id} value={id}>
-              {meal.date} · {local(dish.name, t)} · {weight(available)}
+              {niceDate(meal.date, t)} · {local(dish.name, t)} ·{" "}
+              {weight(available)}
             </option>
           ))}
         </select>

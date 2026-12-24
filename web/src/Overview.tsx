@@ -10,16 +10,12 @@ import {
   ArrowRight,
   Scale,
   UsersRound,
-  ChartPie,
   CalendarDays,
-  Sprout,
   ChevronRight,
-  Drumstick,
-  EggFried,
+  Cloud,
+  Coins,
+  FileText,
   Flag,
-  LeafyGreen,
-  Soup,
-  Utensils,
 } from "lucide-react";
 import {
   day,
@@ -35,6 +31,7 @@ import {
   Empty,
   grams,
   local,
+  niceDate,
   num,
   weight,
   why,
@@ -43,6 +40,7 @@ import {
   type View,
 } from "./ui";
 import { KindIcon, Split, WastePlate } from "./kinds";
+import { Food, Mood, TenBowls } from "./pictures";
 
 // Round gridlines, about five of them, ending just above the tallest bar.
 function scale(max: number) {
@@ -141,12 +139,6 @@ function Trend({ list, t, edit }: { list: Meal[]; t: T; edit: View["add"] }) {
     </section>
   );
 }
-const dishIcons = new Map([
-  ["Rice", Soup],
-  ["Stir-fried cabbage", LeafyGreen],
-  ["Teriyaki chicken", Drumstick],
-  ["Tomato & egg", EggFried],
-]);
 export function Overview({
   t,
   data,
@@ -168,7 +160,8 @@ export function Overview({
   const [n, setN] = useState(7);
   const [reportOpen, setReportOpen] = useState(false);
   const reportButton = (
-    <button className="secondary mt-3" onClick={() => setReportOpen(true)}>
+    <button className="secondary mt-4" onClick={() => setReportOpen(true)}>
+      <FileText />
       {t("學校報告", "School report")}
     </button>
   );
@@ -245,14 +238,17 @@ export function Overview({
     last.length === n && b.per ? ((a.per - b.per) / b.per) * 100 : null;
   const sorted = rank(list),
     v = feedback(list),
-    count = sum(Object.values(v));
+    count = sum(Object.values(v)),
+    // Most common reason first.
+    causes = reasons.slice(0, -1).sort((x, y) => v[y] - v[x]);
   return (
     <>
       {intro}
       <div className="row range flex-wrap">
         <span className="inline-flex items-center gap-2">
           <CalendarDays />
-          {list.at(-1)?.date} – {list[0].date}
+          {niceDate(list.at(-1)!.date, t, false)} –{" "}
+          {niceDate(list[0].date, t, false)}
         </span>
         {waiting}
         <select
@@ -337,11 +333,20 @@ export function Overview({
               </small>
             )}
           </div>
+          <div className="wasteShare">
+            <TenBowls
+              unserved={(10 * a.unserved) / a.prepared}
+              plate={(10 * a.plate) / a.prepared}
+            />
+            <p>
+              <b>{num(a.rate)}%</b>{" "}
+              {t("的備餐沒有被吃掉", "of the food cooked was not eaten")}
+            </p>
+          </div>
           <div className="wasteStats">
             {[
               [<Scale />, t("剩食總重", "Total waste"), weight(a.waste)],
               [<UsersRound />, t("用餐人次", "Diners"), num(a.people)],
-              [<ChartPie />, t("剩食比例", "Waste rate"), num(a.rate) + "%"],
             ].map(([icon, name, value]) => (
               <div key={String(name)}>
                 <p>
@@ -369,29 +374,23 @@ export function Overview({
             </button>
           </div>
           <div className="rank">
-            {sorted.slice(0, 5).map((r) => {
-              const Icon =
-                dishIcons.get(local(r.name, (_, en) => en)) ?? Utensils;
-              return (
-                <div key={r.name} className="flex gap-3 items-center">
-                  <span className="rankIcon">
-                    <Icon aria-hidden="true" />
-                  </span>
-                  <div className="grow min-w-0">
-                    <div className="row text-sm">
-                      <b className="truncate">{local(r.name, t)}</b>
-                      <span className="shrink-0">{weight(r.waste)}</span>
-                    </div>
-                    <Split
-                      t={t}
-                      unserved={r.unserved}
-                      plate={r.plate}
-                      share={sorted[0].waste ? r.waste / sorted[0].waste : 0}
-                    />
+            {sorted.slice(0, 5).map((r) => (
+              <div key={r.name} className="flex gap-3 items-center">
+                <Food name={r.name} />
+                <div className="grow min-w-0">
+                  <div className="row text-sm">
+                    <b className="truncate">{local(r.name, t)}</b>
+                    <span className="shrink-0">{weight(r.waste)}</span>
                   </div>
+                  <Split
+                    t={t}
+                    unserved={r.unserved}
+                    plate={r.plate}
+                    share={sorted[0].waste ? r.waste / sorted[0].waste : 0}
+                  />
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         </section>
       </div>
@@ -404,25 +403,58 @@ export function Overview({
               <ArrowRight />
             </button>
           </div>
-          <p className="mt-2">
-            {count} {t("則回饋，含", "responses, including")} {v.finished}{" "}
-            {t("則全部吃完", "finished meals")}
-          </p>
-          <div className="flex flex-wrap gap-2 my-4">
-            {reasons.slice(0, -1).map((r) => (
-              <span key={r} className="tag">
-                {why(t)[r]} · {v[r]}
-              </span>
-            ))}
+          <div className="ate">
+            <Mood name="finished" />
+            <div>
+              <p>
+                {count > 0 ? (
+                  <>
+                    <b>{num((100 * v.finished) / count, 0)}%</b>{" "}
+                    {t("全部吃完", "finished it all")}
+                  </>
+                ) : (
+                  t("還沒有回饋", "No feedback yet")
+                )}
+              </p>
+              <i aria-hidden="true">
+                <i
+                  style={{
+                    width: (count ? (100 * v.finished) / count : 0) + "%",
+                  }}
+                />
+              </i>
+              {count > 0 && (
+                <small>
+                  {t(
+                    `${count} 則回饋中的 ${v.finished} 則`,
+                    `${v.finished} of ${count} responses`,
+                  )}
+                </small>
+              )}
+            </div>
           </div>
+          <ul className="reasonBars">
+            {causes.map((r) => (
+              <li key={r}>
+                <Mood name={r} />
+                <span>{why(t)[r]}</span>
+                <b>{v[r]}</b>
+                <i
+                  aria-hidden="true"
+                  hidden={!v[r]}
+                  style={{
+                    width: (100 * v[r]) / Math.max(1, v[causes[0]]) + "%",
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
         </section>
         <section className="card">
-          <div className="row">
-            <h2>{t("影響估算", "Estimated impact")}</h2>
-            <Sprout />
-          </div>
-          <div className="grid grid-cols-2 gap-3 my-4">
+          <h2>{t("這些剩食等於", "What that waste adds up to")}</h2>
+          <div className="impact">
             <div>
+              <Coins />
               <p>{t("浪費食材金額", "Wasted food")}</p>
               <h2>
                 {a.price != null
@@ -431,6 +463,7 @@ export function Overview({
               </h2>
             </div>
             <div>
+              <Cloud />
               <p>{t("剩食碳足跡", "Waste footprint")}</p>
               <h2>
                 {a.carbon != null
@@ -439,12 +472,12 @@ export function Overview({
               </h2>
             </div>
           </div>
-          <p>
+          <small className="block">
             {t(
-              "依菜色係數估算，缺值不顯示。金額和碳排代表剩食負擔，尚未證明節省。",
-              "Uses per-dish factors. Missing factors hide estimates. These are waste impacts, not savings.",
+              "依每道菜的成本與碳排係數估算，不代表已經省下。",
+              "Estimated from each dish’s cost and emission factors. Not savings.",
             )}
-          </p>
+          </small>
           <button className="link mt-3" onClick={() => go("forecast")}>
             {t("規劃下次供餐", "Plan a lunch")}
             <ArrowRight />

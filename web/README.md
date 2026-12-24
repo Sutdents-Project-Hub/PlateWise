@@ -17,4 +17,6 @@ The colors come from tomato and egg, a school lunch staple. Egg yellow always me
 
 The app icon is an empty plate that smiles, with the two kinds of waste as its eyes. Use Lucide icons in the interface, never emoji. The tokens are at the top of src/style.css, and src/kinds.tsx draws the shared marks for both kinds of waste.
 
+Show a picture first, then a chart, then words. src/pictures.tsx holds the food, plate faces and scenes, all drawn for this app. Food keeps its natural colors and never stands for a number. src/food-kind.ts picks the drawing from the dish name in either language, and an unknown name gets a plain covered dish. The name always appears beside the drawing or is read out by screen readers, so a wrong drawing never hides which dish it is.
+
 See [research](research/README.md), [preparation](research/SUPPLY.md) and [photos](research/VISION.md) for optional Python training and Chromium validation. Keep the generated JSON files separate from raw data and hand-written formatting changes.

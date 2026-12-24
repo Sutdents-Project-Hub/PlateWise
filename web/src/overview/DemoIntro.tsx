@@ -1,4 +1,5 @@
-import { ArrowRight, X } from "lucide-react";
+import { X } from "lucide-react";
+import { Scene } from "../pictures";
 import type { T } from "../ui";
 
 export function DemoIntro({
@@ -17,17 +18,27 @@ export function DemoIntro({
   share: () => void;
 }) {
   const steps = [
-    { label: t("記錄兩種剩食", "Log two kinds of leftovers"), action: weigh },
-    { label: t("看看可以改什麼", "See what to change"), action: review },
     {
+      scene: "weigh",
+      label: t("記錄兩種剩食", "Log two kinds of leftovers"),
+      action: weigh,
+    },
+    {
+      scene: "see",
+      label: t("看看可以改什麼", "See what to change"),
+      action: review,
+    },
+    {
+      scene: "plan",
       label: t("規劃下一次活動午餐", "Plan the next event lunch"),
       action: plan,
     },
     {
+      scene: "share",
       label: t("把沒動過的食物交出去", "Pass on untouched food"),
       action: share,
     },
-  ];
+  ] as const;
 
   return (
     <section className="card demoIntro" aria-labelledby="demo-intro-title">
@@ -49,26 +60,23 @@ export function DemoIntro({
       </div>
       <p className="demoPosition">
         {t(
-          "把沒打出去的菜和盤裡沒吃完的分開記，看出該改什麼、下一餐煮多少，還有誰能收下沒動過的食物。",
-          "Log what was never served apart from what came back on plates. See what to change, how much to cook next and who could use food nobody touched.",
+          "點一個步驟試試看。示範數字皆為模擬。",
+          "Tap a step to try it. All demo figures are simulated.",
         )}
       </p>
       <ol className="demoSteps">
-        {steps.map(({ label, action }, i) => (
-          <li key={label}>
+        {steps.map(({ scene, label, action }, i) => (
+          <li key={scene}>
             <button type="button" onClick={action}>
               <span className="demoStepNumber" aria-hidden="true">
                 {i + 1}
               </span>
+              <Scene name={scene} />
               {label}
-              <ArrowRight aria-hidden="true" />
             </button>
           </li>
         ))}
       </ol>
-      <small>
-        {t("示範數字皆為模擬。", "All demo figures are simulated.")}
-      </small>
     </section>
   );
 }

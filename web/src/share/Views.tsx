@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Surplus } from "../core";
 import { local, learn, weight, type T, type View } from "../ui";
+import { Food } from "../pictures";
 import { parseTaipei, taipeiInput } from "../rescue-core";
 import { allergenLabel, storageNames } from "../rescue/forms";
 import {
@@ -190,10 +191,11 @@ export function PartnerView({ hash }: { hash: string }) {
         </p>
       ) : (
         <section className="card grid gap-4">
-          <div>
+          <div className="offer">
             {offer.simulated && (
               <span className="tag">{t("模擬資料", "Simulated data")}</span>
             )}
+            <Food name={offer.food} />
             <p className="rescue-muted mt-2">
               {t("收取夥伴", "For")} · {local(offer.partnerName, t)}
             </p>

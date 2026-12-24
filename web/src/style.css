@@ -539,6 +539,172 @@ details[open] > summary::before {
     background: CanvasText;
     forced-color-adjust: none;
   }
+  [aria-pressed="true"],
+  [aria-current] {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+}
+
+/* Pictures. A tile keeps white plates and rice visible on white cards. */
+.food,
+.sceneTile,
+.avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--well);
+}
+.food {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+}
+.food svg {
+  width: 84%;
+  height: 84%;
+}
+.sceneTile {
+  width: 108px;
+  height: 84px;
+  border-radius: 20px;
+  background: var(--leaf);
+}
+.sceneTile svg {
+  width: 78%;
+  height: 78%;
+}
+.avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: white;
+  color: var(--forest);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.tiles.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tile {
+  position: relative;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 6px;
+  line-height: 1.25;
+}
+.tile .food {
+  width: 60px;
+  height: 52px;
+  background: none;
+}
+.tile .food svg {
+  width: 100%;
+  height: 100%;
+}
+.tile > svg {
+  width: 26px;
+  height: 26px;
+}
+.tile small {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 7px 1px 4px;
+  border-radius: 8px;
+  background: var(--forest);
+  color: white;
+  font-size: 12.5px;
+}
+.tile small svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+.blank {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding-block: 10px;
+  text-align: center;
+}
+.meter {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--line);
+}
+.meter > i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+  background: var(--forest);
+}
+.meter.waiting > i {
+  background: var(--steel);
+}
+.summaryButton {
+  width: fit-content;
+  padding: 11px 18px;
+  border: 1.5px solid var(--edge);
+  border-radius: 14px;
+  color: var(--forest);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+/* First lunch */
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding-block: 30px;
+  text-align: center;
+}
+.firstSteps {
+  display: grid;
+  gap: 14px 26px;
+  margin: 0;
+  list-style: none;
+}
+.firstSteps li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.firstSteps b {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: var(--forest);
+  color: white;
+  font-size: 14px;
+}
+@media (min-width: 761px) {
+  .firstSteps {
+    grid-template-columns: repeat(3, minmax(0, 220px));
+  }
+  .firstSteps li {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    align-content: start;
+    text-align: center;
+  }
 }
 
 /* The two kinds of waste look the same wherever they appear. */
@@ -563,6 +729,10 @@ details[open] > summary::before {
   color: var(--kind-on);
 }
 .kindButton {
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 6px;
+  line-height: 1.25;
   border-color: transparent;
   background: var(--kind-soft);
   color: var(--ink);
@@ -586,6 +756,65 @@ details[open] > summary::before {
     background: var(--kind-soft);
     color: var(--ink);
   }
+}
+.kindButton .kindIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+.kindButton .kindIcon svg {
+  width: 26px;
+  height: 26px;
+}
+.kindButton small {
+  display: block;
+  margin-top: 2px;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+/* The dish sits on a kitchen scale and the field is its display. */
+.scale {
+  display: grid;
+  justify-items: center;
+}
+.scale .food {
+  width: 96px;
+  height: 78px;
+  margin-bottom: -4px;
+  background: none;
+}
+.scale .food svg {
+  width: 100%;
+  height: 100%;
+}
+.scale > i {
+  width: 74%;
+  height: 9px;
+  border-radius: 5px;
+  background: var(--steel);
+}
+.scale > i::after {
+  content: "";
+  display: block;
+  width: 26px;
+  height: 9px;
+  margin: 9px auto 0;
+  background: var(--steel);
+}
+.scale > span:not(.food) {
+  order: 3;
+  margin-top: 7px;
+  font-size: 14px;
+}
+.scale input {
+  margin-top: 9px;
+  height: 66px;
+  border: 2px solid var(--field);
+  border-radius: 18px;
+  text-align: center;
+  font: 700 34px var(--font-display);
+  color: var(--ink);
 }
 .kindPanel {
   background: var(--kind-soft);
@@ -654,6 +883,9 @@ details[open] > summary::before {
 .splitShare:last-child {
   margin-right: 0;
 }
+.splitShare b {
+  color: var(--text);
+}
 .splitShare i {
   display: inline-block;
   width: 9px;
@@ -679,6 +911,16 @@ details[open] > summary::before {
   font-weight: 600;
   color: var(--text);
 }
+.compare > div {
+  position: relative;
+}
+.compare u {
+  position: absolute;
+  bottom: -5px;
+  height: 24px;
+  border-left: 2.5px dashed var(--ink);
+  text-decoration: none;
+}
 .compare b {
   font-family: var(--font-display);
   font-size: 19px;
@@ -699,6 +941,62 @@ details[open] > summary::before {
   background: color-mix(in srgb, var(--kind, var(--steel)) 45%, white);
 }
 
+/* From one weight to another. */
+.weighRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.weighRow > div {
+  flex: 1;
+  min-width: 0;
+}
+.weighRow strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.weighRow .kindIcon {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+}
+.weighRow .kindIcon svg {
+  width: 15px;
+  height: 15px;
+}
+.change {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  margin-top: 5px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.change small {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.change b {
+  color: var(--ink);
+}
+.change svg {
+  color: var(--forest);
+}
+.change.big {
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--well);
+  font-size: 27px;
+}
+
 /* Lab */
 .research a {
   display: inline-block;
@@ -710,6 +1008,29 @@ details[open] > summary::before {
 }
 .research p > a {
   display: inline;
+}
+.photoPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+.photoPair img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 5px;
+  border-radius: 16px;
+  object-fit: cover;
+}
+.photoPair figcaption {
+  grid-column: 1 / -1;
+  color: var(--sub);
+}
+.photoPair figcaption b {
+  color: var(--ink);
 }
 .research h2 {
   margin: 4px 0 8px;
@@ -823,9 +1144,6 @@ details[open] > summary::before {
     font-size: 13px;
     padding: 9px 11px;
   }
-  .mode svg {
-    display: none;
-  }
   h2,
   [data-radix-dialog-title] {
     font-size: 20px;
@@ -929,10 +1247,6 @@ details[open] > summary::before {
   .lang,
   .mode {
     padding-inline: 8px;
-  }
-  .kindButton {
-    padding-inline: 6px;
-    white-space: nowrap;
   }
 }
 @media (max-width: 350px) {

@@ -19,7 +19,7 @@ import {
   House,
   ChartNoAxesCombined,
   Plus,
-  Database,
+  Settings2,
   Languages,
   Download,
   RotateCcw,
@@ -306,14 +306,24 @@ function App() {
             </button>
             <button
               className={cn("mode", !simulated && "live")}
+              aria-label={
+                t("設定", "Settings") +
+                " · " +
+                (simulated
+                  ? t("示範資料", "Demo data")
+                  : t("本機資料", "Local data"))
+              }
               onClick={() => open(true)}
             >
-              <Database />
-              {page === "lab"
-                ? t("設定", "Settings")
-                : simulated
+              <Settings2 aria-hidden="true" />
+              <span className="max-[760px]:hidden">
+                {simulated
                   ? t("示範資料", "Demo data")
                   : t("本機資料", "Local data")}
+              </span>
+              {simulated && (
+                <span className="min-[761px]:hidden">{t("示範", "Demo")}</span>
+              )}
             </button>
           </div>
         </div>
@@ -462,11 +472,7 @@ function App() {
         <MealForm {...props} initial={form} close={() => edit(null)} />
       )}
       {settings && (
-        <Modal
-          t={t}
-          title={t("資料管理", "Data settings")}
-          close={() => open(false)}
-        >
+        <Modal t={t} title={t("設定", "Settings")} close={() => open(false)}>
           <Install t={t} />
           <p>
             {t(

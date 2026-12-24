@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Carrot, CookingPot, Sparkles, Store } from "lucide-react";
 import { causes, day, key, ordered, type Pantry, type Waste } from "../core";
 import {
   addHouseholdWaste,
@@ -12,8 +13,11 @@ import {
   stockFor,
   weighedNote,
 } from "../home-core";
-import { local, Modal, weight, type View } from "../ui";
+import { Food } from "../pictures";
+import { local, Modal, niceDate, weight, type View } from "../ui";
 import { causeLabels, commonFoods, foodInfo } from "./foods";
+
+const causeIcons = { unused: Carrot, cooked: CookingPot, dining: Store };
 
 export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
   const [food, setFood] = useState(from?.food ?? "");
@@ -124,6 +128,7 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
                   } else setClearError(true);
                 }}
               >
+                <Sparkles aria-hidden="true" />
                 {clearToday
                   ? t("復原今天的零剩食", "Undo zero-waste entry")
                   : t("今天沒有丟掉食物", "Nothing thrown away today")}
@@ -135,12 +140,12 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
               )}
             </div>
           )}
-          <div className="home-actions">
+          <div className="tiles three">
             {chips.map((name) => (
               <button
                 key={name}
                 type="button"
-                className="secondary"
+                className="secondary tile"
                 aria-pressed={key(local(name, t)) === key(food)}
                 onClick={() => {
                   setFood(local(name, t));
@@ -151,7 +156,8 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
                   setNotice(undefined);
                 }}
               >
-                {local(name, t)}
+                <Food name={name} />
+                <span>{local(name, t)}</span>
               </button>
             ))}
           </div>
@@ -244,7 +250,7 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
       <details>
         <summary>
           {t("選其他日期", "Choose another date")}
-          {date !== today && ` · ${date}`}
+          {date !== today && ` · ${niceDate(date, t, false)}`}
         </summary>
         <label>
           {t("剩食日期", "Waste date")}
@@ -338,17 +344,21 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
             </button>
           </form>
         ) : (
-          <div className="home-actions">
-            {causes.map((cause) => (
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => log(cause)}
-                key={cause}
-              >
-                {labels[cause]}
-              </button>
-            ))}
+          <div className="tiles three">
+            {causes.map((cause) => {
+              const Icon = causeIcons[cause];
+              return (
+                <button
+                  type="button"
+                  className="secondary tile"
+                  onClick={() => log(cause)}
+                  key={cause}
+                >
+                  <Icon aria-hidden="true" />
+                  <span>{labels[cause]}</span>
+                </button>
+              );
+            })}
           </div>
         )}
       </fieldset>
@@ -373,7 +383,10 @@ export function WasteLog({ t, data, save, from }: View & { from?: Pantry }) {
           {notice === "saved"
             ? loggedDate === today
               ? t("已記錄今天的剩食。", "Logged for today.")
-              : t(`已記錄 ${loggedDate} 的剩食。`, `Logged for ${loggedDate}.`)
+              : t(
+                  `已記錄 ${niceDate(loggedDate, t)} 的剩食。`,
+                  `Logged for ${niceDate(loggedDate, t)}.`,
+                )
             : notice === "input"
               ? from
                 ? t(
@@ -428,7 +441,7 @@ export function WasteHistory({ t, data, save }: View) {
               <div>
                 <b>{local(entry.food, t)}</b>
                 <p>
-                  {entry.date} · {labels[entry.cause]}
+                  {niceDate(entry.date, t)} · {labels[entry.cause]}
                 </p>
               </div>
               <div>
@@ -467,8 +480,8 @@ export function WasteHistory({ t, data, save }: View) {
           <div className="space-y-3">
             <p>
               {t(
-                `${target.date} 的 ${local(target.food, t)}，${weight(target.grams)}。`,
-                `${local(target.food, t)} on ${target.date}, ${weight(target.grams)}.`,
+                `${niceDate(target.date, t)} 的 ${local(target.food, t)}，${weight(target.grams)}。`,
+                `${local(target.food, t)} on ${niceDate(target.date, t)}, ${weight(target.grams)}.`,
               )}
             </p>
             <p>
