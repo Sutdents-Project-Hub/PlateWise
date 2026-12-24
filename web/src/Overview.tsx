@@ -165,6 +165,7 @@ export function Overview({
       weigh={() => go("station")}
       review={showNext}
       plan={() => go("forecast", true)}
+      share={() => go("rescue")}
     />
   );
   const proposal = (list.length > 0 || simulated) && (

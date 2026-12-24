@@ -1249,10 +1249,17 @@ function Totals({
             {t("午餐重量已更新為", "Lunch weight is now")} {weight(done.amount)}
           </strong>
           {go && (
-            <div>
+            <div className="flex flex-wrap gap-2">
               <button className="primary" onClick={() => go("forecast")}>
                 {t("看下一餐備餐", "See the next lunch plan")}
               </button>
+              {meal.date === day() &&
+                done.amount > 0 &&
+                fields.find((f) => f.id === done.id)?.kind === "unserved" && (
+                  <button className="secondary" onClick={() => go("rescue")}>
+                    {t("把沒動過的食物交出去", "Pass on untouched food")}
+                  </button>
+                )}
             </div>
           )}
         </div>

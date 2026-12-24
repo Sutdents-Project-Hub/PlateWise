@@ -13,7 +13,7 @@ export default defineConfig({
         name: "PlateWise",
         short_name: "PlateWise",
         description:
-          "Weigh lunch waste, plan portions and pass on surplus food.",
+          "Log two kinds of lunch waste, plan the next lunch and pass on untouched food.",
         id: "/",
         start_url: "/",
         theme_color: "#15543f",
@@ -34,7 +34,7 @@ export default defineConfig({
           },
         ],
         shortcuts: [
-          { name: "Weigh lunch waste", short_name: "Weigh", url: "/#station" },
+          { name: "Log leftovers", short_name: "Leftovers", url: "/#station" },
           { name: "Plan a lunch", short_name: "Plan", url: "/#forecast" },
           { name: "Pass on surplus", short_name: "Rescue", url: "/#rescue" },
           {

@@ -24,8 +24,16 @@ export function Plan({
     () => attendance(data.meals, { date, event }),
     [data.meals, date, event],
   );
-  const people = manual ?? estimate.people;
-  const automatic = manual === null;
+  // An absence count starts from a regular day. Event history already
+  // reflects who was away, so subtracting from it would count them twice.
+  const usual = useMemo(
+    () => attendance(data.meals, { date, event: false }).people,
+    [data.meals, date],
+  );
+  const [away, setAway] = useState("");
+  const counted = away !== "";
+  const people = counted ? usual - Number(away) : (manual ?? estimate.people);
+  const automatic = manual === null && !counted;
   const reasons = {
     fallback: estimate.people
       ? t(
@@ -105,7 +113,7 @@ export function Plan({
             )}
           </p>
         )}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 sm:gap-x-4 items-end">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 sm:gap-x-4 gap-y-3 mb-3 items-end">
           <label>
             {t("供餐日期", "Service date")}
             <input
@@ -125,10 +133,28 @@ export function Plan({
               min={1}
               max={50000}
               value={people || ""}
-              onChange={(e) => setManual(+e.target.value)}
+              onChange={(e) => {
+                setManual(+e.target.value);
+                setAway("");
+              }}
             />
           </label>
-          <label className="check py-3 max-sm:col-span-2">
+          <label>
+            {t("當天不在校人數", "Away that day")}
+            <input
+              type="number"
+              min={0}
+              max={Math.max(0, usual - 1)}
+              disabled={!usual}
+              placeholder={t("例如 20", "e.g. 20")}
+              value={away}
+              onChange={(e) => {
+                setAway(e.target.value);
+                setManual(null);
+              }}
+            />
+          </label>
+          <label className="check py-3">
             <input
               type="checkbox"
               checked={event}
@@ -142,7 +168,12 @@ export function Plan({
             <b>
               {automatic
                 ? t("自動預估人數", "Estimated attendance")
-                : t("手動輸入人數", "Manual attendance")}
+                : counted
+                  ? t(
+                      `平日約 ${usual} 人，扣掉不在校 ${away} 人，約 ${people} 人`,
+                      `Usually ${usual}, minus ${away} away, so about ${people} diners`,
+                    )
+                  : t("手動輸入人數", "Manual attendance")}
             </b>
             {automatic && estimate.range && (
               <span>
@@ -162,14 +193,25 @@ export function Plan({
                       `The last lunch logged was ${estimate.latest}. Check this count.`,
                     )
                   : reasons[estimate.method]
-                : t(
-                    "風險與區間假設輸入人數正確。",
-                    "Risk and ranges assume this count is accurate.",
-                  )}
+                : counted
+                  ? t(
+                      "請依課表填入校外教學、考試或請假的人數。風險假設這個人數正確。",
+                      "Count trips, exams and leave from the timetable. Risk assumes this count is accurate.",
+                    )
+                  : t(
+                      "風險與區間假設輸入人數正確。",
+                      "Risk and ranges assume this count is accurate.",
+                    )}
             </p>
           </div>
           {!automatic && estimate.people > 0 && (
-            <button className="secondary" onClick={() => setManual(null)}>
+            <button
+              className="secondary"
+              onClick={() => {
+                setManual(null);
+                setAway("");
+              }}
+            >
               {t(
                 `改用預估 ${estimate.people} 人`,
                 `Use estimate (${estimate.people})`,

@@ -7,12 +7,14 @@ export function DemoIntro({
   weigh,
   review,
   plan,
+  share,
 }: {
   t: T;
   dismiss: () => void;
   weigh: () => void;
   review: () => void;
   plan: () => void;
+  share: () => void;
 }) {
   const steps = [
     { label: t("記錄兩種剩食", "Log two kinds of leftovers"), action: weigh },
@@ -20,6 +22,10 @@ export function DemoIntro({
     {
       label: t("規劃下一次活動午餐", "Plan the next event lunch"),
       action: plan,
+    },
+    {
+      label: t("把沒動過的食物交出去", "Pass on untouched food"),
+      action: share,
     },
   ];
 
@@ -43,8 +49,8 @@ export function DemoIntro({
       </div>
       <p className="demoPosition">
         {t(
-          "把沒打出去的菜和盤裡沒吃完的分開記，看出該改什麼、下一餐煮多少。",
-          "Log what was never served apart from what came back on plates. See what to change and how much to cook next.",
+          "把沒打出去的菜和盤裡沒吃完的分開記，看出該改什麼、下一餐煮多少，還有誰能收下沒動過的食物。",
+          "Log what was never served apart from what came back on plates. See what to change, how much to cook next and who could use food nobody touched.",
         )}
       </p>
       <ol className="demoSteps">
