@@ -1,66 +1,91 @@
-# Devpost page draft
+# PlateWise: Two Kinds of School Lunch Waste, Two Fixes
 
-Draft for the student team to rewrite in their own words. Anything in [brackets] is missing and must come from the team. Delete a bracket rather than guess. Numbers and wording to avoid are in [competition.md](competition.md).
+Two schools waste the same amount of lunch for different reasons. PlateWise logs unserved food and plate waste apart, shows what to change and suggests how much to cook tomorrow. Free and offline.
 
-**Tagline:** Two kinds of school lunch waste, two different fixes, and how much to cook tomorrow.
+**GenHacks 2026** · Healthcare & Environmental
 
-**Track:** Healthcare & Environmental
+[Demo film · 2:12](genhacks/video/Demo.mp4) · [English captions](genhacks/video/Demo.srt) · [Narration](genhacks/video/Narration.m4a) · [Technical report](genhacks/Technical_Report.pdf)
 
 ## Inspiration
 
-From January 2027 Taiwan bans feeding food waste to pigs, and Taichung plans to have every school report the weight of its lunch waste. A weight alone cannot say whether the kitchen cooked too much or students did not eat it.
+Two school kitchens each weigh a bin of leftover rice. One bin came straight from the pot. The other came back on plates. Should both kitchens cook less tomorrow?
 
-The difference matters. In one Swedish town 64% of the waste was food that never got served. In 78 Italian primary schools most of it was left on plates. The same total can need opposite fixes. [Why this matters to your team, in your own words.]
+In one Swedish town, 64% of food waste was never served ([Eriksson et al., 2017](https://doi.org/10.1016/j.wasman.2017.01.035)). In 78 Italian primary schools, most was left on plates ([Falasconi et al., 2025](https://doi.org/10.3390/su17177836)). Schools in [Taipei and Tainan](https://github.com/Sutdents-Project-Hub/PlateWise/blob/main/docs/market.md) already record lunch waste. We wanted each weighing to tell a cook which decision to revisit.
 
 ## What it does
 
-PlateWise is a free app that works offline on a phone. It supports [UN target 12.3](https://sdgs.un.org/goals/goal12), halving food waste per person by 2030.
+PlateWise is a free phone app for school kitchens and the students who help them. It works offline, with no account and no special hardware. The [live demo](https://platewise-three-roan.vercel.app) opens with sample lunches. Follow four steps.
 
-1. **Log two numbers.** Type the weight of food never served and of food left on plates. No device to buy.
-2. **See what to change.** The app compares similar lunches and suggests one thing to try. A 10-lunch trial then checks whether it worked, and says so when it cannot tell.
-3. **Plan tomorrow.** It estimates how many will eat, subtracts students who are away, adds a buffer based on past mistakes and suggests how much to cook. The kitchen sets how bad running short would be.
-
-4. **Pass on what nobody touched.** Where local rules allow it, the app finds a partner by time, distance, storage and allergens. Staff send a link, the partner answers from any phone and staff confirm. There is no account and no server: the offer travels inside the link itself.
-
-A school can start with the spreadsheet it already keeps by importing past lunches. Families can use the same app for shopping and eating out.
+1. **Log two kinds of leftovers.** Choose plate waste and rice, type 2700 grams, press Record and confirm. Food left in the pot is logged the same way.
+2. **See what to change.** In the demo, event days leave over three times as much unserved food per diner as regular days. One class is away. A separate trial compares 14 earlier lunches with 10 during a change in portion options. It shows an association, without establishing cause.
+3. **Plan the next lunch.** For the next event day the app suggests 16.5 kg of rice, where the kitchen usually cooked 20.72 kg. Say that running short is worse and it suggests 18 kg.
+4. **Pass on untouched food.** Where local rules allow it, the app suggests a partner by time, distance, storage and allergens. The partner answers from their own phone, and staff confirm before anything is reserved.
 
 ## How we built it
 
-React, TypeScript and Vite, as an installable web app with no server or account. Records stay on the device. Forecasts and matching run in the browser. Partner offers and replies are packed into the part of a link that browsers do not send to a server. Image models (CLIP through Transformers.js) can estimate leftovers from two photos and also run on the device after an optional download. The research scripts are in Python.
+- **No server.** React, TypeScript and Vite, built as an installable offline web app. Records stay in the browser.
+- **Preparation estimates.** Attendance uses whichever simple rule had the lowest recent error on the school's own lunches. A buffer from past errors covers the chosen cost of running short.
+- **Links instead of accounts.** A surplus offer and its reply travel in the part of a link after `#`, which browsers never send to a server.
+- **Optional photo estimates.** A CLIP image model estimates the leftover share from two photos. Photos never leave the browser, and typed weights stay the record.
+- **Checks.** Automated tests cover calculations, matching and storage rules. Every page passed automated accessibility rules (axe, WCAG 2.2 AA).
 
-AI tools helped a lot. Codex and Claude wrote or reviewed most of the code, interface, artwork, documentation and tests. [What each student decided, built, tested or researched. One concrete item per person.]
+## Challenges we ran into
 
-## Challenges
+- **A fair comparison.** Using the last headcount with the same buffer narrowed our initial advantage.
+- **A risk figure that misled.** A review found the app showing about 16.5% shortage risk while sample event lunches ran short 26.6% of the time and regular ones 4.5%. Each kind of day now uses its own error history once it has enough lunches.
 
-- **Knowing when to stay silent.** The app shows no shortage percentage before 20 similar lunches, and gives no trial verdict when too few lunches match.
-- **A fair comparison.** Our first test made the forecast look better than it was. We added a stronger comparison and the advantage shrank. We report the smaller number too.
-- **Evidence without a school.** We could not run a survey or a trial in time, so we built the case from published studies, official statements and public data, and we say where each number comes from.
-- [One challenge the students faced themselves.]
+## Accomplishments that we're proud of
 
-## What we are proud of
-
-- In a replay of 10,136 public lunch days at 34 Swedish sites, our rule left 2.2 fewer portions per site a day than using the last headcount with the same buffer, at the same average shortage (95% interval 0.5 to 5.0). Against a percentage retuned daily it left 4.8 fewer (2.1 to 8.8). This is a simulation on attendance, chosen after seeing earlier results, and gains were uneven.
-- Every figure on the need and on competitors links to its source in our [market notes](market.md), with its limits. A [Swedish field study](https://doi.org/10.1016/j.resconrec.2021.105997) found that a forecasting tool cut serving waste by 34 g a portion, against 11 g in canteens without one. It tested a similar idea, not our app.
+- **Measured on public data.** In a replay of 10,136 lunch days at 34 Swedish sites, at the same average shortage, our rule left 2.2 fewer portions per site a day than the last headcount with the same buffer (95% interval 0.5 to 5.0). Against the last headcount plus a percentage retuned daily it left 4.8 fewer (2.1 to 8.8). The replay assumes equal portions. We chose comparisons after seeing earlier results. Gains varied by site.
+- **Photo error halved.** Two-photo estimates miss by 9.4 percentage points on average, down from 19.4 with colour features, on 514 Indonesian photo pairs. They are untested on Taiwanese trays.
+- **Field results.** No school has used PlateWise yet. The replay estimates portions, without measuring waste reduction in a kitchen.
 
 ## What we learned
 
-[In the students' own words.]
+On attendance alone, our rule beat the last headcount at just 13 of 34 sites. About half the gain came from the extra portions held in reserve. That finding put a practical question on the planning screen. How costly would it be to run short today?
 
-## What is next
+The event-day pattern is built into the sample kitchen. A real kitchen would need to weigh both kinds of leftovers over time to see whether a change helped.
 
-One school, two weeks, two numbers a day. The [plan](pilot.md) says what to measure and when to stop. No school has used PlateWise yet, and the campus data in the demo is simulated.
+## What's next
 
-## Disclosure
+- **One school, two weeks, two numbers a day,** to test logging. Comparing a change takes 14 lunches before and 10 during. Our [pilot plan](https://github.com/Sutdents-Project-Hub/PlateWise/blob/main/docs/pilot.md) says what to measure and when to stop.
+- **Check the optional tools.** Compare photo estimates with 30 weighed Taiwanese trays, and test a USB scale.
 
-- Our earlier project, HLA Eco-OS 3.0, dealt with food waste at home. PlateWise is new code and does not import its code, model weights or photos.
-- Data and models: Malefors (Swedish lunch counts, CC BY-NC 3.0), Kuusisto et al. (Finland, CC BY 4.0), LeFood-Set (CC BY 4.0), Open Images, Taiwan's Ministry of Education menus, CLIP (MIT) and Open-Meteo weather. Full credits are in the [research report](../web/research/README.md).
-- Some sample tray photos were generated by AI and are labelled as such.
+## Tools and sources
 
-## Before submitting
+| Tool, model or data | Used for |
+| --- | --- |
+| OpenAI Codex and Claude Code | Wrote or reviewed most code, interface, artwork, documentation, training scripts and tests |
+| CLIP ViT-B/32 (OpenAI, MIT), Transformers.js, ONNX Runtime Web | Optional on-device photo estimates and dish suggestions |
+| DINOv2 Small (Meta, Apache 2.0) | Research comparison only, not in the app |
+| OpenAI image generation | 12 illustrative tray photo pairs excluded from accuracy tests |
+| React, Vite, Tailwind CSS, Radix Dialog, Lucide, Zod, Vite PWA, Vitest, Playwright, scikit-learn, Pillow, Gabarito and Figtree fonts | App, tests and research scripts |
+| Malefors (Sweden, CC BY-NC 3.0), Kuusisto et al. (Finland), LeFood-Set (Indonesia), Open Images V7, Taiwan Ministry of Education menus, Open-Meteo | Evaluation data, sample photos, menu search, optional weather |
+| Templates | None for the app or interface |
 
-- [ ] Video under 3 minutes, on YouTube or Vimeo, embedding allowed
-- [x] Public code link: https://github.com/Sutdents-Project-Hub/PlateWise
-- [x] Working app link: https://platewise-three-roan.vercel.app
-- [ ] Track chosen and every teammate added
-- [ ] Every bracket above filled in or deleted
-- [ ] Three or more screenshots. Five are ready in [images](images/)
+**Earlier work.** HLA Eco-OS 3.0 addressed household food waste. PlateWise carries the question into school kitchens with new code. It uses none of the earlier project's code, weights, images, conversations, surveys or videos. Repository history begins on 13 December 2026.
+
+**Team contributions.** Kitchen workflow design separated the two weighings and defined the handover checks. Engineering built offline logging and preparation estimates. Evaluation compared forecasts, shortage buffers and photo estimates against public datasets.
+
+## Demo video
+
+**PlateWise | What was left in the pot?**
+
+Follow a school lunch from weighing leftovers to planning the next event day. See how attendance, the risk of running short and untouched surplus change the kitchen’s options.
+
+https://platewise-three-roan.vercel.app
+https://github.com/Sutdents-Project-Hub/PlateWise
+
+## Gallery
+
+| Image | Caption |
+| --- | --- |
+| [Cover](genhacks/Thumbnail.png) | PlateWise: two kinds of school lunch waste, two different fixes. |
+| [01 Problem](genhacks/gallery/01_Problem.png) | The same total can hide two problems: food never served, or food left on plates. |
+| [02 Solution](genhacks/gallery/02_Solution.png) | Log the two apart on a phone, see what to change, then plan tomorrow's lunch. Free and offline. |
+| [03 Workflow](genhacks/gallery/03_Workflow.png) | Four steps: log two weights, see what to change, plan the next lunch, pass on untouched food. |
+| [04 Feature A](genhacks/gallery/04_Feature_A.png) | Split by kind, a pattern shows: event days leave far more unserved food. Sample lunches. |
+| [05 Feature B](genhacks/gallery/05_Feature_B.png) | Event-day example. 16.5 kg of rice suggested for an event day, against 20.72 kg usually cooked. |
+| [06 Architecture](genhacks/gallery/06_Architecture.png) | Everything runs in the browser: no server, no account, and records stay on the device. |
+| [07 Results](genhacks/gallery/07_Results.png) | Swedish replay, same buffer and mean shortfall. Leftovers fell by 2.2 portions per site-day. |
+| [08 Impact](genhacks/gallery/08_Impact.png) | No school has used PlateWise yet. Next: one school, two weeks, two numbers a day. |

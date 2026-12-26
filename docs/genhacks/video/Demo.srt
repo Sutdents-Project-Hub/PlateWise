@@ -1,0 +1,167 @@
+1
+00:00:00,500 --> 00:00:04,060
+Quick question. Two schools throw away the same amount of lunch.
+
+2
+00:00:04,060 --> 00:00:06,700
+Do they have the same problem? Maybe not.
+
+3
+00:00:06,700 --> 00:00:08,940
+At one school, the food never left the pot,
+
+4
+00:00:08,940 --> 00:00:11,120
+because the kitchen cooked too much.
+
+5
+00:00:11,120 --> 00:00:14,960
+At the other, it got served, and people just didn't finish it.
+
+6
+00:00:15,255 --> 00:00:18,075
+That matters a lot in Taiwan right now.
+
+7
+00:00:18,075 --> 00:00:23,675
+Starting in January 2027, food waste cannot be fed to pigs anymore.
+
+8
+00:00:23,675 --> 00:00:27,135
+Schools in some cities already weigh what they throw away,
+
+9
+00:00:27,135 --> 00:00:29,535
+but one number cannot tell you what to fix.
+
+10
+00:00:30,058 --> 00:00:32,458
+So PlateWise keeps two numbers.
+
+11
+00:00:32,458 --> 00:00:35,258
+You pick what was left on plates, choose rice,
+
+12
+00:00:35,258 --> 00:00:38,458
+type in twenty-seven hundred grams, and hit Record.
+
+13
+00:00:38,458 --> 00:00:42,858
+You don't need special equipment or an account, and it even works offline.
+
+14
+00:00:43,544 --> 00:00:46,264
+Then it shows you something you'd probably miss.
+
+15
+00:00:46,264 --> 00:00:47,304
+On event days,
+
+16
+00:00:47,304 --> 00:00:54,904
+the kitchen in our demo has about a hundred and fifty-seven grams per person that never got served.
+
+17
+00:00:54,904 --> 00:00:57,484
+On a regular day, it's forty-two.
+
+18
+00:00:57,484 --> 00:01:00,104
+And it's not that the food was bad.
+
+19
+00:01:00,104 --> 00:01:03,684
+One class was away, and the kitchen still cooked for everybody.
+
+20
+00:01:04,289 --> 00:01:05,729
+So for the next event day,
+
+21
+00:01:05,729 --> 00:01:09,589
+PlateWise suggests sixteen and a half kilos of rice,
+
+22
+00:01:09,589 --> 00:01:13,109
+instead of the usual twenty-one or so.
+
+23
+00:01:13,109 --> 00:01:16,449
+And if you're more worried about running out, you just tell it,
+
+24
+00:01:16,449 --> 00:01:17,889
+and it adds a bit extra.
+
+25
+00:01:18,367 --> 00:01:20,207
+But did the change help?
+
+26
+00:01:20,207 --> 00:01:23,867
+You can run a ten-lunch trial and find out.
+
+27
+00:01:23,867 --> 00:01:27,987
+In this one, waste went down, but it still missed the target,
+
+28
+00:01:27,987 --> 00:01:29,407
+and the app tells you both.
+
+29
+00:01:29,796 --> 00:01:31,976
+And where local rules allow it,
+
+30
+00:01:31,976 --> 00:01:35,316
+food that nobody touched can still be somebody's dinner.
+
+31
+00:01:35,316 --> 00:01:39,856
+PlateWise looks at time, distance, storage, and allergies,
+
+32
+00:01:39,856 --> 00:01:41,756
+and suggests a partner.
+
+33
+00:01:41,756 --> 00:01:43,836
+They answer from their own phone,
+
+34
+00:01:43,836 --> 00:01:46,836
+and the school confirms before anything goes out.
+
+35
+00:01:47,204 --> 00:01:49,364
+No school has used it yet.
+
+36
+00:01:49,364 --> 00:01:54,744
+So we ran a simulation on more than ten thousand real lunch days from Sweden.
+
+37
+00:01:54,744 --> 00:01:57,724
+Compared with just going by the last headcount,
+
+38
+00:01:57,724 --> 00:02:01,644
+it left about two fewer portions per site every day,
+
+39
+00:02:01,644 --> 00:02:03,724
+without leaving more people short.
+
+40
+00:02:04,059 --> 00:02:06,379
+One number tells you there's waste.
+
+41
+00:02:06,379 --> 00:02:09,459
+Two numbers tell you what to do about it tomorrow.
+
+42
+00:02:09,459 --> 00:02:11,024
+That's PlateWise.

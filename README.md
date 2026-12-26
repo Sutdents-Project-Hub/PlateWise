@@ -6,6 +6,8 @@ PlateWise is an offline phone app for school kitchens and the students who help 
 
 **[Open the live demo](https://platewise-three-roan.vercel.app)**. It needs no account and starts with simulated lunches.
 
+[Watch the demo · 2:12](docs/genhacks/video/Demo.mp4) · [Read the story](docs/devpost.md) · [Technical report](docs/genhacks/Technical_Report.pdf) · [English captions](docs/genhacks/video/Demo.srt)
+
 ![Campus overview with unserved food and plate waste shown apart, and four demo steps](docs/images/overview.png)
 
 | Log two weights | See what to change | Plan the next lunch | A partner answers by link |
@@ -54,7 +56,7 @@ Public benchmarks measure prediction errors and simulated decisions. No school h
 
 - [Research results, attribution, licenses and reproducible training](web/research/README.md) cover Kuusisto et al., Malefors, Sari et al. and Taiwan’s Ministry of Education. The Swedish source is restricted to noncommercial use.
 - [Preparation decisions](web/research/SUPPLY.md) and [photo estimates](web/research/VISION.md) give methods, errors and limits.
-- [Judge path, questions and comparison with HLA Eco-OS](docs/competition.md) and [Devpost draft](docs/devpost.md)
+- [Judge path, questions and comparison with HLA Eco-OS](docs/competition.md) and [Devpost project story](docs/devpost.md)
 - [Market research from public sources](docs/market.md) and [optional user test questions](docs/user-tests.md)
 - [Campus pilot and acceptance checks](docs/project-overview.md)
 - [Architecture and model boundaries](docs/architecture.md)
